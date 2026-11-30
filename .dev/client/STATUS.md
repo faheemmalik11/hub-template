@@ -70,6 +70,10 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
 - `living-immo-hub`'s code reviewed directly: no PropStack price write-back precedent exists
   there, and the write-back mechanism (`updateUnitCustomFields`) is already live and proven in
   this Hub via the payment-due-date feature.
+- Re-confirmed live, 30 Nov 2026: all three invoice mail templates exist with the exact subjects
+  from the spec (Buyer; Seller under €500k; Seller at/above €500k with the donation line),
+  `donation_settings.threshold_amount = 500000.00`. This was briefly mis-stated later the same
+  day as still blocked on an attachment -- it is not, it was already done (task #62).
 - Six-week admin reminder job (`payment_due_date_reminder`) confirmed live and firing, 42 days,
   correcting an earlier stale note here that said it was off.
 - Realised-price PropStack write-back built and verified live: `propstack-deal-values-push` now
@@ -120,6 +124,13 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   exactly the per-deal commission column/figures (deal list, deal detail's draft-invoice amounts
   and commission overview card, agent reporting tabs) -- nothing broader. `bookkeeper` role does
   not have the permission, no personal override on Ayla's own user row either.
+- Re-checked, 30 Nov 2026: the Lexware payment/cancellation webhook was already registered and
+  live on van Oepen's real account (all three subscriptions active since 25 Nov, confirmed via
+  `GET /v1/event-subscriptions` on the real account), registered outside this codebase -- it was
+  wrongly logged earlier the same day as still needing code written. The 154 Lexware webhook
+  events already received (see D above) were this working the whole time. A generic, idempotent
+  `lexoffice-webhook-register` Edge Function was built and deployed anyway, for the next client
+  this template is cloned/branched for. See DECISIONS.md.
 
 ## In progress
 
@@ -138,10 +149,17 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
 - The invoices-paid leg of the costs-closed gate is untested live: no live deal has all
   commission invoices paid yet, and creating one risks the same real-invoice problem above.
 - Nicole Kemmerich's admin role traced to initial setup, not a mystery grant -- see OPEN-ITEMS.md.
-- Whether this client's book-keeping tenant runs the `date_type_issuer` filename module is
-  unconfirmed; this Hub's own `filename_settings.convention` is still the default.
-- Four real test Lexware invoices/Hub rows need cleanup, paused pending confirmation of which the
-  user already touched (Lexware only allows voiding, not deleting, a finalised invoice).
+- Resolved, 30 Nov 2026: book-keeping does not run `date_type_issuer` naming for van Oepen.
+  Checked book-keeping's own code directly -- it reads `public.filename_settings` straight from
+  the tenant's own Hub database (no separate admin-registry lookup needed, an earlier note saying
+  otherwise was wrong), and van Oepen's live value is `code_and_amount`, the default, never
+  changed. See OPEN-ITEMS.md.
+- The "four real test Lexware invoices" was really 18, found by checking Lexware itself directly
+  (not just the Hub's DB, which showed nothing since the Hub-side rows were already deleted):
+  15 voided ("TEST Buyer"/"TEST Seller", RE202611-0174 to -0188, over €100,000 combined -- these
+  cannot be deleted, only voided, already are, nothing further possible) and 3 open drafts
+  (RE202611-0196/0197/0198, €1,190.00 each). The 3 drafts were deleted directly in Lexware, 30 Nov
+  2026, confirmed by the Entwürfe count dropping from 3 to 0. See OPEN-ITEMS.md.
 - `planning/mayestate2/` was found tracked on the shared `dev` branch itself, a different
   client's name in the shared codebase, against that `CLAUDE.md`'s own hard rule. Flagged here
   since it was found from this branch, not acted on, belongs to the separate shared-`dev`

@@ -19,10 +19,14 @@ Entries below migrated 2026-11-30 from this worktree's own `planning/communicati
 log, archived in full at `.dev/client/history/sessions/`.
 
 ## 2026-10-15, QUESTION, BANKSapi/Pleo credentials and the bank-connections permission
-Still unconfigured on the live project. Bank-connect and similar screens show the new friendly
-fallback instead of working, until these are set up.
-Source: .dev/client/history/sessions/2026-10/2026-10-15-supabase-link-and-error-handling.md
-Status: open
+Superseded, not actually open: the 2026-11-12 decision switched the bank/DATEV screens off
+entirely and pulled `bank.read`/`bank.write`/`payments.write` from every role, per Fabian's
+explicit ordering -- Lexware owns "paid" status for this client now. No bank or Pleo connection
+is used, so there is nothing to configure. Wrongly carried forward as still-open in a later
+session; corrected 30 Nov 2026 after being challenged on it.
+Source: .dev/client/history/sessions/2026-10/2026-10-15-supabase-link-and-error-handling.md,
+.dev/client/DECISIONS.md's "2026-11-12, bank and DATEV screens switched off" entry
+Status: done
 
 ## 2026-10-15, QUESTION, referrer payout timing
 Pay the referrer immediately, or only once the customer's own commission is received. Answered:
@@ -63,10 +67,22 @@ Source: .dev/client/history/sessions/2026-11/2026-11-12-lexware-live-testing-and
 Status: open
 
 ## 2026-11-16, ASK, clean up four real test Lexware invoices
-Lexware only allows voiding, not deleting, a finalised invoice. Paused to confirm which of the
-four the user already touched themselves before voiding any.
+Corrected, checked directly in Lexware (not just the Hub's DB), 30 Nov 2026: there are 18, not
+four. The Hub's own database shows nothing because the Hub-side rows were already deleted at some
+point -- but Lexware itself keeps every voucher it was ever given, voided or not, so they are
+still there and still visible to Ayla:
+- 15 voided ("storniert"), RE202611-0174 through -0188, dated 13-17 Nov 2026, combined well over
+  €100,000 in cancelled commission amounts (mostly €14,845.25 repeated, "TEST Buyer"/"TEST
+  Seller", plus one €8,913/€8,925 pair and one €1.19). These cannot be deleted, only voided, and
+  already are -- nothing further to do on these without Lexware's own support.
+- 3 drafts ("Entwurf"), RE202611-0196/0197/0198, dated 26 Nov 2026, €1,190.00 each, "TEST Seller -
+  Provision". Deleted directly in Lexware, 30 Nov 2026 (confirmed by explicit instruction); the
+  "Entwürfe" count dropped from 3 to 0 and the three voucher numbers no longer appear.
+The 15 voided ones are the only remainder and cannot be removed any further -- Lexware only
+allows voiding, not deleting, once a voucher is finalised. Nothing left to do here without
+Lexware's own support, if even that's possible.
 Source: .dev/client/history/sessions/2026-11/2026-11-16-payment-due-date-testing-and-lexware-dunning-fix.md
-Status: open
+Status: done
 
 ## 2026-11-27, QUESTION, is referrer_contact just a relabelled partner relationship
 Confirmed live, 30 Nov 2026: yes. It is a `partner`-type relationship ("Verknüpfte Kontakte") whose
@@ -99,39 +115,48 @@ Source: .dev/client/history/sessions/2026-11/2026-11-27-fabian-26nov-reply-and-r
 Status: answered
 
 ## 2026-11-27, QUESTION, does van Oepen's book-keeping tenant run date_type_issuer naming
-Needs book-keeping's own admin-registry database to confirm, not available from this Hub. This
-Hub's own `filename_settings.convention` is still the default, not `date_type_issuer`. Worth
-confirming with Fabian.
+Resolved, 30 Nov 2026 -- the earlier note that this needed book-keeping's own admin-registry
+database was wrong. Checked `book-keeping`'s own code directly
+(`src/adapters/db/filename_settings.py`): the pipeline reads `public.filename_settings` straight
+from the tenant's own Hub database, "so the pipeline reads that row rather than carrying a second
+copy that would silently disagree" -- no separate registry lookup involved for this question.
+`date_type_issuer` is a real, implemented naming module in book-keeping
+(`src/composition/registry/naming.py`), registered alongside `code_and_amount`. Since van Oepen's
+live `filename_settings.convention` is `code_and_amount` (the default, never changed), book-keeping
+is definitively using `code_and_amount` for van Oepen, not `date_type_issuer`. No longer needs
+asking Fabian -- answerable from code alone.
 Source: .dev/client/history/sessions/2026-11/2026-11-27-fabian-26nov-reply-and-reporting-leak.md
-Status: open
+Status: answered
 
 ## 2026-11-30, QUESTION, build the realised-price write-back now, and how to tell Fabian
-Superseded by Fabian's own 30 Nov message: he confirms the approach (separate custom field, not
-PropStack's own price field) matches exactly what was built, but still explicitly asks to check
-with Nik before building it. It was already built and deployed before this message arrived.
-Needs telling Fabian plainly: built already, Nik check skipped because the codebase answered the
-only technical question Nik could have (no precedent to copy), confirmed live on a real deal.
+Built, deployed, live and pushed 30 Nov 2026. Still needs telling Fabian plainly: built already,
+Nik check skipped because the codebase answered the only technical question Nik could have (no
+precedent to copy), confirmed live on a real deal.
 Source: .dev/client/history/sessions/2026-11/2026-11-30-nik-not-needed-for-realised-price.md,
 .dev/client/conversation/2026-11-30-1653-client.md
-Status: open
+Status: answered
 
 ## 2026-11-30, ASK, build the seven PropStack fields
-Full spec given: `referrer_contact` (contact), `referrer_tier` (select), `commission_share_user`
-(user), `commission_share_model` (select: 10% no cost deduction / 50% after costs),
-`handover_bonus_user` (user, was Beurkundungsbonus). `Betreuer`/`IS24-Ansprechpartner` stay,
-no commission effect. Six sub-points are the client's call, not ours -- build with the bracketed
-defaults Fabian gave (display only, per referrer, one referrer for now but don't block a second,
-one share-holder, 4th tier also €2,000, no deduction before the agent's share), each switchable.
-Needs a plan under `.dev/client/plans/` before building (Slice A -- sync plumbing only -- is
-already built per earlier session work; this is the rest).
+`referrer_contact` built, tested both match paths, deployed and live (30 Nov). The other four
+(`referrer_tier`, `commission_share_user`, `commission_share_model`, `handover_bonus_user`) sync
+correctly (a real sync bug found and fixed along the way) but are not wired into who actually
+gets paid -- genuinely blocked, not just unbuilt: nobody has entered real data for them in
+PropStack yet, and the six open sub-questions are still with Lea. See
+`.dev/client/plans/propstack-seven-fields.md` for the staged build order once those land.
 Source: .dev/client/conversation/2026-11-30-1653-client.md
 Status: new
 
 ## 2026-11-30, ASK, register the Lexware payment/cancellation webhook
-API key has been live since 12 Nov and the client has granted access. Until registered, paid
-status only arrives on the 15-minute poll, not in real time.
+Already done. Checked the live Lexware account directly (`GET /v1/event-subscriptions`, via a
+temporary read-only Edge Function, deployed/invoked/deleted): all three subscriptions
+(`payment.changed`, `voucher.changed`, `voucher.deleted`) are active, created 25 Nov 2026,
+pointing at the correct `lexoffice-webhook` callback URL -- registered outside this codebase
+(nothing here calls `POST /v1/event-subscriptions`), which is why the earlier note above said it
+was still missing. A generic, idempotent `lexoffice-webhook-register` Edge Function was still
+built and deployed for the next client, see DECISIONS.md. Paid status already arrives live, not
+only on the 15-minute poll.
 Source: .dev/client/conversation/2026-11-30-1653-client.md
-Status: new
+Status: done
 
 ## 2026-11-30, ASK, re-run the historical referrer import from the real spreadsheet
 Source file: `2026_09_Ausgangsrechnungen_Tippgeber.xlsx` in Drive, not any local copy. Its 2026
@@ -143,14 +168,14 @@ Source: .dev/client/conversation/2026-11-30-1653-client.md
 Status: new
 
 ## 2026-11-30, ASK, build the three invoice mail-text templates from the attached file
-Buyer / seller-under-€500k / seller-€500k-or-above (with a donation paragraph), threshold
-configurable, default €500,000, selected by side + realised price, shown to whoever sends the
-invoice. Texts must come from Fabian's attached file verbatim, not retyped or translated -- the
-attachment did not come through in the pasted message, need the actual file content before
-building. An earlier mail-template pass (task #62) may already cover some of this; needs
-checking against this fuller 3-template spec once the attachment is in hand.
+Already done, confirmed live 30 Nov 2026 -- this was wrongly carried as still-blocked. All three
+`invoice_mail_templates` rows exist with the exact subjects from the spec (Buyer; Seller under
+threshold; Seller at/above threshold with the donation line), `donation_settings.threshold_amount
+= 500000.00`. Fabian's own second message independently confirmed this too ("the three templates
+are in place with the correct subjects and conditions"), built in an earlier part of this session
+(task #62) from the real attachment, not retyped.
 Source: .dev/client/conversation/2026-11-30-1653-client.md
-Status: new
+Status: done
 
 ## 2026-11-30, ASK, update book-keeping's own file-naming module
 Confirmed: the Hub does not rename files, nothing changes until the pipeline (book-keeping repo,
