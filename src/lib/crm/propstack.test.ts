@@ -118,4 +118,53 @@ describe("property", () => {
     assert.deepEqual(property.parties, []);
     assert.equal(property.archived_in_crm, false);
   });
+
+  test("referrer_contact_external_id reads the partner relationship named Tippgeber, case-insensitively", () => {
+    const unit: PropstackUnit = {
+      id: 42,
+      relationships: [
+        { internal_name: "owner", name: null, client_id: 501 },
+        { internal_name: "partner", name: "Käufer", client_id: 502 },
+        { internal_name: "partner", name: "TIPPGEBER", client_id: 503 },
+      ],
+    };
+    assert.equal(toSyncedProperty(unit).referrer_contact_external_id, "503");
+  });
+
+  test("referrer_contact_external_id ignores an owner named Tippgeber, only a partner counts", () => {
+    const unit: PropstackUnit = {
+      id: 43,
+      relationships: [{ internal_name: "owner", name: "Tippgeber", client_id: 501 }],
+    };
+    assert.equal(toSyncedProperty(unit).referrer_contact_external_id, null);
+  });
+
+  test("referrer_contact_external_id is null when no relationship is named Tippgeber", () => {
+    assert.equal(toSyncedProperty(soldHouse).referrer_contact_external_id, null);
+  });
+
+  test("Dropdown and Nutzer-Dropdown custom fields arrive as raw numbers, not strings", () => {
+    const unit: PropstackUnit = {
+      id: 44,
+      custom_fields: {
+        tippgeberbonus_stufe: { value: 1 },
+        interne_provisionsbeteiligung_mitarbeiter: { value: 253141 },
+        interne_provisionsbeteiligung_modell: { value: 10 },
+        ubergabebonus_empfanger: { value: 253141 },
+      },
+    };
+    const property = toSyncedProperty(unit);
+    assert.equal(property.referrer_tier_from_crm, 1);
+    assert.equal(property.commission_share_user_external_id, "253141");
+    assert.equal(property.commission_share_model, "ten_percent_no_cost_deduction");
+    assert.equal(property.handover_bonus_user_external_id, "253141");
+  });
+
+  test("commission_share_model maps the other dropdown value too", () => {
+    const unit: PropstackUnit = {
+      id: 45,
+      custom_fields: { interne_provisionsbeteiligung_modell: { value: 50 } },
+    };
+    assert.equal(toSyncedProperty(unit).commission_share_model, "fifty_percent_after_costs");
+  });
 });

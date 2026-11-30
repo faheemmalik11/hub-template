@@ -3,7 +3,12 @@ import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { callerEmailFromAuthHeader } from "../_shared/payment-auth.ts";
 import { requirePermission } from "../_shared/permission.ts";
 import { TABLE } from "../_shared/tables.ts";
-import { propstackKey, updateUnitFields } from "../_shared/propstack-client.ts";
+import {
+  propstackKey,
+  updateUnitCustomFields,
+  updateUnitFields,
+} from "../_shared/propstack-client.ts";
+import { PROPSTACK_REALISED_PRICE_FIELD } from "../_shared/propstack.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -13,6 +18,7 @@ const PERMISSION = "propstack.deal_values_sync";
 interface DealRow {
   id: string;
   notarised_on: string | null;
+  purchase_price: number | null;
   property_id: string | null;
 }
 
@@ -29,7 +35,7 @@ interface PropertyRow {
 async function loadDeal(db: Db, dealId: string): Promise<DealRow | null> {
   const { data, error } = await db
     .from(TABLE.deals)
-    .select("id, notarised_on, property_id")
+    .select("id, notarised_on, purchase_price, property_id")
     .eq("id", dealId)
     .maybeSingle();
   if (error) throw new Error(`deal lookup failed: ${error.message}`);
@@ -82,13 +88,17 @@ Deno.serve(async (req) => {
     const sellerRate = sides.find((side) => side.side === "seller")?.fee_net_rate ?? null;
 
     const apiKey = await propstackKey(db);
-    // The realised price has no write path: PropStack's API rejects or silently drops
-    // sold_price, and its own "price" field is the asking price, a different number PropStack
-    // sets itself once a sale closes, confirmed against a real PropStack account, not assumed.
     await updateUnitFields(apiKey, property.external_id, {
       sold_date: deal.notarised_on,
       external_commission_percentage: buyerRate,
       internal_commission_percentage: sellerRate,
+    });
+    // PropStack's native "Realisierter Preis" field (sold_price) rejects writes from the API,
+    // confirmed against a real PropStack account, not assumed. The realised price goes into the
+    // custom field instead.
+    await updateUnitCustomFields(apiKey, property.external_id, {
+      [PROPSTACK_REALISED_PRICE_FIELD]:
+        deal.purchase_price === null ? null : String(deal.purchase_price),
     });
 
     return jsonResponse({ dealId: deal.id, unitId: property.external_id });
