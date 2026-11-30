@@ -61,49 +61,55 @@ checkout at that client's own Supabase project.
 Load the `client-branches` skill before creating a client branch, merging shared work into one, or
 porting a client branch's feature back into `dev`.
 
-## Session memory: check `planning/communication/sessions/` before starting, update it after
+## Session start
 
-`planning/communication/sessions/` is this engagement's running log: what was asked, what was done,
-what was decided, what is still open. It is gitignored, same as the rest of
-`planning/communication/`, because it can reference real client specifics.
+Read `.dev/client/STATUS.md`, `.dev/client/DECISIONS.md`, and the `new` or `open` items in `.dev/client/OPEN-ITEMS.md`
+before starting work. Verify claims against the actual code, do not trust these files blindly,
+they can go stale between sessions. `.dev/client/` is gitignored except those three files and their
+archives, same as the rest of this engagement's real specifics.
 
-- **Before starting work**, read `planning/communication/sessions/INDEX.md` in full. Its entries
-  carry a real summary of each session's decisions and open items, written so the index alone is
-  usually enough — open a dated file behind it only when its summary isn't detailed enough for what
-  you're doing right now. Don't open every dated file to find out whether it matters; that is the
-  token cost the index exists to avoid.
-- **After a session with a real outcome** — a decision, a migration, a deploy, a feature switched
-  on or off, an open question worth remembering — add an entry under
-  `planning/communication/sessions/YYYY-MM/YYYY-MM-DD-<slug>.md` **and** a summary in `INDEX.md`
-  that stands on its own (see `TEMPLATE.md` in that folder for the shape of both). A day with more
-  than one session gets more than one file. Skip this for pure Q&A or read-only exploration that
-  changed nothing.
+## Decisions
 
-### A new client message, and any reply to one, gets filed immediately — not at session end
+Before making an architectural or product choice that is not obvious from the code, check
+`.dev/client/DECISIONS.md` first, it may already be settled. After making one, add an entry there.
 
-The session log above is a summary written *after* the fact. A new message from the client or from
-Fabian (a briefing, a Slack message, an email, a call transcript) is a different kind of thing: the
-source record itself, and it goes into `planning/communication/YYYY-MM-DD/` (new dated folder, or
-`files/` under an existing one) **as the first step**, before reading it closely or acting on
-anything in it. The 11 Nov briefing and Fabian's covering Slack message are the model for this.
+## Client messages
 
-The same applies to a reply sent back — save the message actually sent (not a draft, the final
-wording) as its own file in that same dated folder, named for who sent it
-(`reply-<name>-to-<name>-<date>.md`, see `2026-11-11/files/reply-faheem-to-fabian-11nov2026.md`).
-This was skipped once already: a full reply to a briefing was drafted, reviewed and sent entirely
-within a Claude conversation with no file ever recording it, and would have been lost once that
-conversation ended. Don't let that happen again — the reply is saved as part of sending it, not as
-a cleanup pass afterward.
+A new message from the client or from Fabian (a briefing, a Slack message, an email, a call
+transcript), and any reply sent back, is filed immediately, as the first step, before reading it
+closely or acting on anything in it: `.dev/client/conversation/YYYY-MM-DD-HHMM-client.md`, one file per
+message, named by date and time, with any assets saved alongside. A reply is the message actually
+sent, not a draft. To check the latest message, list the folder and read only the newest file.
 
-Add a line to `README.md`'s Timeline and Folders sections for the new dated folder while you're in
-there; both tables are the index for everything else in this directory and go stale fast if a new
-folder doesn't get a row.
+Any feature ask or question found in a message gets a line in `.dev/client/OPEN-ITEMS.md`. It does not
+stay buried in `.dev/client/conversation/`.
+
+## New features
+
+Write a plan to `.dev/client/plans/<feature>.md` first, including success criteria. Implement only
+after the plan is written. A feature is not done until its plan file's `Testing` section is
+filled in: what was actually run to check it, and the result. Do not mark a feature done in
+`.dev/client/STATUS.md` without that.
+
+## End of session
+
+Update `.dev/client/STATUS.md` with what changed. Move anything resolved in `.dev/client/OPEN-ITEMS.md` to
+`.dev/client/OPEN-ITEMS-ARCHIVE.md`.
+
+## This replaced `planning/communication/`
+
+`.dev/client/` (above) is the active mechanism for this branch, replacing `planning/communication/`'s
+`sessions/` and dated-folder convention, which no longer exists on disk. Nothing was lost in the
+move: its full content (sessions, dated client messages, client files, deliverables, the offer
+and offer-call record) was read and migrated into `.dev/client/history/` on 2026-11-30, see
+`.dev/client/history/README.md` for where each piece landed and `.dev/client/DECISIONS.md`'s entry for why.
 
 ### A client message arriving while working in the shared checkout instead
 
 Same rule, for when you're working in the main `hub-template` checkout rather than here: identify
-which client it's for, file it (and any reply) in their own worktree the same way, then add a
-one-line pointer (which client, which date) in the shared `planning/` folder too — never the content.
+which client it's for, file it (and any reply) in their own worktree's `.dev/client/conversation/`
+the same way, then add a one-line pointer (which client, which date) in the shared checkout's own
+`.dev/OPEN-ITEMS.md` too — never the content.
 
 ### English only, everywhere a developer types (HARD RULE)
 
