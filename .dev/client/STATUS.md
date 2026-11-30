@@ -124,13 +124,20 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   exactly the per-deal commission column/figures (deal list, deal detail's draft-invoice amounts
   and commission overview card, agent reporting tabs) -- nothing broader. `bookkeeper` role does
   not have the permission, no personal override on Ayla's own user row either.
-- Re-checked, 30 Nov 2026: the Lexware payment/cancellation webhook was already registered and
-  live on van Oepen's real account (all three subscriptions active since 25 Nov, confirmed via
-  `GET /v1/event-subscriptions` on the real account), registered outside this codebase -- it was
-  wrongly logged earlier the same day as still needing code written. The 154 Lexware webhook
-  events already received (see D above) were this working the whole time. A generic, idempotent
-  `lexoffice-webhook-register` Edge Function was built and deployed anyway, for the next client
-  this template is cloned/branched for. See DECISIONS.md.
+- Re-checked, 30 Nov 2026: the Lexware payment/cancellation webhook was already registered on van
+  Oepen's real account (all three subscriptions active since 25 Nov, confirmed via
+  `GET /v1/event-subscriptions`), registered outside this codebase -- it was wrongly logged
+  earlier the same day as still needing code written. Delivery mechanics are proven live: 157 real
+  events received since registration, `lexware_webhook_events` shows zero `failed:` outcomes, so
+  signature verification, dedup and the organization check all work. What is NOT yet proven: every
+  one of those 157 came back "no matching record" -- none were for a voucher the Hub itself ever
+  pushed (only one document and one outgoing invoice have ever carried an `accounting_external_id`
+  at all, and that document's one paid status predates the webhook's registration by two weeks, so
+  it came from the 15-minute poll, not the webhook). The webhook has never yet had the chance to
+  apply a real status change end to end; it will the next time a Hub-pushed voucher's status
+  changes in Lexware after 25 Nov. A generic, idempotent `lexoffice-webhook-register` Edge
+  Function was built and deployed anyway, for the next client this template is cloned/branched
+  for. See DECISIONS.md.
 
 ## In progress
 
