@@ -5561,6 +5561,14 @@ const de = {
         "Wirkt sich nur aus, wenn Betreut von eine andere Person ist als hier. Ist Betreut von leer, wird diese Angabe ignoriert.",
       referrer: "Empfohlen von (Kunde)",
       referrerPlaceholder: "Kein Empfehler",
+      referrerCrmMatchFound: "In PropStack ist {{name}} als Empfehler für dieses Objekt hinterlegt.",
+      referrerCrmUseMatch: "Als Empfehler übernehmen",
+      referrerCrmLoading: "Prüfe, wen PropStack als Empfehler für dieses Objekt führt …",
+      referrerCrmLookupFailed: "Der Empfehler aus PropStack konnte nicht geladen werden.",
+      referrerCrmUnmatched:
+        "In PropStack ist {{name}} als Empfehler für dieses Objekt hinterlegt, aber noch keinem Kunden hier zugeordnet.",
+      referrerCrmNoName: "dieser Kontakt",
+      referrerCrmCreateCustomer: "Kunde anlegen und als Empfehler übernehmen",
     },
     costs: {
       title: "Kosten",

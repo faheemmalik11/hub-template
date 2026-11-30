@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { TABLE } from "@/config/tables";
+import { EDGE_FUNCTION } from "@/config/edge-functions";
 import { STALE, sb } from "@/data/client";
 import { queryKeys } from "@/data/keys";
 import { syncPropertyListings } from "@/lib/api/property-listings.functions";
+import { edgeFunctionErrorText } from "@/lib/data/format";
 
 export interface ListedProperty {
   id: string;
@@ -68,6 +70,30 @@ export function usePropertyCrmData(code: string, { enabled = true }: { enabled?:
         .maybeSingle();
       if (error) throw error;
       return (data?.crm_data as Record<string, unknown> | null) ?? null;
+    },
+  });
+}
+
+export interface PropstackContactDetails {
+  externalId: string;
+  name: string | null;
+  email: string | null;
+}
+
+// Read-only lookup of a PropStack contact's name/email, used only to show a human what
+// referrer_contact_external_id points to before they match or create the Hub customer -- never
+// creates or links anything itself. See propstack-seven-fields.md section 2.
+export function usePropstackContactDetails(externalId: string | null) {
+  return useQuery({
+    queryKey: ["propstack-contact", externalId],
+    enabled: !!externalId,
+    staleTime: STALE,
+    queryFn: async (): Promise<PropstackContactDetails> => {
+      const { data, error } = await sb.functions.invoke(EDGE_FUNCTION.propstackContactLookup, {
+        body: { external_id: externalId },
+      });
+      if (error) throw new Error(await edgeFunctionErrorText(error));
+      return data as PropstackContactDetails;
     },
   });
 }

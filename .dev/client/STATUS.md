@@ -70,20 +70,65 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
 - `living-immo-hub`'s code reviewed directly: no PropStack price write-back precedent exists
   there, and the write-back mechanism (`updateUnitCustomFields`) is already live and proven in
   this Hub via the payment-due-date feature.
+- Six-week admin reminder job (`payment_due_date_reminder`) confirmed live and firing, 42 days,
+  correcting an earlier stale note here that said it was off.
+- Realised-price PropStack write-back built and verified live: `propstack-deal-values-push` now
+  also pushes `deals.purchase_price` into the custom field "Realisierter Verkaufspreis"
+  (`realisierter_verkaufspreis`, group "Verkaufspreis") whenever a deal's financial side is saved.
+  Deployed to the live project and confirmed via PropStack's own audit log on a real deal (CRM-5609605,
+  Richard-Wagner-Straße 4): "Realisierter verkaufspreis: k.A. → 350.000 €". The native "Realisierter
+  Preis" field stayed blank, confirming the API still can't write it (see DECISIONS.md). Not
+  committed yet.
+- `referrer_contact` (the 5th PropStack field Fabian's follow-up flagged as missing) now syncs and
+  resolves end to end, verified live on a real deal: `properties.referrer_contact_external_id`
+  reads from PropStack's existing "Verknüpfte Kontakte" relationships (a `partner` relationship
+  named "Tippgeber"), not a custom field. A new read-only Edge Function
+  (`propstack-contact-lookup`) fetches the real contact's name/email so a human can match or
+  create the Hub customer -- manual-match, never automatic, per
+  `.dev/client/plans/propstack-seven-fields.md` section 2. New `ReferrerContactSuggestion` card on
+  the deal's Ownership & Status tab offers "use existing" or "create customer" depending on
+  whether `customers.crm_external_id` already matches. Tested against the real case on
+  Richard-Wagner-Straße 4 (CRM-5609605, already documented in its own Warnhinweis note as
+  referred by Christian Weyhofen): created the matching customer from the real PropStack contact,
+  linked it as the deal's referrer, saved, and the existing referrer-bonus card picked it up
+  immediately with no further code -- `deals.referrer_customer_id` confirmed set in the database.
+  Deployed (Edge Function) and dev-server tested (frontend, not yet deployed to Vercel -- nothing
+  pushed). Not committed yet.
+- Found and fixed a real bug in the other four PropStack fields' sync (referrer_tier,
+  commission_share_user, commission_share_model, handover_bonus_user), present since they were
+  first built: PropStack returns a Dropdown/Nutzer-Dropdown custom field's value as a raw number,
+  not a string, and the old `customField()`/`text()` path threw on a number, silently failing
+  that one unit's row with no visible error. Also found the dropdown's value is the leading
+  number parsed from the option's own label (10/50), not the label string the old lookup table
+  matched against. Fixed both, verified against real test values written directly via PropStack's
+  API (these fields aren't placed in PropStack's own property-page layout, so there was no UI
+  path to enter them) on Richard-Wagner-Straße 4, removed afterward, confirmed cleared by a
+  second sync. Regression test added. Deployed (Edge Function). See DECISIONS.md.
+- Referrer payout timing is a stage-based choice (notarised/invoiced/commission_received), live
+  value `invoiced`, matching van Oepen's 11 Nov answer; the 4th referrer tier (€2,000+) is already
+  an editable field in the bonus settings dialog, not hidden. Both were already built; only
+  `bonuses.suggest_referrer` from this item is still an open decision, see In progress below.
+- Approval threshold re-confirmed live, 30 Nov 2026: one `approval_rules` row, `min_amount =
+  1000.00`, `skip_step_2 = false`, step 1 Ayla Senel, step 2 Robin Van Oepen -- matches "either
+  one of them, not both... €1,000 gross, above which the document additionally goes to
+  management" exactly.
+- Outgoing-invoice two-stage accounting check confirmed live: `invoice_settings.
+  require_accounting_check` (default off, switchable) holds the auto-push to Lexware until a
+  human sets `accounting_checked_at`; live value is `true`. Matches "a check by accounting
+  between creation and Lexware... switched off later" exactly.
+- Ayla's hidden commission fields confirmed live: the single `deals.commission_read` gate hides
+  exactly the per-deal commission column/figures (deal list, deal detail's draft-invoice amounts
+  and commission overview card, agent reporting tabs) -- nothing broader. `bookkeeper` role does
+  not have the permission, no personal override on Ayla's own user row either.
 
 ## In progress
 
-- Referrer/Tippgeber settings rebuild: payout timing needs to move from two hardcoded values to
-  a stage-based choice (van Oepen's answer: invoice issued); the 4th referrer tier (€2,000+)
-  needs to be editable in the UI, not hidden; `bonuses.suggest_referrer` still live pending a
-  decision to switch it off.
-- Approval threshold confirmed at €1,000 gross with the client, second-stage approver
-  configurable, whole rule switchable off, implementation status against the live code not
-  re-confirmed since.
-- Six-week admin reminder job is built but still off and unfired.
+- `bonuses.suggest_referrer` still live, pending Fabian's decision on whether to switch it off.
+  (The rest of the referrer-settings rebuild this line used to describe is already done: payout
+  timing is a stage-based dropdown, live value `invoiced`, matching van Oepen's answer; the 4th
+  referrer tier is already an editable field in the settings dialog alongside tiers 1-3.
+  Re-confirmed against the live code and DB on 2026-11-30.)
 - §4.4 (PropStack payment-due-date write-back) not started.
-- Realised-price PropStack write-back: technically unblocked (see DECISIONS.md), not yet built,
-  waiting on Fabian's call on whether to build it now.
 
 ## Known issues
 
@@ -92,8 +137,7 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   €21,241.50 invoice for "TEST Buyer").
 - The invoices-paid leg of the costs-closed gate is untested live: no live deal has all
   commission invoices paid yet, and creating one risks the same real-invoice problem above.
-- `referrer_contact` field identity is unconfirmed, see OPEN-ITEMS.md.
-- Nicole Kemmerich holds admin rights nobody recalls granting, not investigated.
+- Nicole Kemmerich's admin role traced to initial setup, not a mystery grant -- see OPEN-ITEMS.md.
 - Whether this client's book-keeping tenant runs the `date_type_issuer` filename module is
   unconfirmed; this Hub's own `filename_settings.convention` is still the default.
 - Four real test Lexware invoices/Hub rows need cleanup, paused pending confirmation of which the

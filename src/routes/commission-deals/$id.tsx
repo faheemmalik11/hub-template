@@ -77,6 +77,7 @@ import {
   useUpdateProperty,
 } from "@/data";
 import type { Deal } from "@/data";
+import type { PropstackContactDetails } from "@/data/properties/listings";
 import { useFeature } from "@/data/use-feature";
 import { PERMISSIONS } from "@/config/permissions";
 import { EDGE_FUNCTION } from "@/config/edge-functions";
@@ -459,6 +460,20 @@ function DealEditor({ deal }: { deal: Deal }) {
       name,
     });
     return customer.id;
+  };
+
+  const createReferrerFromCrmContact = async (contact: PropstackContactDetails) => {
+    if (!contact.name) return;
+    const companyId = form.companyId ?? companiesQ.data?.[0]?.id;
+    if (!companyId && mayEditAny) throw new Error("No company to file the customer under");
+    const customer = await createCustomer.mutateAsync({
+      companyId: companyId ?? null,
+      isCompany: false,
+      name: contact.name,
+      email: contact.email,
+      crmExternalId: contact.externalId,
+    });
+    set({ referrerCustomerId: customer.id });
   };
 
   const runSave = () => {
@@ -1053,6 +1068,10 @@ function DealEditor({ deal }: { deal: Deal }) {
                 disabled={!mayEdit}
                 assignsBrokers={mayEditAny}
                 onJumpToField={jumpToAnchor}
+                property={deal.property}
+                customers={customersQ.data ?? []}
+                onLinkReferrerFromCrm={(customerId) => set({ referrerCustomerId: customerId })}
+                onCreateReferrerFromCrm={createReferrerFromCrmContact}
               />
             </TabsContent>
 

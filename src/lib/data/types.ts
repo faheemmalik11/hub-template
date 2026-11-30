@@ -1717,7 +1717,7 @@ export interface BankSyncLog {
 // 'app' = created directly in the Hub (e.g. /kunden) and, once approved, pushed to Lexware
 // (lexoffice-invoice-push); 'upload' = created alongside an uploaded outgoing invoice
 // (src/lib/api/outgoing-invoice-upload.functions.ts, migration 0085).
-export type CustomerSource = "app" | "upload";
+export type CustomerSource = "app" | "upload" | "crm";
 
 export interface Customer {
   id: string;
@@ -1735,6 +1735,7 @@ export interface Customer {
   vat_id: string | null;
   customer_number: string | null;
   normalized_name: string | null;
+  crm_external_id: string | null;
   source: CustomerSource;
   created_at: string;
   updated_at: string;

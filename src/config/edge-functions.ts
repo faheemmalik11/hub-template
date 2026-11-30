@@ -18,6 +18,7 @@ export const EDGE_FUNCTION = {
   lexofficeCategories: "lexoffice-categories",
   propstackPaymentDueDatePush: "propstack-payment-due-date-push",
   propstackDealValuesPush: "propstack-deal-values-push",
+  propstackContactLookup: "propstack-contact-lookup",
 } as const;
 
 export type EdgeFunctionName = (typeof EDGE_FUNCTION)[keyof typeof EDGE_FUNCTION];

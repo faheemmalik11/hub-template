@@ -72,6 +72,7 @@ export function useCreateCustomer() {
       addressCity?: string | null;
       addressCountryCode?: string;
       vatId?: string | null;
+      crmExternalId?: string | null;
     }): Promise<Customer> => {
       const { data, error } = await sb
         .from(TABLE.customers)
@@ -87,7 +88,8 @@ export function useCreateCustomer() {
           address_city: args.addressCity ?? null,
           address_country_code: args.addressCountryCode ?? "DE",
           vat_id: args.vatId ?? null,
-          source: "app",
+          source: args.crmExternalId ? "crm" : "app",
+          crm_external_id: args.crmExternalId ?? null,
         })
         .select("*")
         .single();

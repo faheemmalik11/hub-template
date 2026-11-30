@@ -25,19 +25,29 @@ Source: .dev/client/history/sessions/2026-10/2026-10-15-supabase-link-and-error-
 Status: open
 
 ## 2026-10-15, QUESTION, referrer payout timing
-Pay the referrer immediately, or only once the customer's own commission is received. Raised in
-the 20 Oct call, still Lea and Robin's decision. Van Oepen's later answer (11 Nov) was "invoice
-issued", see the 2026-11-11 entry below, but the underlying UI rebuild is still open.
-Source: .dev/client/history/sessions/2026-10/2026-10-15-supabase-link-and-error-handling.md
-Status: open
+Pay the referrer immediately, or only once the customer's own commission is received. Answered:
+Fabian's 30 Nov message gives the three triggers side by side -- referrer payment fires at
+invoicing, internal share at commission payment received, handover bonus at both invoices paid.
+Matches the live `referrer_payout_timing = invoiced` setting, see the 2026-11-11 entry below.
+Source: .dev/client/history/sessions/2026-10/2026-10-15-supabase-link-and-error-handling.md,
+.dev/client/conversation/2026-11-30-1653-client.md
+Status: done
 
 ## 2026-11-11, ASK, rebuild referrer settings as a stage-based choice
-`referrer_payout_timing`/`referrer_tier_counts_status` need rebuilding as a stage-based choice
-(notarisation / invoice-issued / commission-received), not the current two hardcoded values. Van
-Oepen's answer for both is invoice issued. The 4th referrer tier (€2,000+) was an internal
-assumption and must be editable in the UI, not hidden.
-Source: .dev/client/history/sessions/2026-11/2026-11-11-briefing-review-and-cleanup.md
-Status: open
+Rebuilt: `referrer_payout_timing` and `referrer_tier_counts_status` are both a stage-based choice
+(notarised/invoiced/commission_received) in the settings dialog, and the 4th referrer tier
+(€2,000+) is editable in the UI, not hidden. Confirmed against the live code 2026-11-30.
+Correction: this entry previously said van Oepen's answer for both settings was "invoice
+issued" and flagged `referrer_tier_counts_status = notarised` as a mismatch to fix. Fabian's
+fuller 30 Nov message supersedes that: referrer tiers are explicitly counted from the notary
+date ("A notarised sale counts, counted from the notary date"), only the referrer *payment*
+trigger is invoicing. Both live values (`referrer_payout_timing = invoiced`,
+`referrer_tier_counts_status = notarised`) are therefore already correct. I briefly flipped
+`referrer_tier_counts_status` to `invoiced` on the old note before this message arrived and
+reverted it immediately once the new message corrected it -- no lasting change.
+Source: .dev/client/history/sessions/2026-11/2026-11-11-briefing-review-and-cleanup.md,
+.dev/client/conversation/2026-11-30-1653-client.md
+Status: done
 
 ## 2026-11-11, QUESTION, due-date gate policy
 Still needs a decision. Raised alongside the referrer-settings rebuild and the permission
@@ -59,10 +69,19 @@ Source: .dev/client/history/sessions/2026-11/2026-11-16-payment-due-date-testing
 Status: open
 
 ## 2026-11-27, QUESTION, is referrer_contact just a relabelled partner relationship
-Likely just another relabelled `partner`-type PropStack relationship, not a new custom field.
-Needs the live PropStack admin UI to confirm. On hold.
-Source: .dev/client/history/sessions/2026-11/2026-11-27-fabian-26nov-reply-and-reporting-leak.md
-Status: open
+Confirmed live, 30 Nov 2026: yes. It is a `partner`-type relationship ("Verknüpfte Kontakte") whose
+free-text `name` is "Tippgeber", same convention "Käufer" already uses for buyer relationships.
+Confirmed the UI is not single-slot either (clicked "+" live, a second row appeared) -- two
+referrers (Memelstraße 19's real case) already works without any PropStack-side change. Built and
+deployed: `properties.referrer_contact_external_id`, synced via the existing `propstack-sync`
+pipeline, read from `unit.relationships` not a custom field. Verified against all 849 live
+properties, zero errors, correctly `null` everywhere (nobody has entered one yet). Resolving the
+external id into a Hub `customers` row, and wiring it into actual bonus payout, is intentionally
+not built yet -- see `.dev/client/plans/propstack-seven-fields.md`, which recommends that as a
+later, separate slice.
+Source: .dev/client/history/sessions/2026-11/2026-11-27-fabian-26nov-reply-and-reporting-leak.md,
+.dev/client/plans/propstack-seven-fields.md
+Status: done
 
 ## 2026-11-27, QUESTION, should bonuses.suggest_referrer be switched off
 Still on live, awaiting confirmation either way.
@@ -70,9 +89,14 @@ Source: .dev/client/history/sessions/2026-11/2026-11-27-fabian-26nov-reply-and-r
 Status: open
 
 ## 2026-11-27, QUESTION, where did Nicole Kemmerich's admin role come from
-Holds admin rights nobody recalls granting. Not investigated.
+Her app_users row was created 2026-10-06 with role admin directly, no later role_changed entry.
+No `user_created` audit row exists for her despite that logging existing in the codebase since
+18 Sep 2026, and no matching entry in `auth.audit_log_entries` either, so her account was not
+created through the Team screen's normal (audited) flow -- it was inserted directly into the
+database. Points to initial Hub setup/onboarding, not a live grant made later through the app.
+No code gap found: employees created through the Team screen today are logged correctly.
 Source: .dev/client/history/sessions/2026-11/2026-11-27-fabian-26nov-reply-and-reporting-leak.md
-Status: open
+Status: answered
 
 ## 2026-11-27, QUESTION, does van Oepen's book-keeping tenant run date_type_issuer naming
 Needs book-keeping's own admin-registry database to confirm, not available from this Hub. This
@@ -82,8 +106,101 @@ Source: .dev/client/history/sessions/2026-11/2026-11-27-fabian-26nov-reply-and-r
 Status: open
 
 ## 2026-11-30, QUESTION, build the realised-price write-back now, and how to tell Fabian
-The technical reason to wait on a Nik conversation no longer applies (see DECISIONS.md), but
-whether to build it now, and whether/how to tell Fabian his Nik-check assumption doesn't apply,
-is his call, not a technical one.
-Source: .dev/client/history/sessions/2026-11/2026-11-30-nik-not-needed-for-realised-price.md
+Superseded by Fabian's own 30 Nov message: he confirms the approach (separate custom field, not
+PropStack's own price field) matches exactly what was built, but still explicitly asks to check
+with Nik before building it. It was already built and deployed before this message arrived.
+Needs telling Fabian plainly: built already, Nik check skipped because the codebase answered the
+only technical question Nik could have (no precedent to copy), confirmed live on a real deal.
+Source: .dev/client/history/sessions/2026-11/2026-11-30-nik-not-needed-for-realised-price.md,
+.dev/client/conversation/2026-11-30-1653-client.md
 Status: open
+
+## 2026-11-30, ASK, build the seven PropStack fields
+Full spec given: `referrer_contact` (contact), `referrer_tier` (select), `commission_share_user`
+(user), `commission_share_model` (select: 10% no cost deduction / 50% after costs),
+`handover_bonus_user` (user, was Beurkundungsbonus). `Betreuer`/`IS24-Ansprechpartner` stay,
+no commission effect. Six sub-points are the client's call, not ours -- build with the bracketed
+defaults Fabian gave (display only, per referrer, one referrer for now but don't block a second,
+one share-holder, 4th tier also €2,000, no deduction before the agent's share), each switchable.
+Needs a plan under `.dev/client/plans/` before building (Slice A -- sync plumbing only -- is
+already built per earlier session work; this is the rest).
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: new
+
+## 2026-11-30, ASK, register the Lexware payment/cancellation webhook
+API key has been live since 12 Nov and the client has granted access. Until registered, paid
+status only arrives on the 15-minute poll, not in real time.
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: new
+
+## 2026-11-30, ASK, re-run the historical referrer import from the real spreadsheet
+Source file: `2026_09_Ausgangsrechnungen_Tippgeber.xlsx` in Drive, not any local copy. Its 2026
+referrer payments run on percentages (10%, twice 5%), not the new fixed tiers -- the yearly tier
+counter must exclude those or a referrer starts the new year on the wrong tier. The nine deals
+already in the Hub get matched to spreadsheet rows by property address, confirmed by hand, not
+an automatic match on price/notary date.
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: new
+
+## 2026-11-30, ASK, build the three invoice mail-text templates from the attached file
+Buyer / seller-under-€500k / seller-€500k-or-above (with a donation paragraph), threshold
+configurable, default €500,000, selected by side + realised price, shown to whoever sends the
+invoice. Texts must come from Fabian's attached file verbatim, not retyped or translated -- the
+attachment did not come through in the pasted message, need the actual file content before
+building. An earlier mail-template pass (task #62) may already cover some of this; needs
+checking against this fuller 3-template spec once the attachment is in hand.
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: new
+
+## 2026-11-30, ASK, update book-keeping's own file-naming module
+Confirmed: the Hub does not rename files, nothing changes until the pipeline (book-keeping repo,
+not this one) applies the naming convention too. Outside this repo's scope.
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: new
+
+## 2026-11-30, ASK, confirm Ayla's hidden fields are exactly margin + commission income
+Confirmed live: `deals.commission_read` (the one gate) hides exactly the per-deal commission
+column on the deal list, the draft-invoice amounts and commission overview card on the deal
+detail page, and the matching figures on the agent reporting tabs -- nothing broader. Checked
+the live grant table: `bookkeeper` does not have it, no personal override exists on Ayla's user
+row either. Matches "hide the margin of a single sale and the agency's commission income, leave
+the rest" exactly -- purchase price itself stays visible, only commission figures are gated.
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: done
+
+## 2026-11-30, ASK, confirm the outgoing-invoice two-stage accounting check is built and switchable
+Confirmed live: `invoice_settings.require_accounting_check` (default false, switchable) holds the
+auto-push-to-Lexware trigger until `outgoing_invoices.accounting_checked_at` is set by a human,
+then a second trigger fires the push. Matches "a check by accounting between creation and
+Lexware... switched off later" exactly. Live value is `true`, matching Fabian's own confirmation
+that it's on.
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: done
+
+## 2026-11-30, QUESTION, payment terms on buyer invoices (3.3)
+Answered, not a bug: `create_deal_invoices()` already splits this correctly -- buyer due date is
+`invoice_date + invoice_settings.buyer_payment_term_days` (live value 7), seller due date is the
+property's own `payment_due_date`. Checked for buyer invoices with a due date not matching this
+rule, so Fabian could correct them: zero buyer-side outgoing invoices exist in the Hub at all, so
+there is nothing to correct there. If he means invoices created directly in Lexware outside the
+Hub, that's outside what this database can show.
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: done
+
+## 2026-11-30, QUESTION, is the open-items screen switched off
+Answered: yes, `page.open_items` and `page.open_item_whitelist` are both `enabled: false` live.
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: done
+
+## 2026-11-30, QUESTION, roles -- Ayla Bookkeeper, Robin Administrator
+Answered: both already correct live. Ayla (`buchhaltung@immobilien-vanoepen.de`) has role
+`bookkeeper`, Robin (`robin.vanoepen@immobilien-vanoepen.de`) has role `admin`. No change needed.
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: done
+
+## 2026-11-30, ASK, confirm the €1,000 second-approval threshold is actually set live
+Confirmed live: one `approval_rules` row, `min_amount = 1000.00`, `skip_step_2 = false`, step 1
+Ayla Senel, step 2 Robin Van Oepen. Matches "either one of them, not both... €1,000 gross, above
+which the document additionally goes to management" exactly.
+Source: .dev/client/conversation/2026-11-30-1653-client.md
+Status: done

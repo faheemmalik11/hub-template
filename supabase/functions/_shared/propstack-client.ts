@@ -97,6 +97,26 @@ export async function fetchUnit(apiKey: string, id: number | string): Promise<Pr
   return unwrapUnit(await response.json());
 }
 
+export interface PropstackContact {
+  id: number;
+  name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  email?: string | null;
+}
+
+// GET /v1/contacts/:id, confirmed against PropStack's own public API docs
+// (docs.propstack.de/reference/kontakte). Used to show a human the real name/email behind a
+// referrer_contact_external_id before they match or create the matching Hub customer -- never to
+// auto-create one, see propstack-seven-fields.md section 2.
+export async function fetchContact(
+  apiKey: string,
+  id: number | string,
+): Promise<PropstackContact> {
+  const response = await propstackFetch(apiKey, `/contacts/${id}`);
+  return unwrapUnit(await response.json()) as unknown as PropstackContact;
+}
+
 // Confirmed against PropStack's own public API docs (docs.propstack.de/reference/objekte), not
 // against the internal web-app API their own UI calls over session auth — a different,
 // undocumented endpoint this deliberately does not use.

@@ -4,7 +4,11 @@ import { Field } from "@/components/ui/feld";
 import { Label } from "@/components/ui/label";
 import { useEmployees } from "@/data";
 import { Trans, useTranslation } from "@/lib/i18n";
+import type { Customer } from "@/lib/data/types";
+import type { PropstackContactDetails } from "@/data/properties/listings";
+import type { Deal } from "@/data/deals/deals";
 import type { DealForm } from "./deal-form";
+import { ReferrerContactSuggestion } from "./referrer-contact-suggestion";
 
 type FlagKey = "ownLead" | "fromViewing" | "costsClosed" | "readyForBookkeeping";
 
@@ -17,6 +21,10 @@ export function DealFactsCard({
   disabled,
   assignsBrokers,
   onJumpToField,
+  property,
+  customers,
+  onLinkReferrerFromCrm,
+  onCreateReferrerFromCrm,
 }: {
   form: DealForm;
   onChange: (patch: Partial<DealForm>) => void;
@@ -24,6 +32,10 @@ export function DealFactsCard({
   disabled: boolean;
   assignsBrokers: boolean;
   onJumpToField?: (tab: string, id: string) => void;
+  property: Deal["property"];
+  customers: Customer[];
+  onLinkReferrerFromCrm: (customerId: string) => void;
+  onCreateReferrerFromCrm: (contact: PropstackContactDetails) => void;
 }) {
   const { t } = useTranslation();
   const handler = form.handledBy ?? form.acquiredBy;
@@ -93,6 +105,14 @@ export function DealFactsCard({
           emptyText={t("commissionDeals.side.noCustomers")}
           disabled={disabled}
           clearable
+        />
+        <ReferrerContactSuggestion
+          property={property}
+          customers={customers}
+          value={form.referrerCustomerId}
+          onLinkExisting={onLinkReferrerFromCrm}
+          onCreateFromContact={onCreateReferrerFromCrm}
+          disabled={disabled}
         />
       </Field>
     </div>
