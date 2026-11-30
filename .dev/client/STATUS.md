@@ -111,7 +111,7 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
 - Referrer payout timing is a stage-based choice (notarised/invoiced/commission_received), live
   value `invoiced`, matching van Oepen's 11 Nov answer; the 4th referrer tier (€2,000+) is already
   an editable field in the bonus settings dialog, not hidden. Both were already built; only
-  `bonuses.suggest_referrer` from this item is still an open decision, see In progress below.
+  `bonuses.suggest_referrer` was switched off, see Implemented below.
 - Approval threshold re-confirmed live, 30 Nov 2026: one `approval_rules` row, `min_amount =
   1000.00`, `skip_step_2 = false`, step 1 Ayla Senel, step 2 Robin Van Oepen -- matches "either
   one of them, not both... €1,000 gross, above which the document additionally goes to
@@ -138,14 +138,18 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   changes in Lexware after 25 Nov. A generic, idempotent `lexoffice-webhook-register` Edge
   Function was built and deployed anyway, for the next client this template is cloned/branched
   for. See DECISIONS.md.
+- `bonuses.suggest_referrer` switched off, 30 Nov 2026. It was not a deliberate decision: the
+  `feature_settings` audit columns show it was switched on 20 Nov 10:34:27 UTC alongside
+  `bonuses.suggest` for that day's live bonus test, and only `bonuses.suggest` was reverted at
+  14:57:38 the same day -- this one was simply never turned back off. Its own catalogue
+  description says to switch it on only once the client has confirmed the values, which still
+  has not happened. Confirmed off live. The rest of the referrer-settings rebuild this line used
+  to describe is already done: payout timing is a stage-based dropdown, live value `invoiced`,
+  matching van Oepen's answer; the 4th referrer tier is already an editable field in the settings
+  dialog alongside tiers 1-3.
 
 ## In progress
 
-- `bonuses.suggest_referrer` still live, pending Fabian's decision on whether to switch it off.
-  (The rest of the referrer-settings rebuild this line used to describe is already done: payout
-  timing is a stage-based dropdown, live value `invoiced`, matching van Oepen's answer; the 4th
-  referrer tier is already an editable field in the settings dialog alongside tiers 1-3.
-  Re-confirmed against the live code and DB on 2026-11-30.)
 - §4.4 (PropStack payment-due-date write-back) not started.
 
 ## Known issues
