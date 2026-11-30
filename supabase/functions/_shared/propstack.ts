@@ -8,6 +8,10 @@ export const PROPSTACK_PAGE_SIZE = 100;
 export const PROPSTACK_PAYMENT_DUE_DATE_FIELD = "zahlungsziel";
 export const PROPSTACK_PAYMENT_DUE_DATE_NOTE_FIELD = "zahlungsziel_hinweis";
 
+// PropStack's native "Realisierter Preis" field (sold_price) rejects writes from the API, so the
+// realised price is pushed into this custom field instead. Key fixed once created there.
+export const PROPSTACK_REALISED_PRICE_FIELD = "realisierter_verkaufspreis";
+
 // PropStack's own web app, not the REST API: confirmed live by opening a real unit there and
 // reading the address bar.
 export function propstackUnitUrl(externalId: string): string {
