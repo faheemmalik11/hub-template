@@ -30,7 +30,7 @@ next one, is a `git merge`, not a manual re-implementation.
 | Branch (committed) | Client's database (data) |
 |---|---|
 | `src/config/brand.ts`, the `--brand*` ramp in `src/styles.css`, `public/brand/*`, `public/favicon.ico` | Which catalogue keys are on (`feature_settings`) |
-| Nothing else client-specific — no client name anywhere outside brand files and `planning/` | Roles, users, records, everything a cloned client also keeps as data |
+| Nothing else client-specific — no client name anywhere outside brand files and `.dev/client/` | Roles, users, records, everything a cloned client also keeps as data |
 
 `.env` is local to a checkout, on any branch, and is never committed. It is what makes a given
 checkout of a given branch point at a given client's Supabase project.
@@ -60,6 +60,17 @@ the client is being moved from an existing cloned repo rather than starting fres
 commits across the same way any client feature is ported back into the template (see below), then
 reset the brand files to the client's own values afterward, since the ported commits will carry
 whatever brand the clone had.
+
+Scaffold this branch's own tracking: inside the new worktree, create `.dev/client/` holding
+`STATUS.md`, `STATUS-ARCHIVE.md`, `DECISIONS.md`, `OPEN-ITEMS.md`, `OPEN-ITEMS-ARCHIVE.md`,
+`conversation/`, `plans/`, `daily-reports/`, `history/` — copy the shape from
+`/home/faheemmalik/projects/claude-guide/.dev/` (or from an existing client branch's own
+`.dev/client/`, van-oepen's is the worked example) with empty/placeholder content, not another
+client's real entries. `.gitignore` already covers `.dev/client/conversation|plans|daily-reports|
+history/` on `dev`, so a fresh worktree inherits that for free; nothing to add per client. The two
+skills that read and write this, `session-start` and `save-client-message`, are already generic
+(they check for `.dev/client/` first, fall back to `.dev/`), so they need no per-client copy or
+edit, same shared file on every branch.
 
 ## If a client still keeps their own separate repo too
 
@@ -188,6 +199,10 @@ The first one, and the worked example everything above is grounded in.
   commission/bonus/Propstack feature build this branch already carries a ported, English-identifier
   version of. Confirmed nothing was lost before either force-push went out. `van-oepen-repo/main` and
   this repo's own `van-oepen` now point at the identical commit.
+- **Tracking moved to `.dev/client/`, 2026-11-30**: this branch's old `planning/communication/`
+  (sessions, dated client messages, client files, deliverables, the offer/offer-call record) was
+  read in full and migrated into `.dev/client/`, then `planning/communication/` was deleted. See
+  `.dev/client/history/README.md` for where each piece landed.
 - **Left deliberately undone**: 4 new schema files merged in from `dev` alongside this push
   (`client_error_log`, `confidence_settings`, `document_intake_log`, `document_types`) were checked
   and found unneeded on the live database — every code path that touches them is gated behind a page

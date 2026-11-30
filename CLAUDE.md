@@ -12,14 +12,16 @@ below still describes how the code works, because the code is that Hub's code.
   What that client does not use is switched off from the admin panel, never by editing their code.
   Deleting a screen here to suit one client is a fork, and forks are what this template exists to
   prevent.
-- `planning/` holds where this is going: **`planning/00-direction.md` first**, then the decisions in
-  `planning/01-decisions.md` and the phases in `planning/06-phases.md`. The `ui-features` skill is
-  the working summary of it.
+- Where this is going, and the decisions and phases behind it, is now `.dev/DECISIONS.md` and
+  `.dev/STATUS.md`, with the full original reasoning kept at `.dev/history/feature-catalogue/`
+  (`direction.md` first, then `decisions.md` and `phases.md`) for anything more detailed than
+  those two files give. The `ui-features` skill is the working summary of it.
 - **One skill per module**, under `.claude/skills/module-*`: what it is, the keys a client switches,
   its screens, the files it alone owns, the tables and functions it touches, and the order to port
   it in. Start at the `modules` skill for the map, then load the one for the module you are in.
-- `planning/07-hub-template.md` records what was stripped out of the clone and what a new client
-  still needs: its own Supabase project and `.env`, its own brand and locale, its own catalogue seed.
+- `.dev/history/template-setup/hub-template.md` records what was stripped out of the clone and
+  what a new client still needs: its own Supabase project and `.env`, its own brand and locale,
+  its own catalogue seed.
 
 ### A client can be a branch of this repository, not only a clone of it (READ THIS TOO)
 
@@ -64,8 +66,9 @@ porting a client branch's feature back into `dev`.
 ### A client message arriving while working in the shared checkout
 
 Identify which client it's for, file it (and any reply) in that client's own worktree under
-`planning/communication/YYYY-MM-DD/` — never in the shared checkout. Then add a one-line pointer
-(which client, which date) in the shared `planning/` folder too — never the content, just the pointer.
+`.dev/client/conversation/` — never in the shared checkout, see **save-client-message**. Then add
+a one-line pointer (which client, which date) in the shared checkout's own `.dev/CLIENT-POINTERS.md`
+too — never the content, just the pointer.
 
 ### English only, everywhere a developer types (HARD RULE)
 
@@ -96,8 +99,9 @@ needs a better name or to be a named function, not a sentence above it.
 - **Do not write comments.** Not headers, not section banners, not restating the next line.
 - **One line, only when the code genuinely cannot say it**: a non-obvious constraint from outside
   the code, a deliberate deviation, an ordering that looks wrong but is required. Never two lines.
-- Reasoning that a reader will want later belongs in `planning/` or the commit message, where it
-  can be corrected. A comment rots in place and is then trusted.
+- Reasoning that a reader will want later belongs in `.dev/DECISIONS.md`, a plan under
+  `.dev/plans/`, or the commit message, where it can be corrected. A comment rots in place and is
+  then trusted.
 
 The same rule in SQL: a table, column or function named for what it holds needs no explanation.
 
@@ -106,14 +110,15 @@ The same rule in SQL: a table, column or function named for what it holds needs 
 1. **Never delete a screen to suit one client.** Switch it off in their catalogue. A screen removed
    here is a fork; a screen switched off is a row.
 2. **Never write a client's name here.** Not in code, not in a comment, not in a migration. This
-   includes `planning/`: an analysis that genuinely needs one client's real specifics (their stack,
+   includes `.dev/`: an analysis that genuinely needs one client's real specifics (their stack,
    their data, a comparison against their codebase) is written on that client's own branch, in
-   their own worktree, the same place their brand and their data already live — never inline in a
-   shared planning doc. What goes in the shared `planning/` folder is the generic finding, with a
-   reference to where the client-specific detail lives (`see <client>'s own branch`), not the
-   client's name or their numbers themselves. `planning/15-feature-portability-audit-1/` is the
-   example: the audit itself is generic (no client named anywhere in it); the specific client it
-   was run against is recorded only on that client's own branch, not here.
+   their own worktree's `.dev/client/`, the same place their brand and their data already live —
+   never inline in the shared `.dev/`. What goes in the shared `.dev/DECISIONS.md` or
+   `.dev/plans/` is the generic finding, with a reference to where the client-specific detail
+   lives (`see <client>'s own branch`), not the client's name or their numbers themselves.
+   `.dev/history/feature-portability-audit-1/` is the example: the audit itself is generic (no
+   client named anywhere in it); the specific client it was run against is recorded only on that
+   client's own branch, not here.
 3. **New behaviour ships off by default**, behind a switch, so an existing client's Hub cannot change
    under them when the template moves forward.
 4. **A fix that is not specific to one client goes on `main`/`dev`, never only on a client's branch.**
@@ -130,7 +135,7 @@ and every client carries the whole thing, switching off what they do not use fro
 **The source Hub's project ref is out of the code, not out of the prose.** Every `net.http_post`
 now builds its host from the vault — `deployment_secret('project_url')`,
 `supabase/schema/0013_scheduled_jobs.sql` — and no `*.supabase.co` literal is left under
-`supabase/`, `src/` or `scripts/`. Eight files under `docs/` still name the old ref in text. They
+`supabase/`, `src/` or `scripts/`. Eight files under `.dev/plans/` still name the old ref in text. They
 run nothing, but strike the ref when you next edit one, and never paste a host back into code.
 
 ## Language convention (IMPORTANT)
@@ -167,35 +172,72 @@ locale, never a rendered string typed into a component.
 
 ## Key references
 
-- `docs/PROJECT-ROADMAP.md` — the client's 7-step product vision.
-- `docs/EINGANGSRECHNUNGEN_FEATURE.md` — the incoming-invoices screen.
-- `docs/HUB-ACTION-ITEMS.md` — current front-end to-dos.
-- `docs/ROLES_AND_ACCESS.md` — roles/access/trash feature doc; model example for the
+- `.dev/plans/project-roadmap.md` — the client's 7-step product vision.
+- `.dev/plans/eingangsrechnungen-feature.md` — the incoming-invoices screen.
+- `.dev/plans/hub-action-items.md` — current front-end to-dos.
+- `.dev/plans/roles-and-access.md` — roles/access/trash feature plan; model example for the
   convention below.
 - `supabase/schema.sql` — a real `pg_dump` of the live schema. Refresh it with
   `./scripts/db/dump-live-schema.sh`, never by hand.
-- `docs/TABLE_NAMING_MIGRATION.md` — the bookkeeping rename (invoices → documents),
+- `.dev/plans/table-naming-migration.md` — the bookkeeping rename (invoices → documents),
   applied 16.09.2026, and the tooling that did it.
 
-## Feature documentation (IMPORTANT)
+## Engineering standards
 
-**Every non-trivial feature gets a doc under `docs/`, kept current, not written once
-and forgotten.**
+Don't make assumptions. Read the real code and data before changing anything, and keep what
+already works working, a change must not disturb functionality that already works.
 
-- **Implementing new functionality** (a new screen, a migration, a cross-cutting
-  system like roles/access) → create a `docs/<FEATURE_NAME>.md` describing: what the
-  spec/briefing asked for, what's actually implemented (file paths, migration names,
-  function names — concrete enough that a future Claude session can verify it against
-  the code without re-deriving it), and what's still missing or open. See
-  `docs/ROLES_AND_ACCESS.md` for the shape to follow.
-- **Touching a feature that already has a doc** → update that doc in the same pass,
-  don't leave it stale. If your change alters what's implemented, invalidates a listed
-  gap, or fixes something the doc flagged as open, reflect that immediately — a doc
-  that quietly drifts from the code is worse than no doc, since a future session will
-  trust it and act on stale information.
-- The audience for these docs is a future Claude Code session picking up the work
-  cold, not (only) the human client — write them concrete and verifiable, not just
-  narrative.
+UI labels and descriptions are B1 level: plain, simple sentences, in whichever language the
+screen uses. No idioms, no double meanings, nothing a reader has to puzzle over.
+
+Cover the edge cases. Write and review code the way a principal engineer and a product engineer
+would, the happy path plus what breaks it, not just what the task literally asked for.
+
+The no-comments and English-only rules for this repository are already their own hard rules
+above, not repeated here.
+
+## Session start
+
+Read `.dev/STATUS.md`, `.dev/DECISIONS.md`, and the `new` or `open` items in `.dev/OPEN-ITEMS.md`
+before starting work on the shared checkout. On a client branch, read the equivalent files under
+`.dev/client/` instead, see **client-branches**. Verify claims against the actual code, do not
+trust these files blindly, they can go stale between sessions.
+
+## Decisions
+
+Before making an architectural or product choice that is not obvious from the code, check
+`.dev/DECISIONS.md` first (or `.dev/client/DECISIONS.md` on a client branch), it may already be
+settled. After making one, add an entry there.
+
+## New features (IMPORTANT)
+
+**Every non-trivial feature gets a plan under `.dev/plans/`, kept current, not written once and
+forgotten.** This replaces this repository's former `docs/<FEATURE_NAME>.md` convention, which
+no longer exists on disk — its content was read in full and migrated into `.dev/plans/` on
+2026-11-30.
+
+- **Implementing new functionality** (a new screen, a migration, a cross-cutting system like
+  roles/access) → write `.dev/plans/<feature-name>.md` first: what the spec/briefing asks for,
+  the approach, success criteria, and (filled in only after implementation) a `Testing` section
+  recording what was actually run to check it and the result. See `.dev/plans/roles-and-access.md`
+  for the level of concrete detail expected, file paths, migration names, function names, enough
+  that a future session can verify it against the code without re-deriving it. On a client
+  branch, a client-specific feature's plan goes in `.dev/client/plans/` instead, see
+  **client-branches**.
+- **Touching a feature that already has a plan** → update it in the same pass, don't leave it
+  stale. If your change alters what's implemented, invalidates a listed gap, or fixes something
+  flagged as open, reflect that immediately, a plan that quietly drifts from the code is worse
+  than no plan, since a future session will trust it and act on stale information.
+- A feature is not done until its plan's `Testing` section is filled in. Do not mark it done in
+  `.dev/STATUS.md` without that.
+- The audience for these plans is a future Claude Code session picking up the work cold, not
+  (only) the human client, write them concrete and verifiable, not just narrative.
+
+## End of session
+
+Update `.dev/STATUS.md` with what changed (or `.dev/client/STATUS.md` on a client branch). For
+anything just finished, confirm its plan file has `Testing` filled in before marking it done.
+Move anything resolved in `OPEN-ITEMS.md` to `OPEN-ITEMS-ARCHIVE.md`.
 
 ## Data layer
 
@@ -211,8 +253,8 @@ and forgotten.**
   write use an untyped `sb` cast. Keep new mutations consistent with that until the types are
   regenerated. A stale name in it fails the typecheck, so it is worth keeping in step.
 
-## Keep docs and skills current
+## Keep plans and skills current
 
-A change that makes a `docs/*.md` file or a `.claude/skills/*/SKILL.md` wrong does not wait for
-someone to notice later — fix it in the same pass, the same discipline as the Feature documentation
+A change that makes a `.dev/plans/*.md` file or a `.claude/skills/*/SKILL.md` wrong does not wait
+for someone to notice later — fix it in the same pass, the same discipline as the New features
 rule above.
