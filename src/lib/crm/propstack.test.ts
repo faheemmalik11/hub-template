@@ -118,4 +118,13 @@ describe("property", () => {
     assert.deepEqual(property.parties, []);
     assert.equal(property.archived_in_crm, false);
   });
+
+  test("a custom field value that arrives as a number does not throw (Dropdown/Nutzer-Dropdown fields)", () => {
+    const unit: PropstackUnit = {
+      id: 46,
+      custom_fields: { zahlungsziel: { value: 20261201 } },
+    };
+    assert.doesNotThrow(() => toSyncedProperty(unit));
+    assert.equal(toSyncedProperty(unit).payment_due_date, "20261201");
+  });
 });

@@ -21,7 +21,7 @@ type LabelledValue<T> = { label?: string | null; value?: T | null } | null | und
 
 export interface PropstackUnit {
   id: number;
-  custom_fields?: Record<string, { value?: string | null } | null>;
+  custom_fields?: Record<string, { value?: string | number | null } | null>;
   title?: LabelledValue<string>;
   street?: string | null;
   house_number?: string | null;
@@ -113,8 +113,14 @@ export function propertyCode(unit: PropstackUnit): string {
   return `CRM-${unit.id}`;
 }
 
+// PropStack returns a text/date custom field's value as a string, but a Dropdown or
+// Nutzer-Dropdown field's value as a raw number -- text() throws on a number (no .trim()), so
+// that case is coerced to a string here. Confirmed live, 30 November 2026, against a real
+// account: a Dropdown field's value is the leading number parsed out of the option's own label
+// text, not the label itself.
 function customField(unit: PropstackUnit, key: string): string | null {
-  return text(unit.custom_fields?.[key]?.value);
+  const value = unit.custom_fields?.[key]?.value;
+  return text(typeof value === "number" ? String(value) : value);
 }
 
 function brokerName(unit: PropstackUnit): string | null {
