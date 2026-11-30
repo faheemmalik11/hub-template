@@ -116,8 +116,13 @@ planning/communication/
 .dev/client/daily-reports/
 .dev/client/history/
 
-# STATUS.md and OPEN-ITEMS.md (and their archives) stay tracked on purpose,
-# so a bad entry shows up as a normal diff instead of silently poisoning the next session.
+# This template's own tracking, local only, not pushed. STATUS.md/DECISIONS.md/OPEN-ITEMS.md/
+# CLIENT-POINTERS.md (and their archives) stay tracked on purpose, so a bad entry shows up as a
+# normal diff instead of silently poisoning the next session.
+.dev/conversation/
+.dev/plans/
+.dev/daily-reports/
+.dev/history/
 
 # Which clients still keep their own deployed repo, and where it lives. A client's name and their
 # private remote, so it is local config per checkout, never shared. See client-repos.example.json

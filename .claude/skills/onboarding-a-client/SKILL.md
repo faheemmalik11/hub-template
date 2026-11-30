@@ -12,7 +12,7 @@ Two different jobs share this page, and the first question is which one you are 
 | Their database | empty, you create it | exists, holds their history, and `book-keeping` writes to it |
 | The work | apply the baseline and the catalogue | bring the template to them, in stages |
 | How long | an afternoon | weeks, and it is staged for that reason |
-| Written procedure | `planning/14-setting-up-a-new-client.md` | `planning/12-adopting-an-existing-client.md` |
+| Written procedure | `.dev/history/multi-client-scaling/setting-up-a-new-client.md` | `.dev/history/multi-client-scaling/adopting-an-existing-client.md` |
 | Steps below | 1, 2, 3, 4, **5b**, 7 | 1, 2, 3, 4, **5, 6**, 7 |
 | The danger | none, nothing to lose | overwriting a decision a person made, or breaking the pipeline that writes to them |
 
@@ -39,24 +39,23 @@ cd .worktrees/<client> && npm install
 `routeTree.gen.ts` does not exist until the dev server has run once, so `tsc --noEmit` reports
 dozens of route errors on a fresh worktree. Start `npm run dev` once; the errors disappear.
 
-## 2. Their planning folder comes with them, and must not become committable
+## 2. Scaffold this branch's own tracking
 
-In this repository `planning/` is **tracked**; only `planning/communication/` is ignored. A client's
-planning folder holds credentials and real supplier data, so before copying anything:
+See the **client-branches** skill for the exact shape: `.dev/client/` holds this engagement's own
+`STATUS.md`, `DECISIONS.md`, `OPEN-ITEMS.md` and their archives (tracked), plus `conversation/`,
+`plans/`, `daily-reports/`, `history/` (gitignored by the rule already on `dev`, nothing to add
+per client). Copy the shape from `/home/faheemmalik/projects/claude-guide/.dev/` or from
+van-oepen's own `.dev/client/`, with empty/placeholder content, not another client's real entries.
 
-```bash
-printf '\n# The whole planning folder stays local: client material and credentials.\n/planning\n' >> .gitignore
-```
-
-A `.gitignore` rule does not untrack what git already follows, so the template's own planning
-documents stay tracked and only the new material is protected.
-
-Watch for one collision: both sides have `planning/README.md` and they are different documents. Keep
-the template's and bring theirs in under a client-specific name.
+If the client is being moved from an existing cloned repo and brings real planning material with
+them (credentials, supplier data, call notes), file it into `.dev/client/conversation/` or
+`.dev/client/history/` as appropriate (see **save-client-message**), never loose in the repo root
+— it is gitignored at that path already, no extra `.gitignore` rule needed, unlike the old
+`planning/communication/` convention this replaced.
 
 ## 3. Branding: three places, no more
 
-`docs/BRANDING.md` is the source. Note that it says `src/lib/brand.ts`; the file is actually
+`.dev/plans/branding.md` is the source. Note that it says `src/lib/brand.ts`; the file is actually
 `src/config/brand.ts`.
 
 1. `src/config/brand.ts` — `name`, `wordmark`, `productName`, `emailDomain`, `description`,
@@ -143,7 +142,7 @@ later must be able to see at a glance which database they are about to talk to.
 ## 5b. A NEW client instead: build the database, then prove it
 
 Steps 1 to 4 are the same. From here the two paths separate, and the new-client one is short,
-because there is nothing to preserve. `planning/14-setting-up-a-new-client.md` is the full version.
+because there is nothing to preserve. `.dev/history/multi-client-scaling/setting-up-a-new-client.md` is the full version.
 
 ```bash
 node scripts/codebase/build-baseline.mjs                    # the schema files into one
@@ -201,7 +200,7 @@ compared against the names `create table` makes across `supabase/schema/*.sql`.
 
 ## 7. Then follow the staged plan, not your own order
 
-`planning/12-adopting-an-existing-client.md` stages the work so each stage stands on its own and a
+`.dev/history/multi-client-scaling/adopting-an-existing-client.md` stages the work so each stage stands on its own and a
 client can stop after stage 2 and still be better off:
 
 0. measure the gap
@@ -238,7 +237,6 @@ there yet. Stage 2 is what fixes it.
 
 - **Assuming the port block is committed.** It is not. A new worktree silently takes 54321 and
   collides with another client's stack.
-- **Copying a client's planning folder into `planning/`** without adding the ignore rule first.
 - **Taking one logo file for both variants.** The login panel then shows a dark logo on a dark
   brand colour.
 - **Reaching for live to "just check something".** Use the copy. Every question this page asks can
