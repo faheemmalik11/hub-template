@@ -144,9 +144,14 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   14:57:38 the same day -- this one was simply never turned back off. Its own catalogue
   description says to switch it on only once the client has confirmed the values, which still
   has not happened. Confirmed off live. The rest of the referrer-settings rebuild this line used
-  to describe is already done: payout timing is a stage-based dropdown, live value `invoiced`,
+  to describe is partially done: payout timing is a stage-based dropdown, live value `invoiced`,
   matching van Oepen's answer; the 4th referrer tier is already an editable field in the settings
-  dialog alongside tiers 1-3.
+  dialog alongside tiers 1-3. But corrected 1 Dec 2026, checked the live function definition
+  directly, not the schema files: `referrer_bonus_tier()` is still running its original,
+  pre-rebuild body and never reads the stage/reset/scope settings at all, even though the
+  settings dialog and the columns are real and correctly valued. Currently dormant (nothing
+  creates a new referrer bonus row while `bonuses.suggest_referrer` is off), needs fixing before
+  that feature goes live. See OPEN-ITEMS.md.
 - Confirmed, 30 Nov 2026: "four required fields, not seven" is already correctly built.
   `UNMAINTAINED_CRM_FIELDS` in `src/components/commission/unmaintained-crm-fields.ts` is exactly
   `purchase_price`, `notarised_on`, `buyer_rate`, `seller_rate` -- no living area, no room count.
