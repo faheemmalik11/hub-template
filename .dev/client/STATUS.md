@@ -150,10 +150,18 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
 - Confirmed, 30 Nov 2026: "four required fields, not seven" is already correctly built.
   `UNMAINTAINED_CRM_FIELDS` in `src/components/commission/unmaintained-crm-fields.ts` is exactly
   `purchase_price`, `notarised_on`, `buyer_rate`, `seller_rate` -- no living area, no room count.
+- §4.4's Hub-native half built and verified live, 1 Dec 2026: `deals.purchase_price_due_date`,
+  entered by hand next to Purchase price on the deal details tab. A real bug was found testing
+  it end to end on a real deal -- `save_deal()` silently dropped the value on every save, since
+  that RPC lists its writable columns explicitly and was never updated for the new one. Fixed on
+  `dev` (migration `0103`), merged and applied live. See
+  `.dev/client/plans/features/purchase-price-due-date-propstack.md` for the full test record.
 
 ## In progress
 
-- §4.4 (PropStack payment-due-date write-back) not started.
+- §4.4's PropStack half (a new custom field vs staying Hub-native) still needs Fabian's decision
+  -- PropStack has no field for this anywhere, confirmed live across all six custom-field
+  categories, not just Objekte.
 
 ## Known issues
 
