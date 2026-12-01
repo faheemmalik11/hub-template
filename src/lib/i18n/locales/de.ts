@@ -5161,6 +5161,8 @@ const de = {
       company_lead_share_percent: "Anteil Firmenlead (%)",
       personnel_flat_amount: "Personalpauschale (€)",
       company_lead_deducts_costs: "Beim Firmenlead-Anteil zuerst die Kosten abziehen",
+      referrer_reduces_broker_basis:
+        "Tippgeberprovision zuerst abziehen, bevor der Maklerin-Anteil berechnet wird",
       referrer_tier1_amount: "Tippgeber-Bonus, 1. Empfehlung in diesem Jahr (€)",
       referrer_tier2_amount: "Tippgeber-Bonus, 2. Empfehlung in diesem Jahr (€)",
       referrer_tier3_amount: "Tippgeber-Bonus, 3. Empfehlung in diesem Jahr (€)",
@@ -5446,6 +5448,7 @@ const de = {
         commission_net: "Provision netto: {{amount}}",
         costs: "Kosten: {{amount}}",
         personnel_flat: "Feste Bürokosten: {{amount}}",
+        referrer: "Tippgeberprovision: {{amount}}",
         share: "Anteil ({{percent}} %): {{amount}}",
         fixed: "Dieser Bonus ist ein fester Betrag: {{amount}}",
       },

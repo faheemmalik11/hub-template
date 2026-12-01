@@ -11,6 +11,7 @@ const settings: BonusRuleSettings = {
   companyLeadSharePercent: 10,
   personnelFlatCents: 1_500_00,
   companyLeadDeductsCosts: true,
+  referrerReducesBrokerBasis: false,
 };
 
 const facts: BonusDealFacts = {
@@ -24,6 +25,7 @@ const facts: BonusDealFacts = {
   costsCents: 500_00,
   costsClosed: true,
   allCommissionInvoicesPaid: true,
+  referrerBonusCents: 0,
 };
 
 describe("bonus suggestions", () => {
@@ -112,5 +114,40 @@ describe("bonus suggestions", () => {
   test("shares wait for the commission when it cannot be calculated yet", () => {
     const [bonus] = suggestBonuses({ ...facts, ownLead: true, netCommissionCents: null }, settings);
     assert.deepEqual(bonus.state === "waiting" && bonus.waitingFor, ["commission"]);
+  });
+
+  test("the referrer fee is taken off before the own-lead share, when the setting is on", () => {
+    const [bonus] = suggestBonuses(
+      { ...facts, ownLead: true, referrerBonusCents: 1_000_00 },
+      { ...settings, referrerReducesBrokerBasis: true },
+    );
+    assert.equal(bonus.amountCents, 6_000_00);
+    assert.deepEqual(
+      bonus.breakdown.find((line) => line.label === "referrer"),
+      { label: "referrer", cents: -1_000_00 },
+    );
+  });
+
+  test("a referrer bonus is ignored if the setting is off, even though one exists", () => {
+    const [bonus] = suggestBonuses(
+      { ...facts, ownLead: true, referrerBonusCents: 1_000_00 },
+      settings,
+    );
+    assert.equal(bonus.amountCents, 6_500_00);
+    assert.equal(
+      bonus.breakdown.some((line) => line.label === "referrer"),
+      false,
+    );
+  });
+
+  test("the referrer fee is taken off before the company-lead share too", () => {
+    const bonuses = suggestBonuses(
+      { ...facts, acquiredBy: "broker-2", referrerBonusCents: 1_000_00 },
+      { ...settings, referrerReducesBrokerBasis: true },
+    );
+    assert.equal(
+      bonuses.find((bonus) => bonus.type === "company_lead_share")?.amountCents,
+      1_350_00,
+    );
   });
 });

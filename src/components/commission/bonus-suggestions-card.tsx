@@ -10,6 +10,7 @@ import {
   useBonusSettings,
   useDealBonuses,
   useDealCommissionPaid,
+  useDealReferrerBonus,
   useEmployees,
   useSuggestBonuses,
 } from "@/data";
@@ -46,10 +47,13 @@ export function BonusSuggestionsCard({
   const settingsQ = useBonusSettings();
   const existingQ = useDealBonuses(deal.id);
   const paidQ = useDealCommissionPaid(deal.id);
+  const referrerBonusQ = useDealReferrerBonus(deal.id);
   const employeesQ = useEmployees();
   const create = useSuggestBonuses(deal.id);
 
-  if (!settingsQ.data || !existingQ.data || paidQ.data === undefined) return null;
+  if (!settingsQ.data || !existingQ.data || paidQ.data === undefined || referrerBonusQ.isPending) {
+    return null;
+  }
   const settings: BonusRuleSettings = {
     handoverBonusAmountCents: cents(settingsQ.data.handover_bonus_amount),
     followUpAmountCents: cents(settingsQ.data.follow_up_amount),
@@ -57,6 +61,7 @@ export function BonusSuggestionsCard({
     companyLeadSharePercent: settingsQ.data.company_lead_share_percent,
     personnelFlatCents: cents(settingsQ.data.personnel_flat_amount),
     companyLeadDeductsCosts: settingsQ.data.company_lead_deducts_costs,
+    referrerReducesBrokerBasis: settingsQ.data.referrer_reduces_broker_basis,
   };
   const commission = calculateDealForm(dealFormOf(deal));
   const suggestions = suggestBonuses(
@@ -73,6 +78,7 @@ export function BonusSuggestionsCard({
       costsCents: deal.deal_costs.reduce((sum, cost) => sum + cents(cost.amount), 0),
       costsClosed: deal.costs_closed_at !== null,
       allCommissionInvoicesPaid: paidQ.data,
+      referrerBonusCents: cents(referrerBonusQ.data?.amount ?? 0),
     },
     settings,
   );

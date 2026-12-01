@@ -8,6 +8,7 @@ export interface BonusRuleSettings {
   companyLeadSharePercent: number;
   personnelFlatCents: number;
   companyLeadDeductsCosts: boolean;
+  referrerReducesBrokerBasis: boolean;
 }
 
 export interface BonusDealFacts {
@@ -21,6 +22,8 @@ export interface BonusDealFacts {
   costsCents: number;
   costsClosed: boolean;
   allCommissionInvoicesPaid: boolean;
+  /** The deal's active (non-cancelled) referrer bonus, 0 when there is none. */
+  referrerBonusCents: number;
 }
 
 export type BonusWaitingFor =
@@ -39,7 +42,7 @@ export type BonusSuggestion = {
 );
 
 export interface BonusBreakdownLine {
-  label: "commission_net" | "costs" | "personnel_flat" | "share" | "fixed";
+  label: "commission_net" | "costs" | "personnel_flat" | "referrer" | "share" | "fixed";
   cents: number;
   percent?: number;
 }
@@ -76,6 +79,9 @@ export function suggestBonuses(
     : ["invoices_paid"];
   const result: BonusSuggestion[] = [];
   const handler = facts.handledBy ?? facts.acquiredBy;
+  const referrerDeductionCents = settings.referrerReducesBrokerBasis ? facts.referrerBonusCents : 0;
+  const referrerLine: BonusBreakdownLine[] =
+    referrerDeductionCents > 0 ? [{ label: "referrer", cents: -referrerDeductionCents }] : [];
 
   if (facts.ownLead) {
     if (facts.netCommissionCents === null) {
@@ -92,9 +98,11 @@ export function suggestBonuses(
         ),
       );
     } else {
-      const remainder = facts.netCommissionCents - facts.costsCents - settings.personnelFlatCents;
+      const commissionAfterReferrer = facts.netCommissionCents - referrerDeductionCents;
+      const remainder = commissionAfterReferrer - facts.costsCents - settings.personnelFlatCents;
       const breakdown: BonusBreakdownLine[] = [
         { label: "commission_net", cents: facts.netCommissionCents },
+        ...referrerLine,
         { label: "costs", cents: -facts.costsCents },
         { label: "personnel_flat", cents: -settings.personnelFlatCents },
         {
@@ -163,12 +171,14 @@ export function suggestBonuses(
         ),
       );
     } else {
+      const commissionAfterReferrer = facts.netCommissionCents - referrerDeductionCents;
       const basis = settings.companyLeadDeductsCosts
-        ? facts.netCommissionCents - facts.costsCents
-        : facts.netCommissionCents;
+        ? commissionAfterReferrer - facts.costsCents
+        : commissionAfterReferrer;
       const share = percentOf(basis, settings.companyLeadSharePercent);
       const breakdown: BonusBreakdownLine[] = [
         { label: "commission_net", cents: facts.netCommissionCents },
+        ...referrerLine,
         ...(settings.companyLeadDeductsCosts
           ? [{ label: "costs" as const, cents: -facts.costsCents }]
           : []),
