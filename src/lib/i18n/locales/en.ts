@@ -5199,6 +5199,9 @@ const en = {
       notarisedOnHint: "Date of notarisation.",
       price: "Purchase price (€)",
       priceHint: "Total agreed purchase price of the property.",
+      purchasePriceDueDate: "Purchase price due date",
+      purchasePriceDueDateHint:
+        "When the buyer must pay the purchase price. Leave empty if no date is fixed yet.",
       vat: "VAT rate (%)",
       note: "Note",
       noteHint: "Additional information about this sale.",

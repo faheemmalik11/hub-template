@@ -30,6 +30,7 @@ const form: DealForm = {
   companyId: "company",
   notarisedOn: "2026-09-08",
   purchasePrice: "610.000",
+  purchasePriceDueDate: "",
   vatRate: "19",
   note: "",
   acquiredBy: null,

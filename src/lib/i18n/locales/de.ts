@@ -5390,6 +5390,9 @@ const de = {
       notarisedOnHint: "Datum der notariellen Beurkundung.",
       price: "Kaufpreis (€)",
       priceHint: "Vereinbarter Gesamtkaufpreis der Immobilie.",
+      purchasePriceDueDate: "Kaufpreisfälligkeit",
+      purchasePriceDueDateHint:
+        "Wann der Käufer den Kaufpreis zahlen muss. Leer lassen, wenn noch kein Datum feststeht.",
       vat: "USt.-Satz (%)",
       note: "Notiz",
       noteHint: "Zusätzliche Informationen zu diesem Verkauf.",

@@ -62,6 +62,7 @@ export interface Deal {
   status: DealStatus;
   notarised_on: string | null;
   purchase_price: number | null;
+  purchase_price_due_date: string | null;
   vat_rate: number;
   note: string | null;
   acquired_by: string | null;
@@ -118,6 +119,7 @@ export interface DealInput {
   company_id: string | null;
   notarised_on: string | null;
   purchase_price: number | null;
+  purchase_price_due_date: string | null;
   vat_rate: number;
   note: string | null;
   acquired_by: string | null;
@@ -130,7 +132,8 @@ export interface DealInput {
 }
 
 const DEAL_SELECT =
-  `id, company_id, property_id, property_label, status, notarised_on, purchase_price, vat_rate, ` +
+  `id, company_id, property_id, property_label, status, notarised_on, purchase_price, ` +
+  `purchase_price_due_date, vat_rate, ` +
   `note, acquired_by, handled_by, own_lead, from_viewing, referrer_customer_id, costs_closed_at, ` +
   `ready_for_bookkeeping_at, approved_by, approved_at, created_at, ` +
   `property:${TABLE.properties}(code, name, external_id, payment_due_date, payment_due_date_note, ` +
