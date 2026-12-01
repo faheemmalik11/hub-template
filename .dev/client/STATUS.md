@@ -186,3 +186,18 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   client's name in the shared codebase, against that `CLAUDE.md`'s own hard rule. Flagged here
   since it was found from this branch, not acted on, belongs to the separate shared-`dev`
   migration pass.
+- Checked every point of Fabian's 1 Dec weekend-answers message against the live code, not
+  assumed: A2 (`bonus_settings.referrer_reduces_broker_basis`) and B3/B6 (the tier-field
+  resolution and dual-recipient payout) are real builds, not toggles -- the settings/fields exist
+  but the calculation code never reads any of them, confirmed by a direct grep returning nothing.
+  D8 (catch-all category 6300, visibly flagged) does not exist either -- `apply_assignment_rules()`
+  does nothing when no rule matches, no fallback, no flag, confirmed by reading the function.
+  D9 (tax rate from the document, never the category) is already correct and always has been --
+  `assignment_rules` only ever matches on supplier/company/property/reference, never category,
+  confirmed in the schema. Recovered the exact original "due-date gate" case (F) from this
+  session's own 27 Nov notes rather than guessing: block invoice creation until a due date is
+  known, vs leave it to the reminder job -- still genuinely undecided, and today's default
+  behaviour (nothing blocks) is already "leave it to the reminder". Corrected two stale items on
+  Fabian's own list: `RE202611-0188` is the already-voided TEST Seller invoice, not a new bug;
+  `payment_term_label_buyer`/`_seller` are both filled live, not empty. Full write-up with every
+  code excerpt: `.dev/client/history/deliverables/weekend-answers-verified.html`/`.pdf`.

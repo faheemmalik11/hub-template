@@ -256,3 +256,86 @@ Ayla Senel, step 2 Robin Van Oepen. Matches "either one of them, not both... €
 which the document additionally goes to management" exactly.
 Source: .dev/client/conversation/2026-11-30-1653-client.md
 Status: done
+
+## 2026-12-01, ASK, cost the tier-year anchor change (referral date, not notary date)
+Client's answer reverses the 17 Nov agreement: a referral's calendar year is decided by the
+referral date (Datum der Empfehlung), not the notary date. Checked the live code first, not
+assumed: `referrer_bonus_tier(p_referrer_customer_id, p_earned_on)` already takes a year-anchor
+date, but `earned_on` is forced to the deal's `notarised_on` by a trigger
+(`0073_referrer_bonus_earned_on_from_the_deal.sql`) -- there is no "referral date" field
+anywhere, Hub or PropStack, to switch it to. This is new work, not a setting to flip. Do not
+build -- cost it. Fabian's three questions to answer: can PropStack hold a new date custom field
+for this; what happens to the 13 already-imported historical referrals with no referral date on
+record (his proposal: fall back to notary date for imports, referral date only from January --
+flag if this is a problem); does the tier counter need both dates stored, or the referral date
+alone.
+Source: .dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-12-01, ASK, build referrer_reduces_broker_basis end to end
+Client confirmed: the external referrer fee comes off the commission before the internal
+broker share (10% or 50%) is calculated, regardless of which model. `bonus_settings.
+referrer_reduces_broker_basis` already exists as a column (`0058_invoice_handover_choices.sql`,
+currently `false`) with exactly this comment -- but checked directly, 1 Dec 2026: nothing in
+`src/` reads this column at all. It is not "flip a switch", the deduction was never built into
+the calculation. Fabian explicitly asked for the calculation to be checked end to end and one
+worked real-deal example shown before this goes live, since it changes real staff pay.
+Source: .dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-12-01, ASK, build referrer_tier resolution: Hub default, PropStack override when filled
+Confirmed by the client: when `referrer_tier` (PropStack) is empty, the Hub calculates and
+pre-fills the tier. When a human has set it by hand in PropStack, that value wins over the
+Hub's own calculation. Reason given: individual side-agreements. Build as stated -- this is a
+confirmation, not an open question.
+Source: .dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-12-01, ASK, confirm internal share / handover bonus payout to different people
+Client's example: one person brings the lead (gets the 10%/50% share), a different person
+markets the property and later gets the handover bonus. The two fields (`commission_share_user`,
+`handover_bonus_user`) already allow this at the field level -- Fabian wants it confirmed that
+this holds all the way through to the actual payout, not just that the fields can be set
+differently. He explicitly did not ask for two people to split one internal share on the same
+deal -- keep that as one field.
+Source: .dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-12-01, ASK, cost two referrers on one property with manual amounts
+Client: rare case, no fixed splitting rule wanted -- they want to set each referrer's amount by
+hand when it happens. Cost it, don't build on spec; Fabian decides with the client once he has a
+number.
+Source: .dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-12-01, ASK, catch-all category 6300, with manual correction and a visible flag
+Client's bookkeeper: the catch-all is account 6300 "Sonstige Ausgaben" (lands directly on an
+expense account). Two requirements: she must still be able to correct the category by hand
+afterwards (confirm this path exists, don't remove it); when nothing matches at all, it still
+goes to 6300 but must be visibly flagged, not silent -- she needs to see which documents landed
+there for lack of a match.
+Source: .dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-12-01, ASK, read the tax rate from the document, never derive it from the category
+Client's bookkeeper corrects Fabian's 25 Nov guidance (the "treat 19% as default" note is now
+superseded): the tax rate depends on the supplier/service, not the category or account -- the
+same account can carry 19% or 7% (her example: Bewirtung). Read the rate off the document itself;
+when Lexware rejects the combination, surface the rejection rather than guessing a rate.
+Source: .dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-12-01, ASK, run the SharePoint site listing once Microsoft credentials land
+Robin created the app registration; the three credential values are coming via 1Password (not
+Slack). Fabian's follow-up removes the earlier "folder path" blocker: no path is needed from
+Robin at all -- `listSharePointSites()`/`listSharePointFolders()`
+(`src/lib/graph/drive-folders.server.ts`) list folders by id, not a typed path. Once the
+credentials are in the vault, run the site listing and send Fabian the result; Robin picks from
+that list. Two things to watch, per Fabian: the picker skips personal OneDrive
+(`site.webUrl?.includes("/personal/")`), so if the client actually means Robin's personal
+OneDrive rather than a SharePoint site, the list comes back empty and needs a conversation, not a
+fix; and the app is registered `Sites.Selected`, so an empty or very short list may mean sites
+haven't been granted to the app yet, not a bug. Blocked on the credentials arriving; nothing to
+run yet.
+Source: .dev/client/conversation/2026-12-01-1209-client.md
+Status: new
