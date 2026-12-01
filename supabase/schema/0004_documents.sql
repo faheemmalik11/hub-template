@@ -169,7 +169,7 @@ create table if not exists public.documents (
     constraint documents_vat_source_known
         check (vat_source is null or vat_source in ('ai', 'rule', 'human')),
     constraint documents_cost_category_source_known
-        check (cost_category_source is null or cost_category_source in ('ai', 'rule', 'human')),
+        check (cost_category_source is null or cost_category_source in ('ai', 'rule', 'human', 'catchall')),
     constraint documents_vat_deductibility_source_known
         check (vat_deductibility_source is null or vat_deductibility_source in ('ai', 'rule', 'human')),
     constraint documents_assignment_decided_by_known

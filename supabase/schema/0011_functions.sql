@@ -221,6 +221,7 @@ declare
   v_old_no_vat            boolean;
   v_new_no_vat            boolean;
   v_conflict              boolean;
+  v_catchall_id           uuid;
 begin
   select * into v_inv from public.documents where id = p_invoice and deleted_at is null;
   if not found then
@@ -265,6 +266,23 @@ begin
         v_log_lines := v_log_lines || format('Cost category: %s -> %s (rule)',
           coalesce(v_inv.cost_category, 'ohne'), coalesce(v_new_cat_name, v_rule.cost_category));
       end if;
+    end if;
+  elsif coalesce(v_inv.cost_category_source, 'ai') <> 'human' then
+    select id, name into v_catchall_id, v_new_cat_name
+      from public.categories
+     where is_catchall and deleted_at is null
+     limit 1;
+    if found and v_inv.category_id is distinct from v_catchall_id then
+      update public.documents
+         set category_id = v_catchall_id,
+             cost_category = v_new_cat_name,
+             cost_category_source = 'catchall',
+             updated_at = now()
+       where id = p_invoice;
+      v_changed := v_changed || jsonb_build_object(
+        'field', 'cost_category', 'from', v_inv.cost_category, 'to', v_new_cat_name);
+      v_log_lines := v_log_lines || format('Cost category: %s -> %s (no rule matched, catch-all)',
+        coalesce(v_inv.cost_category, 'ohne'), v_new_cat_name);
     end if;
   end if;
 
