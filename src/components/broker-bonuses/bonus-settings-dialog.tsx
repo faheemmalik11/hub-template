@@ -44,6 +44,7 @@ type NumberKey = Exclude<
   | "referrer_tier_scope"
   | "referrer_payout_timing"
   | "broker_bonus_counts_status"
+  | "referrer_reduces_broker_basis"
 >;
 
 const NUMBER_FIELDS: NumberKey[] = [
@@ -107,6 +108,7 @@ export function BonusSettingsDialog() {
   const [typed, setTyped] = useState<Partial<Record<NumberKey, string>>>({});
   const [touched, setTouched] = useState<Partial<Record<NumberKey, boolean>>>({});
   const [deductsCosts, setDeductsCosts] = useState<boolean | null>(null);
+  const [referrerDeducted, setReferrerDeducted] = useState<boolean | null>(null);
   const [countsStatus, setCountsStatus] = useState<ReferrerTierCountsStatus | null>(null);
   const [tierReset, setTierReset] = useState<ReferrerTierReset | null>(null);
   const [tierScope, setTierScope] = useState<ReferrerTierScope | null>(null);
@@ -119,6 +121,7 @@ export function BonusSettingsDialog() {
     setTyped({});
     setTouched({});
     setDeductsCosts(null);
+    setReferrerDeducted(null);
     setCountsStatus(null);
     setTierReset(null);
     setTierScope(null);
@@ -145,6 +148,7 @@ export function BonusSettingsDialog() {
     !!settings &&
     (NUMBER_FIELDS.some((key) => parseDecimal(valueOf(key)) !== settings[key]) ||
       (deductsCosts !== null && deductsCosts !== settings.company_lead_deducts_costs) ||
+      (referrerDeducted !== null && referrerDeducted !== settings.referrer_reduces_broker_basis) ||
       (countsStatus !== null && countsStatus !== settings.referrer_tier_counts_status) ||
       (tierReset !== null && tierReset !== settings.referrer_tier_reset) ||
       (tierScope !== null && tierScope !== settings.referrer_tier_scope) ||
@@ -156,6 +160,7 @@ export function BonusSettingsDialog() {
     const next = {
       ...settings,
       company_lead_deducts_costs: deductsCosts ?? settings.company_lead_deducts_costs,
+      referrer_reduces_broker_basis: referrerDeducted ?? settings.referrer_reduces_broker_basis,
       referrer_tier_counts_status: countsStatus ?? settings.referrer_tier_counts_status,
       referrer_tier_reset: tierReset ?? settings.referrer_tier_reset,
       referrer_tier_scope: tierScope ?? settings.referrer_tier_scope,
@@ -224,6 +229,15 @@ export function BonusSettingsDialog() {
                 disabled={!settings}
               />
               <span>{t("brokerBonuses.settings.company_lead_deducts_costs")}</span>
+            </label>
+            <label className="flex items-start gap-2 text-sm">
+              <Checkbox
+                className="mt-0.5"
+                checked={referrerDeducted ?? settings?.referrer_reduces_broker_basis ?? false}
+                onCheckedChange={(checked) => setReferrerDeducted(checked === true)}
+                disabled={!settings}
+              />
+              <span>{t("brokerBonuses.settings.referrer_reduces_broker_basis")}</span>
             </label>
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">

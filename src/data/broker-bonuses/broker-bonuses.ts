@@ -157,6 +157,7 @@ export interface BonusSettings {
   referrer_tier_scope: ReferrerTierScope;
   referrer_payout_timing: ReferrerPayoutTiming;
   broker_bonus_counts_status: BrokerBonusCountsStatus;
+  referrer_reduces_broker_basis: boolean;
 }
 
 const SETTINGS_SELECT =
@@ -164,7 +165,7 @@ const SETTINGS_SELECT =
   "personnel_flat_amount, company_lead_deducts_costs, referrer_tier1_amount, " +
   "referrer_tier2_amount, referrer_tier3_amount, referrer_tier4plus_amount, " +
   "referrer_tier_counts_status, referrer_tier_reset, referrer_tier_scope, referrer_payout_timing, " +
-  "broker_bonus_counts_status";
+  "broker_bonus_counts_status, referrer_reduces_broker_basis";
 
 export function useBonusSettings(enabled = true) {
   return useQuery({

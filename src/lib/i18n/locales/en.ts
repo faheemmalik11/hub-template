@@ -4974,6 +4974,8 @@ const en = {
       company_lead_share_percent: "Share for a company lead (%)",
       personnel_flat_amount: "Personnel flat rate (€)",
       company_lead_deducts_costs: "Take costs off first for the company-lead share",
+      referrer_reduces_broker_basis:
+        "Take the referrer fee off first, before working out the broker's share",
       referrer_tier1_amount: "Referrer bonus, 1st referral this year (€)",
       referrer_tier2_amount: "Referrer bonus, 2nd referral this year (€)",
       referrer_tier3_amount: "Referrer bonus, 3rd referral this year (€)",
@@ -5249,6 +5251,7 @@ const en = {
         commission_net: "Net commission: {{amount}}",
         costs: "Costs: {{amount}}",
         personnel_flat: "Fixed office fee: {{amount}}",
+        referrer: "Referrer fee: {{amount}}",
         share: "Share ({{percent}} %): {{amount}}",
         fixed: "This bonus is a fixed amount: {{amount}}",
       },
