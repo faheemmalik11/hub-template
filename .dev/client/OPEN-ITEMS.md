@@ -165,13 +165,20 @@ Source: .dev/client/conversation/2026-11-30-1653-client.md
 Status: done
 
 ## 2026-11-30, ASK, re-run the historical referrer import from the real spreadsheet
-Source file: `2026_09_Ausgangsrechnungen_Tippgeber.xlsx` in Drive, not any local copy. Its 2026
-referrer payments run on percentages (10%, twice 5%), not the new fixed tiers -- the yearly tier
-counter must exclude those or a referrer starts the new year on the wrong tier. The nine deals
-already in the Hub get matched to spreadsheet rows by property address, confirmed by hand, not
-an automatic match on price/notary date.
+Mostly already done, one row genuinely missing. The tier-counter exclusion (`is_legacy_payout`)
+is already built and correct (`supabase/schema/0032_referrer_bonuses.sql`). Checked the real
+`2026_09_Ausgangsrechnungen_Tippgeber.xlsx` (the copy the user downloaded from Drive themselves,
+not a stale local copy) row by row against `deal_referrer_bonuses`: 12 of the 13 Tippgeber-sheet
+rows are imported correctly, matching amounts and referrer names exactly. Row `2026-03` (Lukas
+Schneider, 10% of EUR19,900 = EUR1,990, "Bungalow Im Tichelbruch 12 in Isselburg") was never
+imported -- the existing import migration
+(`20261125150000_historical_referrer_bonuses_import.sql`) simply never covered it. Cannot import
+it without more: unlike the other 12, this transaction has no matching row anywhere in the
+sheet's `Rechnungen_Auftragsabschlüsse` tab, so there is no buyer/seller/price/notary date to
+build the required `deals` row from (`deal_referrer_bonuses.deal_id` is `not null`). Needs Fabian
+to supply the underlying deal details for that one sale.
 Source: .dev/client/conversation/2026-11-30-1653-client.md
-Status: new
+Status: open
 
 ## 2026-11-30, ASK, build the three invoice mail-text templates from the attached file
 Already done, confirmed live 30 Nov 2026 -- this was wrongly carried as still-blocked. All three
@@ -184,10 +191,16 @@ Source: .dev/client/conversation/2026-11-30-1653-client.md
 Status: done
 
 ## 2026-11-30, ASK, update book-keeping's own file-naming module
-Confirmed: the Hub does not rename files, nothing changes until the pipeline (book-keeping repo,
-not this one) applies the naming convention too. Outside this repo's scope.
+Checked directly in the book-keeping repo's own code, 30 Nov 2026: this is already done, not
+outstanding. `src/adapters/storage/naming/by_code_and_amount.py` is a complete, tested
+implementation (separators, VAT suffix, description cutting, cost centre, umlaut
+transliteration), registered in `src/composition/registry/naming.py` alongside the other three
+conventions. It reads its settings live from `public.filename_settings` on the Hub's own
+database (`src/adapters/db/filename_settings.py`), no separate registry needed. Van Oepen's live
+value is `code_and_amount`, the default, confirmed unchanged. Fabian still believes this is "the
+last technical item before go-live" -- it is not, and he should be told so directly.
 Source: .dev/client/conversation/2026-11-30-1653-client.md
-Status: new
+Status: done
 
 ## 2026-11-30, ASK, confirm Ayla's hidden fields are exactly margin + commission income
 Confirmed live: `deals.commission_read` (the one gate) hides exactly the per-deal commission
