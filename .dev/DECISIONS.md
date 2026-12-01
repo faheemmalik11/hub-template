@@ -18,7 +18,7 @@ Entries below migrated 2026-11-30 from `planning/`'s numbered design files (now 
 at `.dev/history/`, organized by topic), which this file now replaces as the standing decisions
 record for the template itself.
 
-## 2026-09-17, extend the existing permission catalogue, not a second table
+## D-001, 2026-09-17, extend the existing permission catalogue, not a second table
 Decision: the "does this client use this at all" question is answered by adding columns
 (`parent_key`, `kind`, `default_enabled`, `locked`) to the existing `permissions` catalogue and
 resolving it inside `current_permissions()`, not a parallel feature table.
@@ -28,21 +28,21 @@ consumer inherits it. A separate `page_settings` table with its own hook was the
 was dropped for exactly this reason.
 Source: .dev/history/feature-catalogue/decisions.md
 
-## 2026-09-17, no tenant_id anywhere
+## D-002, 2026-09-17, no tenant_id anywhere
 Decision: each client gets their own Supabase project/database; no `tenant_id` column, no shared
 multi-tenant schema.
 Why: the database already is the client. A tenant column would guard a boundary that already
 exists structurally.
 Source: .dev/history/feature-catalogue/decisions.md
 
-## 2026-09-17, defaults in the catalogue, choices in their own table
+## D-003, 2026-09-17, defaults in the catalogue, choices in their own table
 Decision: `permissions.default_enabled` is what the product ships; `feature_settings.enabled` is
 what a specific client chose. The seed script never writes `default_enabled` on conflict.
 Why: lets the seed update what ships without ever overwriting a client's own choice. "Never
 touched" stays distinguishable from "deliberately on."
 Source: .dev/history/feature-catalogue/decisions.md
 
-## 2026-09-17, one key per capability, four levels
+## D-004, 2026-09-17, one key per capability, four levels
 Decision: a button that performs an action asks the action key it already has, never a second
 key. Only a part with no action behind it gets its own section key. The tree has exactly four
 levels: module, page, section, action.
@@ -50,14 +50,14 @@ Why: without this rule a capability's enforcement key and its "show this button"
 which is the exact failure the single resolver exists to prevent.
 Source: .dev/history/feature-catalogue/decisions.md
 
-## 2026-09-19, locked is enforced in the database, not the screen
+## D-005, 2026-09-19, locked is enforced in the database, not the screen
 Decision: a trigger refuses to write `enabled = false` for a locked catalogue node (overview,
 profile, team page), including through a direct PostgREST call.
 Why: same reasoning as the existing `guard_super_admin_permissions()` — a client who hides the
 team page can no longer put it back, so the floor has to hold even if the UI is bypassed.
 Source: .dev/history/feature-catalogue/mechanism.md
 
-## 2026-11-06, a client can be a branch of this repository, not only a clone
+## D-006, 2026-11-06, a client can be a branch of this repository, not only a clone
 Decision: a new client (or an existing one being brought in) may be a long-lived branch of this
 repository, in its own worktree, instead of a separate cloned repository. The clone model is not
 retired.
@@ -69,7 +69,7 @@ what motivated building the branch model so that port (and the next one) is a me
 re-implementation.
 Source: .dev/history/template-setup/hub-template.md, planning/client-communication-log.md
 
-## 2026-11-30, this template's own tracking moves into .dev/
+## D-007, 2026-11-30, this template's own tracking moves into .dev/
 Decision: `.dev/STATUS.md`, `.dev/DECISIONS.md`, `.dev/OPEN-ITEMS.md` replace `planning/`'s
 numbered design files and `docs/`'s feature files as the template's own standing state, and
 `.dev/CLIENT-POINTERS.md` replaces `planning/client-communication-log.md`. A client branch's own
