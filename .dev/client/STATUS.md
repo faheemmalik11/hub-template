@@ -147,6 +147,9 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   to describe is already done: payout timing is a stage-based dropdown, live value `invoiced`,
   matching van Oepen's answer; the 4th referrer tier is already an editable field in the settings
   dialog alongside tiers 1-3.
+- Confirmed, 30 Nov 2026: "four required fields, not seven" is already correctly built.
+  `UNMAINTAINED_CRM_FIELDS` in `src/components/commission/unmaintained-crm-fields.ts` is exactly
+  `purchase_price`, `notarised_on`, `buyer_rate`, `seller_rate` -- no living area, no room count.
 
 ## In progress
 
