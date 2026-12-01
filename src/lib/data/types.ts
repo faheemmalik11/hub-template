@@ -573,7 +573,9 @@ export interface Document {
   document_type_source: FieldSource | null;
   is_invoice_source: FieldSource | null;
   vat_source: FieldSource | null;
-  cost_category_source: FieldSource | null;
+  // "catchall": no assignment rule matched, so the catch-all category was used instead of leaving
+  // this unset. Distinct from "ai", which means a value was actually suggested, not just defaulted.
+  cost_category_source: FieldSource | "catchall" | null;
   // HOW the pipeline resolved the company, which is a different question from who decided it
   // (migration 0027 split the two apart). Owned by the pipeline; the Hub reads it and never writes
   // it, so a reviewer's edit cannot destroy the record of how the match was originally made.

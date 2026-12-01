@@ -1934,11 +1934,13 @@ const en = {
       human: "Manual",
       rule: "Rule",
       ai: "AI",
+      catchall: "No rule matched",
       keine: "–",
       hint: {
         human: "A person set this value. No automatic rule overwrites it.",
         rule: "A stored rule set this value. A correction by hand takes precedence.",
         ai: "The value comes from AI extraction. A rule or a correction by hand may replace it.",
+        catchall: "No rule matched, so this category was used as the default. Please check it.",
       },
     },
     ampel: {
