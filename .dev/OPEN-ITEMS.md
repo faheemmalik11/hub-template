@@ -1,8 +1,11 @@
 # Open Items
 
 One entry per feature ask or question found in a client message. Status is one of: new, planned,
-answered, done. Once an item is answered or done, move it to OPEN-ITEMS-ARCHIVE.md. This file is
-for the template's own open design questions, never a client's name or data.
+answered, done, deferred. Once an item is answered or done, move it to OPEN-ITEMS-ARCHIVE.md.
+`deferred` stays here, it is not resolved, just deliberately not being worked on yet, with why
+and what would make it relevant again, so it does not get mistaken for something still awaiting
+an answer. This file is for the template's own open design questions, never a client's name or
+data.
 
 Entry shape:
 
@@ -13,6 +16,11 @@ Status: new
 ## YYYY-MM-DD, QUESTION, short title
 Source: conversation/<file>
 Status: open
+
+## YYYY-MM-DD, ASK, short title
+Source: conversation/<file>
+Status: deferred
+Why deferred: <the reason, and what would make it relevant again>
 
 ---
 

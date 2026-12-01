@@ -63,7 +63,7 @@ whatever brand the clone had.
 
 Scaffold this branch's own tracking: inside the new worktree, create `.dev/client/` holding
 `STATUS.md`, `STATUS-ARCHIVE.md`, `DECISIONS.md`, `OPEN-ITEMS.md`, `OPEN-ITEMS-ARCHIVE.md`,
-`conversation/`, `plans/`, `daily-reports/`, `history/` — copy the shape from
+`conversation/`, `plans/features/`, `daily-reports/`, `history/` — copy the shape from
 `/home/faheemmalik/projects/claude-guide/.dev/` (or from an existing client branch's own
 `.dev/client/`, van-oepen's is the worked example) with empty/placeholder content, not another
 client's real entries. `.gitignore` already covers `.dev/client/conversation|plans|daily-reports|

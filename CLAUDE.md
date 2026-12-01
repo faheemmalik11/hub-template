@@ -172,14 +172,14 @@ locale, never a rendered string typed into a component.
 
 ## Key references
 
-- `.dev/plans/project-roadmap.md` — the client's 7-step product vision.
-- `.dev/plans/eingangsrechnungen-feature.md` — the incoming-invoices screen.
-- `.dev/plans/hub-action-items.md` — current front-end to-dos.
-- `.dev/plans/roles-and-access.md` — roles/access/trash feature plan; model example for the
+- `.dev/plans/features/project-roadmap.md` — the client's 7-step product vision.
+- `.dev/plans/features/eingangsrechnungen-feature.md` — the incoming-invoices screen.
+- `.dev/plans/features/hub-action-items.md` — current front-end to-dos.
+- `.dev/plans/features/roles-and-access.md` — roles/access/trash feature plan; model example for the
   convention below.
 - `supabase/schema.sql` — a real `pg_dump` of the live schema. Refresh it with
   `./scripts/db/dump-live-schema.sh`, never by hand.
-- `.dev/plans/table-naming-migration.md` — the bookkeeping rename (invoices → documents),
+- `.dev/plans/features/table-naming-migration.md` — the bookkeeping rename (invoices → documents),
   applied 16.09.2026, and the tooling that did it.
 
 ## Engineering standards
@@ -211,19 +211,25 @@ settled. After making one, add an entry there.
 
 ## New features (IMPORTANT)
 
-**Every non-trivial feature gets a plan under `.dev/plans/`, kept current, not written once and
-forgotten.** This replaces this repository's former `docs/<FEATURE_NAME>.md` convention, which
-no longer exists on disk — its content was read in full and migrated into `.dev/plans/` on
+**Every non-trivial feature gets a plan under `.dev/plans/features/`, kept current, not written
+once and forgotten.** This replaces this repository's former `docs/<FEATURE_NAME>.md` convention,
+which no longer exists on disk — its content was read in full and migrated into `.dev/plans/` on
 2026-11-30.
 
 - **Implementing new functionality** (a new screen, a migration, a cross-cutting system like
-  roles/access) → write `.dev/plans/<feature-name>.md` first: what the spec/briefing asks for,
-  the approach, success criteria, and (filled in only after implementation) a `Testing` section
-  recording what was actually run to check it and the result. See `.dev/plans/roles-and-access.md`
-  for the level of concrete detail expected, file paths, migration names, function names, enough
-  that a future session can verify it against the code without re-deriving it. On a client
-  branch, a client-specific feature's plan goes in `.dev/client/plans/` instead, see
-  **client-branches**.
+  roles/access) → write `.dev/plans/features/<feature-name>.md` first: what the spec/briefing asks
+  for, the approach, success criteria, and (filled in only after implementation) a `Testing`
+  section recording what was actually run to check it and the result. See
+  `.dev/plans/features/roles-and-access.md` for the level of concrete detail expected, file paths,
+  migration names, function names, enough that a future session can verify it against the code
+  without re-deriving it. On a client branch, a client-specific feature's plan goes in
+  `.dev/client/plans/features/` instead, see **client-branches**.
+- **A user journey that crosses more than one feature** → once it genuinely needs its own
+  walkthrough, not by default, write `.dev/plans/workflows/<workflow-name>.md` instead: the exact
+  screens and steps in order, linking to each feature's own plan for detail rather than repeating
+  it.
+- **A recurring need to show a feature or workflow to a client** → `.dev/plans/demos/<demo-name>.md`:
+  the scenario, the exact click path, and what to say at each step, not implementation detail.
 - **Touching a feature that already has a plan** → update it in the same pass, don't leave it
   stale. If your change alters what's implemented, invalidates a listed gap, or fixes something
   flagged as open, reflect that immediately, a plan that quietly drifts from the code is worse
@@ -232,6 +238,21 @@ no longer exists on disk — its content was read in full and migrated into `.de
   `.dev/STATUS.md` without that.
 - The audience for these plans is a future Claude Code session picking up the work cold, not
   (only) the human client, write them concrete and verifiable, not just narrative.
+
+See `.dev/plans/README.md` for the full shape of each kind.
+
+## Documentation triggers
+
+A change to a code area with a settled plan and a change to that plan happen in the same pass,
+never one now and the other "later", this is the rule above made concrete so it can't be missed:
+
+- Touching `supabase/functions/bank-*` or anything under the bank sync/reconciliation path →
+  update `.dev/plans/features/banksapi-implementation-spec.md`.
+- Touching `supabase/functions/lexoffice-*` → update `.dev/plans/features/lexoffice-sync.md`.
+
+As this template (or a client branch) grows more distinct subsystems, add their trigger here too.
+A change without a matching plan update is incomplete, the same discipline as the rule above,
+just made concrete per area instead of left general.
 
 ## End of session
 

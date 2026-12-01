@@ -43,7 +43,7 @@ dozens of route errors on a fresh worktree. Start `npm run dev` once; the errors
 
 See the **client-branches** skill for the exact shape: `.dev/client/` holds this engagement's own
 `STATUS.md`, `DECISIONS.md`, `OPEN-ITEMS.md` and their archives (tracked), plus `conversation/`,
-`plans/`, `daily-reports/`, `history/` (gitignored by the rule already on `dev`, nothing to add
+`plans/features/`, `daily-reports/`, `history/` (gitignored by the rule already on `dev`, nothing to add
 per client). Copy the shape from `/home/faheemmalik/projects/claude-guide/.dev/` or from
 van-oepen's own `.dev/client/`, with empty/placeholder content, not another client's real entries.
 
@@ -55,7 +55,7 @@ them (credentials, supplier data, call notes), file it into `.dev/client/convers
 
 ## 3. Branding: three places, no more
 
-`.dev/plans/branding.md` is the source. Note that it says `src/lib/brand.ts`; the file is actually
+`.dev/plans/features/branding.md` is the source. Note that it says `src/lib/brand.ts`; the file is actually
 `src/config/brand.ts`.
 
 1. `src/config/brand.ts` — `name`, `wordmark`, `productName`, `emailDomain`, `description`,
