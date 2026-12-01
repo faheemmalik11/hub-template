@@ -138,10 +138,13 @@ Status: answered
 `referrer_contact` built, tested both match paths, deployed and live (30 Nov). The other four
 (`referrer_tier`, `commission_share_user`, `commission_share_model`, `handover_bonus_user`) sync
 correctly (a real sync bug found and fixed along the way) but are not wired into who actually
-gets paid -- genuinely blocked, not just unbuilt: nobody has entered real data for them in
-PropStack yet, and the six open sub-questions are still with Lea. See
-`.dev/client/plans/features/propstack-seven-fields.md` for the staged build order once those land.
-Source: .dev/client/conversation/2026-11-30-1653-client.md
+gets paid. Update, 1 Dec: the client answered five of the six open sub-questions today (only the
+two-referrer case, Q3, is still open, cost only). Still genuinely blocked on the other half:
+checked live 1 Dec, all four fields are still null on every property, Nik has not created the
+PropStack field definitions yet. See `.dev/client/plans/features/propstack-seven-fields.md` for
+what is buildable now versus what still waits on Nik's side.
+Source: .dev/client/conversation/2026-11-30-1653-client.md,
+.dev/client/conversation/2026-12-01-1205-client.md
 Status: new
 
 ## 2026-11-30, ASK, register the Lexware payment/cancellation webhook
