@@ -89,7 +89,7 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   named "Tippgeber"), not a custom field. A new read-only Edge Function
   (`propstack-contact-lookup`) fetches the real contact's name/email so a human can match or
   create the Hub customer -- manual-match, never automatic, per
-  `.dev/client/plans/propstack-seven-fields.md` section 2. New `ReferrerContactSuggestion` card on
+  `.dev/client/plans/features/propstack-seven-fields.md` section 2. New `ReferrerContactSuggestion` card on
   the deal's Ownership & Status tab offers "use existing" or "create customer" depending on
   whether `customers.crm_external_id` already matches. Tested against the real case on
   Richard-Wagner-Straße 4 (CRM-5609605, already documented in its own Warnhinweis note as

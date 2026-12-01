@@ -4,12 +4,21 @@ Append only. A choice that was made and why, so it does not get re-litigated or 
 contradicted in a later session. Not for feature status, that is STATUS.md, and not for client
 asks, that is OPEN-ITEMS.md.
 
+Every entry gets an ID, `D-001` upward, assigned once and never reused, even once a decision is
+superseded. The ID exists so an index table can reference an entry without renumbering anything
+later.
+
 Entry shape:
 
-## YYYY-MM-DD, short decision title
+## D-NNN, YYYY-MM-DD, short decision title
 Decision: what was chosen.
 Why: the reason, including what was ruled out and why.
-Supersedes: <earlier decision title>, only if this replaces one.
+Supersedes: <earlier decision ID>, only if this replaces one.
+
+Once this file passes about 15 entries, add an index table right after this header, before the
+first entry: columns ID, Title, Status (`active` or `superseded`), Date, Area. Keep it in sync
+when adding a new entry past that point, it is what makes a long log skimmable instead of
+something nobody reads past the first few.
 
 ---
 
@@ -17,7 +26,7 @@ Entries below migrated 2026-11-30 from this worktree's own `planning/communicati
 log, archived in full at `.dev/client/history/sessions/`, which this file now replaces as the standing
 decisions record.
 
-## 2026-10-15, hide technical errors behind one chokepoint
+## D-001, 2026-10-15, hide technical errors behind one chokepoint
 Decision: raw/technical error messages never reach the UI directly. Every surface routes through
 `errorText()` in `src/lib/data/format.ts` (already used by ~65 components).
 Why: three real leaks were found this way: raw missing-credential messages, supabase-js's generic
@@ -25,25 +34,25 @@ non-2xx SDK message, and a raw permission key from `supabase/functions/_shared/p
 Fixed via a new `edgeFunctionErrorText()` helper wired into 8 call sites in `bank.ts`/`team.ts`.
 Source: .dev/client/history/sessions/2026-10/2026-10-15-supabase-link-and-error-handling.md
 
-## 2026-10-15, reports and tax-reserve pages out of scope for van Oepen
+## D-002, 2026-10-15, reports and tax-reserve pages out of scope for van Oepen
 Decision: `page.reports` and `page.tax_reserve` switched off via `feature_settings` on the live
 project.
 Why: neither is mentioned in the signed offer or either onboarding conversation.
 Source: .dev/client/history/sessions/2026-10/2026-10-15-supabase-link-and-error-handling.md
 
-## 2026-10-15, one planning folder, not two
+## D-003, 2026-10-15, one planning folder, not two
 Decision: the top-level `communication/` folder was merged into `planning/communication/`.
 `.gitignore` updated from `communication/` to `planning/communication/`, verified ignored before
 the move.
 Source: .dev/client/history/sessions/2026-10/2026-10-15-supabase-link-and-error-handling.md
 
-## 2026-11-12, accepted_means_it_was_paid stays off
+## D-004, 2026-11-12, accepted_means_it_was_paid stays off
 Decision: `accepted_means_it_was_paid` stays off for van Oepen.
 Why: confirmed already off; the flagged "paid" document was the real test voucher, not a
 leftover of the old setting.
 Source: .dev/client/history/sessions/2026-11/2026-11-12-lexware-live-testing-and-bank-switchoff.md
 
-## 2026-11-12, bank and DATEV screens switched off
+## D-005, 2026-11-12, bank and DATEV screens switched off
 Decision: with the Lexware "paid" round-trip proven live, the bank/DATEV screens were switched
 off and `bank.read`/`bank.write`/`payments.write` pulled from every role, per Fabian's explicit
 ordering.
@@ -51,14 +60,14 @@ Why: Lexware now owns the paid status for this client, confirmed server-side tha
 including Super Admin, can still mark a document paid manually.
 Source: .dev/client/history/sessions/2026-11/2026-11-12-lexware-live-testing-and-bank-switchoff.md
 
-## 2026-11-16, never invent a Lexware payment term
+## D-006, 2026-11-16, never invent a Lexware payment term
 Decision: when no payment due date is known yet, Lexware's `paymentConditions` field is omitted
 entirely rather than defaulted to a generic term.
 Why: Lexware derives a due date from `paymentConditions` and defaults to 14 days when none is
 given, which made it dun invoices against the briefing's own "do not dun" rule.
 Source: .dev/client/history/sessions/2026-11/2026-11-16-payment-due-date-testing-and-lexware-dunning-fix.md
 
-## 2026-11-30, Living Immo has no precedent for the realised-price write-back
+## D-007, 2026-11-30, Living Immo has no precedent for the realised-price write-back
 Decision: the original technical reason to wait on a Nik conversation before building the
 realised-price PropStack write-back does not apply.
 Why: `living-immo-hub`'s code was read directly; none of its 10 PropStack custom-field
@@ -68,7 +77,7 @@ this Hub, and creating a new PropStack custom field needed no Nik either, for fo
 this session.
 Source: .dev/client/history/sessions/2026-11/2026-11-30-nik-not-needed-for-realised-price.md
 
-## 2026-11-30, PropStack's native Realisierter Preis field cannot be written via the API
+## D-008, 2026-11-30, PropStack's native Realisierter Preis field cannot be written via the API
 Decision: the write-back must use the new custom field "Realisierter Verkaufspreis"
 (`realisierter_verkaufspreis`), not PropStack's native field, even though they look like the
 same price to a human.
@@ -82,7 +91,7 @@ UI path works, the API path does not. The Hub already reads `sold_price` hourly 
 `properties.sold_price`, so PropStack to Hub needs no new code either way.
 Source: .dev/client/history/sessions/2026-11/2026-11-30-nik-not-needed-for-realised-price.md
 
-## 2026-11-30, PropStack Dropdown/Nutzer-Dropdown custom fields return a number, not a string
+## D-009, 2026-11-30, PropStack Dropdown/Nutzer-Dropdown custom fields return a number, not a string
 Decision: `customField()` in `src/lib/crm/propstack.ts` coerces a numeric custom-field value to a
 string before passing it to `text()`; a new `customFieldNumber()` reads it directly where a
 number is what's actually wanted. `commissionShareModel()` now maps from the numeric value (10 /
@@ -104,6 +113,7 @@ confirmed cleared by a second sync; the real `referrer_contact_external_id` valu
 property was left untouched throughout.
 Source: .dev/client/history/sessions/2026-11/2026-11-30-nik-not-needed-for-realised-price.md
 
+## D-010, 2026-11-30, Lexware payment/cancellation webhook already registered and live
 Decision: the Lexware payment/cancellation webhook is already registered and live on van Oepen's
 real account; nothing needed building for van Oepen itself.
 Why: Lexware's own developer docs site (developers.lexware.io) gave two contradictory shapes for

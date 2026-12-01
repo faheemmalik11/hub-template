@@ -1,7 +1,10 @@
 # Open Items
 
 One entry per feature ask or question found in a client message. Status is one of: new, planned,
-answered, done. Once an item is answered or done, move it to OPEN-ITEMS-ARCHIVE.md.
+answered, done, deferred. Once an item is answered or done, move it to OPEN-ITEMS-ARCHIVE.md.
+`deferred` stays here, it is not resolved, just deliberately not being worked on yet, with why
+and what would make it relevant again, so it does not get mistaken for something still awaiting
+an answer.
 
 Entry shape:
 
@@ -12,6 +15,11 @@ Status: new
 ## YYYY-MM-DD, QUESTION, short title
 Source: conversation/<file>
 Status: open
+
+## YYYY-MM-DD, ASK, short title
+Source: conversation/<file>
+Status: deferred
+Why deferred: <the reason, and what would make it relevant again>
 
 ---
 
@@ -93,10 +101,10 @@ deployed: `properties.referrer_contact_external_id`, synced via the existing `pr
 pipeline, read from `unit.relationships` not a custom field. Verified against all 849 live
 properties, zero errors, correctly `null` everywhere (nobody has entered one yet). Resolving the
 external id into a Hub `customers` row, and wiring it into actual bonus payout, is intentionally
-not built yet -- see `.dev/client/plans/propstack-seven-fields.md`, which recommends that as a
+not built yet -- see `.dev/client/plans/features/propstack-seven-fields.md`, which recommends that as a
 later, separate slice.
 Source: .dev/client/history/sessions/2026-11/2026-11-27-fabian-26nov-reply-and-reporting-leak.md,
-.dev/client/plans/propstack-seven-fields.md
+.dev/client/plans/features/propstack-seven-fields.md
 Status: done
 
 ## 2026-11-27, QUESTION, should bonuses.suggest_referrer be switched off
@@ -148,7 +156,7 @@ Status: answered
 correctly (a real sync bug found and fixed along the way) but are not wired into who actually
 gets paid -- genuinely blocked, not just unbuilt: nobody has entered real data for them in
 PropStack yet, and the six open sub-questions are still with Lea. See
-`.dev/client/plans/propstack-seven-fields.md` for the staged build order once those land.
+`.dev/client/plans/features/propstack-seven-fields.md` for the staged build order once those land.
 Source: .dev/client/conversation/2026-11-30-1653-client.md
 Status: new
 

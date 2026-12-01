@@ -88,10 +88,23 @@ stay buried in `.dev/client/conversation/`.
 
 ## New features
 
-Write a plan to `.dev/client/plans/<feature>.md` first, including success criteria. Implement only
-after the plan is written. A feature is not done until its plan file's `Testing` section is
-filled in: what was actually run to check it, and the result. Do not mark a feature done in
-`.dev/client/STATUS.md` without that.
+Write a plan to `.dev/client/plans/features/<feature>.md` first, including success criteria. A
+user journey that crosses more than one feature gets its own
+`.dev/client/plans/workflows/<name>.md` instead, once it genuinely needs a walkthrough of its
+own, not by default. A recurring need to show something to Fabian or the client gets
+`.dev/client/plans/demos/<name>.md`. See `.dev/client/plans/README.md` for the shape of each.
+Implement only after the plan is written. A feature is not done until its plan file's `Testing`
+section is filled in: what was actually run to check it, and the result. Do not mark a feature
+done in `.dev/client/STATUS.md` without that.
+
+## Documentation triggers
+
+- Touching PropStack sync (`src/lib/crm/propstack.ts`, `supabase/functions/propstack-*`) →
+  update `.dev/client/plans/features/propstack-seven-fields.md`.
+- Touching due dates or purchase-price write-back (`supabase/functions/propstack-deal-values-push/`) →
+  update `.dev/client/plans/features/purchase-price-due-date-propstack.md`.
+- Touching Lexware invoicing, webhooks or payment status → add or update a decision in
+  `.dev/client/DECISIONS.md`, there is no standing feature plan for this area yet.
 
 ## End of session
 
