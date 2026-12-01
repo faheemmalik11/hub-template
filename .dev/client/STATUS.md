@@ -146,12 +146,18 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   has not happened. Confirmed off live. The rest of the referrer-settings rebuild this line used
   to describe is partially done: payout timing is a stage-based dropdown, live value `invoiced`,
   matching van Oepen's answer; the 4th referrer tier is already an editable field in the settings
-  dialog alongside tiers 1-3. But corrected 1 Dec 2026, checked the live function definition
-  directly, not the schema files: `referrer_bonus_tier()` is still running its original,
-  pre-rebuild body and never reads the stage/reset/scope settings at all, even though the
-  settings dialog and the columns are real and correctly valued. Currently dormant (nothing
-  creates a new referrer bonus row while `bonuses.suggest_referrer` is off), needs fixing before
-  that feature goes live. See OPEN-ITEMS.md.
+  dialog alongside tiers 1-3. `referrer_bonus_tier()` was found 1 Dec 2026 still running its
+  original, pre-rebuild body (checked the live function definition directly, not the schema
+  files), and both undeployed rewrites (`0036`, `0043`) turned out to have their own bug, a
+  missing `not is_legacy_payout` filter 0032's live version has. Fixed and deployed the same day:
+  `supabase/schema/0104_referrer_bonus_tier_restores_filters.sql` on `dev`, merged into
+  `van-oepen`, applied live. The live function now reads all four `bonus_settings` columns via
+  `deal_stage_reached()` and keeps both the `is_legacy_payout` and `status <> 'cancelled'`
+  filters; confirmed via `pg_get_functiondef` before and after, and a rollback-safe transaction
+  test proving a legacy-payout row and a cancelled row both still fail to advance a referrer's
+  tier. `bonuses.suggest_referrer` left off; this only unblocks turning it on later, doesn't do
+  it. Full test record in
+  `.dev/client/plans/features/referrer-bonus-tier-stage-settings.md`. See OPEN-ITEMS-ARCHIVE.md.
 - Confirmed, 30 Nov 2026: "four required fields, not seven" is already correctly built.
   `UNMAINTAINED_CRM_FIELDS` in `src/components/commission/unmaintained-crm-fields.ts` is exactly
   `purchase_price`, `notarised_on`, `buyer_rate`, `seller_rate` -- no living area, no room count.

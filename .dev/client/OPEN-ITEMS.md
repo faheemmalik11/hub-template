@@ -45,35 +45,6 @@ Source: .dev/client/history/sessions/2026-10/2026-10-15-supabase-link-and-error-
 .dev/client/conversation/2026-11-30-1653-client.md
 Status: done
 
-## 2026-11-11, ASK, rebuild referrer settings as a stage-based choice
-Partially wrong, corrected 1 Dec 2026 after checking the live function definition directly
-(`pg_get_functiondef`), not just the schema files. The settings dialog and the four
-`bonus_settings` columns (`referrer_tier_counts_status`, `referrer_tier_reset`,
-`referrer_tier_scope`, `referrer_payout_timing`) are real, live, and correctly valued
-(`notarised`/`yearly`/`per_referrer`/`invoiced`). But `referrer_bonus_tier()` -- the function that
-actually counts a referrer's tier -- is still running its original, much simpler definition from
-`0032_referrer_bonuses.sql` (status <> cancelled, year match, `is_legacy_payout` excluded
-correctly). Two later schema files (`0036_referrer_bonus_rules_configurable.sql`,
-`0043_referrer_bonus_stage_timing.sql`) both contain a rewritten version of this same function
-that reads all four settings via `deal_stage_reached()` -- that helper function does exist live,
-proving its own migration ran, but the `referrer_bonus_tier()` rewrite itself was never actually
-applied to the database. The schema files describe a function that was never deployed.
-Concretely: today, any non-cancelled referral counts toward the tier the moment its row is
-created, regardless of whether the underlying deal has reached "notarised" yet, since the live
-function never calls `deal_stage_reached()` at all. Checked whether this has caused a real wrong
-tier for any live referrer: no, currently dormant, not live-wrong. No schema function anywhere
-inserts a new (non-historical) `deal_referrer_bonuses` row -- the only inserts found anywhere are
-the historical-import migrations -- consistent with `bonuses.suggest_referrer` being switched off
-(see the 27 Nov entry). Nobody is creating new referrer bonus rows right now, so the gate being
-unenforced has not yet mattered. It will matter the moment that feature switches back on, so this
-needs fixing before then, not urgently today. The fix is a migration re-applying one of the two
-already-written function bodies (0043's is the fuller one, with scope and reset both read) -- the
-logic already exists, it just needs shipping.
-Source: .dev/client/history/sessions/2026-11/2026-11-11-briefing-review-and-cleanup.md,
-.dev/client/conversation/2026-11-30-1653-client.md,
-.dev/client/conversation/2026-12-01-1205-client.md
-Status: open
-
 ## 2026-11-11, QUESTION, due-date gate policy
 Still needs a decision. Raised alongside the referrer-settings rebuild and the permission
 pull-back.
