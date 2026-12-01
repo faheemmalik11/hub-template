@@ -212,3 +212,16 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   Fabian's own list: `RE202611-0188` is the already-voided TEST Seller invoice, not a new bug;
   `payment_term_label_buyer`/`_seller` are both filled live, not empty. Full write-up with every
   code excerpt: `.dev/client/history/deliverables/weekend-answers-verified.html`/`.pdf`.
+
+## 2026-12-01, catch-all category 6300, built and deployed
+
+D8 (the bookkeeper's catch-all category, flagged when no rule matches) is built and live.
+`apply_assignment_rules()` fell through silently when nothing matched; it now falls back to the
+existing `is_catchall` category ("Sonstiges", already mapped to Lexware's own account) with
+`cost_category_source = 'catchall'`, a new, distinct value, not folded into `'ai'`. The
+invoice-detail page's existing source badge picks this up automatically, now shown in amber with
+its own label. Verified live with a rollback-safe transaction: an uncategorised test document
+gets the catch-all correctly; a human-set one stays untouched. Built on `dev` first (shared code),
+merged into `van-oepen`, migration applied live. Not built: a list-view filter to find every
+catch-all document at a glance, no existing filter mechanism to extend, flagged as a follow-up
+rather than guessed at. Full detail: `.dev/client/plans/features/catchall-category-flagged.md`.
