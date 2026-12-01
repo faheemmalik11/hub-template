@@ -358,6 +358,7 @@ function DealEditor({ deal }: { deal: Deal }) {
     return (
       form.notarisedOn !== saved.notarisedOn ||
       form.purchasePrice !== saved.purchasePrice ||
+      form.purchasePriceDueDate !== saved.purchasePriceDueDate ||
       form.buyer.feeKind !== saved.buyer.feeKind ||
       form.buyer.rate !== saved.buyer.rate ||
       form.seller.feeKind !== saved.seller.feeKind ||
@@ -947,6 +948,17 @@ function DealEditor({ deal }: { deal: Deal }) {
                   />
                   <p className="text-xs text-muted-foreground">
                     {t("commissionDeals.sale.priceHint")}
+                  </p>
+                </Field>
+                <Field id="field-purchase-price-due-date" className="space-y-1.5">
+                  <Label>{t("commissionDeals.sale.purchasePriceDueDate")}</Label>
+                  <DatePicker
+                    value={form.purchasePriceDueDate}
+                    onChange={(value) => set({ purchasePriceDueDate: value })}
+                    disabled={!mayEditFinancials}
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    {t("commissionDeals.sale.purchasePriceDueDateHint")}
                   </p>
                 </Field>
                 <Field id="field-vat" className="space-y-1.5">

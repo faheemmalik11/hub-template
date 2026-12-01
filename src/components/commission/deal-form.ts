@@ -40,6 +40,7 @@ export interface DealForm {
   companyId: string | null;
   notarisedOn: string;
   purchasePrice: string;
+  purchasePriceDueDate: string;
   vatRate: string;
   note: string;
   acquiredBy: string | null;
@@ -108,6 +109,7 @@ export function dealFormOf(deal: Deal): DealForm {
     companyId: deal.company_id,
     notarisedOn: deal.notarised_on ?? "",
     purchasePrice: formatDecimal(deal.purchase_price),
+    purchasePriceDueDate: deal.purchase_price_due_date ?? "",
     vatRate: formatDecimal(deal.vat_rate) || "19",
     note: deal.note ?? "",
     acquiredBy: deal.acquired_by,
@@ -200,6 +202,7 @@ export function saveInputOf(form: DealForm): {
       company_id: form.companyId,
       notarised_on: form.notarisedOn || null,
       purchase_price: parseDecimal(form.purchasePrice),
+      purchase_price_due_date: form.purchasePriceDueDate || null,
       vat_rate: parseDecimal(form.vatRate) ?? 19,
       note: form.note.trim() || null,
       acquired_by: form.acquiredBy,
