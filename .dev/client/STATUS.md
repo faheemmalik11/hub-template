@@ -225,3 +225,15 @@ gets the catch-all correctly; a human-set one stays untouched. Built on `dev` fi
 merged into `van-oepen`, migration applied live. Not built: a list-view filter to find every
 catch-all document at a glance, no existing filter mechanism to extend, flagged as a follow-up
 rather than guessed at. Full detail: `.dev/client/plans/features/catchall-category-flagged.md`.
+
+## 2026-12-01, referrer fee before the broker's share, built and pushed
+
+A2 (the referrer fee deducted before the internal commission share) is built, unit-tested, and
+pushed. `suggestBonuses()` now reads `bonus_settings.referrer_reduces_broker_basis` and deducts
+the deal's own referrer bonus before either the 10% or 50% model works out its share, with a new
+breakdown line showing the deduction. A toggle for the setting is in the admin dialog. The
+setting itself stays off live, nothing changes for anyone yet. Fabian's worked-example ask could
+not be fulfilled on a real deal, checked every one of the 12 real referrer deals, none has a
+scenario where the percentage share actually applies, so the two conditions have never overlapped
+in the real data. Reported honestly rather than invented. Full detail:
+`.dev/client/plans/features/referrer-reduces-broker-basis.md`.

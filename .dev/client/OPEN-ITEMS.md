@@ -260,15 +260,17 @@ Source: .dev/client/conversation/2026-12-01-1205-client.md
 Status: new
 
 ## 2026-12-01, ASK, build referrer_reduces_broker_basis end to end
-Client confirmed: the external referrer fee comes off the commission before the internal
-broker share (10% or 50%) is calculated, regardless of which model. `bonus_settings.
-referrer_reduces_broker_basis` already exists as a column (`0058_invoice_handover_choices.sql`,
-currently `false`) with exactly this comment -- but checked directly, 1 Dec 2026: nothing in
-`src/` reads this column at all. It is not "flip a switch", the deduction was never built into
-the calculation. Fabian explicitly asked for the calculation to be checked end to end and one
-worked real-deal example shown before this goes live, since it changes real staff pay.
+Built, unit-tested (3 new cases in `bonuses.test.ts`, all 14 passing), typechecked, linted, and
+pushed, 1 Dec 2026. `suggestBonuses()` now deducts the deal's referrer bonus before either the
+10% or 50% share when the setting is on. The setting itself stays `false` live, nothing changes
+for anyone yet. Fabian's worked-real-deal-example ask could not be fulfilled: checked all 12 real
+referrer deals directly, none has a scenario where the percentage share actually applies (no
+broker assigned, or the same person on both sides of the lead). Still owed once a real deal
+exercises both conditions at once. Full detail:
+`.dev/client/plans/features/referrer-reduces-broker-basis.md`.
 Source: .dev/client/conversation/2026-12-01-1205-client.md
-Status: new
+Status: deferred, the calculation is built, but the worked example is not possible until a real
+deal has both an active referral and a percentage-based share at once
 
 ## 2026-12-01, ASK, build referrer_tier resolution: Hub default, PropStack override when filled
 Confirmed by the client: when `referrer_tier` (PropStack) is empty, the Hub calculates and
