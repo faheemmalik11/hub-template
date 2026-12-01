@@ -3365,6 +3365,7 @@ begin
      set company_id = nullif(p_deal->>'company_id', '')::uuid,
          notarised_on = nullif(p_deal->>'notarised_on', '')::date,
          purchase_price = (p_deal->>'purchase_price')::numeric,
+         purchase_price_due_date = nullif(p_deal->>'purchase_price_due_date', '')::date,
          vat_rate = coalesce((p_deal->>'vat_rate')::numeric, 19),
          note = nullif(p_deal->>'note', ''),
          acquired_by = nullif(p_deal->>'acquired_by', '')::uuid,
