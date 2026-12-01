@@ -68,14 +68,14 @@ given, which made it dun invoices against the briefing's own "do not dun" rule.
 Source: .dev/client/history/sessions/2026-11/2026-11-16-payment-due-date-testing-and-lexware-dunning-fix.md
 
 ## D-007, 2026-11-30, Living Immo has no precedent for the realised-price write-back
-Decision: the original technical reason to wait on a Nik conversation before building the
-realised-price PropStack write-back does not apply.
+Decision: the original reason to check Living Immo's own approach before building the
+realised-price PropStack write-back no longer applies.
 Why: `living-immo-hub`'s code was read directly; none of its 10 PropStack custom-field
 write-back call sites write a price, and no price-related custom field constant exists in its
 code at all. The write-back mechanism (`updateUnitCustomFields`) is already live and proven in
-this Hub, and creating a new PropStack custom field needed no Nik either, for four other fields
-this session.
-Source: .dev/client/history/sessions/2026-11/2026-11-30-nik-not-needed-for-realised-price.md
+this Hub, and creating a new PropStack custom field needed no outside input either, for four
+other fields this session.
+Source: .dev/client/history/sessions/2026-11/2026-11-30-no-precedent-for-realised-price-writeback.md
 
 ## D-008, 2026-11-30, PropStack's native Realisierter Preis field cannot be written via the API
 Decision: the write-back must use the new custom field "Realisierter Verkaufspreis"
@@ -89,7 +89,7 @@ assumed. I reconfirmed the field itself works when a human edits it live in the 
 (wrote 375000 on Memelstraße 19, id 4360571, persisted after reload), which is consistent: the
 UI path works, the API path does not. The Hub already reads `sold_price` hourly into
 `properties.sold_price`, so PropStack to Hub needs no new code either way.
-Source: .dev/client/history/sessions/2026-11/2026-11-30-nik-not-needed-for-realised-price.md
+Source: .dev/client/history/sessions/2026-11/2026-11-30-no-precedent-for-realised-price-writeback.md
 
 ## D-009, 2026-11-30, PropStack Dropdown/Nutzer-Dropdown custom fields return a number, not a string
 Decision: `customField()` in `src/lib/crm/propstack.ts` coerces a numeric custom-field value to a
@@ -111,7 +111,7 @@ property: all four columns now populate correctly, confirmed by direct re-sync a
 test (`propstack.test.ts`) reproducing the exact numeric shape. Test values removed afterward and
 confirmed cleared by a second sync; the real `referrer_contact_external_id` value on that same
 property was left untouched throughout.
-Source: .dev/client/history/sessions/2026-11/2026-11-30-nik-not-needed-for-realised-price.md
+Source: .dev/client/history/sessions/2026-11/2026-11-30-no-precedent-for-realised-price-writeback.md
 
 ## D-010, 2026-11-30, Lexware payment/cancellation webhook already registered and live
 Decision: the Lexware payment/cancellation webhook is already registered and live on van Oepen's

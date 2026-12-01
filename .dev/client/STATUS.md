@@ -237,3 +237,17 @@ not be fulfilled on a real deal, checked every one of the 12 real referrer deals
 scenario where the percentage share actually applies, so the two conditions have never overlapped
 in the real data. Reported honestly rather than invented. Full detail:
 `.dev/client/plans/features/referrer-reduces-broker-basis.md`.
+
+## 2026-12-01, realised price back to PropStack, the precedent question is resolved
+
+Checked Living Immo's own code directly (a separate repo, Airtable + PropStack, different stack
+than this Hub) rather than wait on a conversation. Found every call site that writes a PropStack
+custom field back, ten of them, across `propstack-writeback`, `lexoffice-webhook`,
+`lexoffice-reconciliation`, `lexoffice-invoice-create`, `deal-status-engine`,
+`commission-split-save`, `propstack-reconciliation-sync`. None of them writes a price, only an
+invoice number, an invoice-sent date/flag, a handling-status summary, or a commission-split
+summary. Living Immo only ever reads `sold_price` from PropStack, same as this Hub already does.
+So there is no existing pattern for writing a realised price back to PropStack to copy, which
+removes the original reason to wait before building it for this client. Whether to actually build
+the write-back now is still open, not started, and is a separate decision from this finding. Full
+record: `.dev/client/history/sessions/2026-11/2026-11-30-no-precedent-for-realised-price-writeback.md`.

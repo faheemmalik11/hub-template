@@ -127,10 +127,11 @@ Source: .dev/client/history/sessions/2026-11/2026-11-27-fabian-26nov-reply-and-r
 Status: answered
 
 ## 2026-11-30, QUESTION, build the realised-price write-back now, and how to tell Fabian
-Built, deployed, live and pushed 30 Nov 2026. Still needs telling Fabian plainly: built already,
-Nik check skipped because the codebase answered the only technical question Nik could have (no
-precedent to copy), confirmed live on a real deal.
-Source: .dev/client/history/sessions/2026-11/2026-11-30-nik-not-needed-for-realised-price.md,
+Built, deployed, live and pushed 30 Nov 2026. The precedent check was skipped because the
+codebase itself answered the only real question (no existing pattern to copy), confirmed live on
+a real deal. Still needs telling Fabian plainly: today's 1 Dec PDF wrongly told him this still
+needed building, corrected on disk but not yet resent, see STATUS.md's 1 Dec entry.
+Source: .dev/client/history/sessions/2026-11/2026-11-30-no-precedent-for-realised-price-writeback.md,
 .dev/client/conversation/2026-11-30-1653-client.md
 Status: answered
 
@@ -140,9 +141,12 @@ Status: answered
 correctly (a real sync bug found and fixed along the way) but are not wired into who actually
 gets paid. Update, 1 Dec: the client answered five of the six open sub-questions today (only the
 two-referrer case, Q3, is still open, cost only). Still genuinely blocked on the other half:
-checked live 1 Dec, all four fields are still null on every property, Nik has not created the
-PropStack field definitions yet. See `.dev/client/plans/features/propstack-seven-fields.md` for
-what is buildable now versus what still waits on Nik's side.
+checked live 1 Dec, all four fields are still null on every property, nobody has created the
+PropStack field definitions yet. Nobody has actually said whose job that is, Fabian never named
+a person for it; an earlier session assumed it was the same person checked for the Living Immo
+question, which was never said either. See
+`.dev/client/plans/features/propstack-seven-fields.md` for what is buildable now versus what
+still waits on the field definitions existing.
 Source: .dev/client/conversation/2026-11-30-1653-client.md,
 .dev/client/conversation/2026-12-01-1205-client.md
 Status: new
