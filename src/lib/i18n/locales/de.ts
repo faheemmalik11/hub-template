@@ -1990,11 +1990,14 @@ const de = {
       human: "Manuell",
       rule: "Regel",
       ai: "KI",
+      catchall: "Keine Regel passt",
       keine: "–",
       hint: {
         human: "Ein Mensch hat diesen Wert gesetzt. Keine automatische Regel überschreibt ihn.",
         rule: "Eine gespeicherte Regel hat diesen Wert gesetzt. Eine Korrektur von Hand hat Vorrang.",
         ai: "Der Wert kommt aus der KI-Extraktion. Eine Regel oder eine Korrektur von Hand darf ihn ersetzen.",
+        catchall:
+          "Keine Regel hat gepasst, daher wurde diese Kategorie als Standard verwendet. Bitte prüfen.",
       },
     },
     ampel: {

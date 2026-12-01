@@ -634,24 +634,27 @@ export const OUTGOING_INVOICE_EFFECTIVE_STATUS_META: Record<string, { cls: strin
 // Deliberately ranked by authority rather than by field: a human decision is the strongest and
 // gets the strongest colour, a rule is settled but automatic, and the AI is a suggestion. The
 // same three colours are reused wherever a source is shown so the ranking reads without a legend.
-export type FieldSourceKey = FieldSource | "none";
+export type FieldSourceKey = FieldSource | "catchall" | "none";
 
 export const SOURCE_META: Record<FieldSourceKey, { cls: string }> = {
   human: { cls: "bg-emerald-100 text-emerald-800 border-transparent" },
   rule: { cls: "bg-sky-100 text-sky-800 border-transparent" },
   ai: { cls: "bg-violet-100 text-violet-800 border-transparent" },
+  catchall: { cls: "bg-amber-100 text-amber-800 border-transparent" },
   none: { cls: "bg-muted text-muted-foreground border-transparent" },
 };
 
 // A missing source is NOT "unknown provenance" in practice: the ingestion pipeline writes
 // extracted values without one, and the DB resolver treats null as overwritable exactly like
 // 'ai'. Collapsing null onto "ai" here keeps the UI honest about what a rule may still change.
+// "catchall" stays its own key rather than folding into "ai": it means no rule matched at all,
+// not that a value was suggested, and the bookkeeper needs to tell the two apart at a glance.
 export function fieldSourceKey(
   value: string | null | undefined,
   hasValue: boolean,
 ): FieldSourceKey {
   if (!hasValue) return "none";
-  if (value === "human" || value === "rule") return value;
+  if (value === "human" || value === "rule" || value === "catchall") return value;
   return "ai";
 }
 
