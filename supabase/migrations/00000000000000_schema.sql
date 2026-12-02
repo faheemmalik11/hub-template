@@ -14225,6 +14225,23 @@ create trigger outgoing_invoices_lexoffice_push_after_check after update on publ
 
 commit;
 
+-- ===================================================================== 0099_propstack_commission_fields.sql
+
+begin;
+
+-- The four PropStack custom fields these depend on now exist (Verwaltung > Custom Felder >
+-- Objekte, group "Provisionsbeteiligung"), but nothing reads them back into bonus/payout logic
+-- yet -- that is a later slice. These columns only start capturing real values once the sync in
+-- src/lib/crm/propstack.ts reads them via customField(), same as payment_due_date already does.
+alter table public.properties
+    add column if not exists referrer_tier_from_crm smallint,
+    add column if not exists commission_share_user_external_id text,
+    add column if not exists commission_share_model text
+        check (commission_share_model in ('ten_percent_no_cost_deduction', 'fifty_percent_after_costs')),
+    add column if not exists handover_bonus_user_external_id text;
+
+commit;
+
 -- ===================================================================== 0099_unschedule_legacy_purge_cron.sql
 
 -- 0046_purge_demo_data.sql used to schedule purge-stale-demo-data straight into pg_cron, on top of
@@ -14389,6 +14406,21 @@ alter table public.deals
 comment on column public.deals.purchase_price_due_date is
     'When the buyer''s payment of the purchase price itself falls due (Kaufpreisfälligkeit), '
     'entered by hand. Null means no fixed date yet, not unknown.';
+
+commit;
+
+-- ===================================================================== 0102_referrer_contact_from_crm.sql
+
+begin;
+
+-- referrer_contact, the fifth PropStack field from Fabian's 23 Nov message, needs no new custom
+-- field in PropStack at all: it is a "partner" relationship ("Verknüpfte Kontakte") named
+-- "Tippgeber", confirmed live 30 November 2026 (propstack-seven-fields.md, section 1). This
+-- column only starts capturing real values once a property has one such relationship entered in
+-- PropStack; nothing reads it back into bonus/payout logic yet, same as the other four columns in
+-- 0099_propstack_commission_fields.sql -- resolving it into a Hub customers row is a later slice.
+alter table public.properties
+    add column if not exists referrer_contact_external_id text;
 
 commit;
 
