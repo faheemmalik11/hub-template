@@ -383,3 +383,85 @@ haven't been granted to the app yet, not a bug. Blocked on the credentials arriv
 run yet.
 Source: .dev/client/conversation/2026-12-01-1209-client.md
 Status: new
+
+## 2026-12-01, QUESTION, name the due-date case Fabian should decide
+Fabian: "You wrote that there is still no decision. From my side, E1 is decided, and
+invoice_settings.buyer_payment_term_days is set to 7 in the live database: Buyers: Seven days.
+Sellers: The purchase-price due date. So I think you mean a different case. Is it what should
+happen when the purchase-price due date is set to 'no fixed date'? Name the case, and I'll decide
+it today."
+This is on me to answer, not Fabian -- he is waiting for the exact case named before he can
+decide it.
+Source: .dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-12-01, ASK, Lukas Schneider, about €2,000 referral
+Fabian: "I am asking the client for the buyer, seller, price and date of that sale. You'll get it
+as soon as it comes back."
+Blocked on the client; nothing to chase on this side until Fabian sends the deal details.
+Source: .dev/client/conversation/2026-12-01-1205-client.md
+Status: new, blocked on client
+
+## 2026-11-26/2026-12-01, ASK, list of buyer invoices created with the wrong due date
+Fabian, 26 Nov: "Buyer invoices with incorrect due dates: The list of buyer invoices created with
+the wrong due date. You said you would make one. Given there are only two invoices in total, this
+should be quick." Still listed as open in Fabian's 1 Dec message (section G).
+Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
+.dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-11-26/2026-12-01, ASK, invoice RE202611-0188 has no due date at all
+Fabian, 26 Nov: "There are two outgoing invoices in production, both from 17 November: One has a
+seven-day term. The other has no due_date at all -- it is NULL... However, an invoice going out
+with no due date is a separate fault nobody reported. Please look at how that one got created."
+The 1 Dec message names it directly: RE202611-0188.
+Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
+.dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-11-26/2026-12-01, ASK, payment_term_label_buyer / payment_term_label_seller both empty
+Fabian, 26 Nov: "payment_term_label_buyer [and] payment_term_label_seller [are both empty]. The
+seller's term is not a number of days; it is a condition -- 'bei Eingang der
+Kaufpreiszahlung'. If that wording is not printed on the invoice, the recipient sees a date with
+no explanation. Please fill both labels."
+Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
+.dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-11-26/2026-12-01, QUESTION, credit notes -- the "due" and "paid out" states
+Fabian, 26 Nov: "Credit notes: The two separate states, 'due' and 'paid out', with the wait for
+bank details in between." His 1 Dec message: "I am speaking to their tax adviser at 15:00 today.
+You'll get the form, the number range and the account for the credit notes straight afterwards --
+that unblocks the last piece." Credit notes stay manual until that call resolves the form/number
+range/account; check whether Fabian has since sent that follow-up.
+Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
+.dev/client/conversation/2026-12-01-1205-client.md
+Status: new, was blocked on the 1 Dec 15:00 tax-adviser call -- check for a follow-up message
+
+## 2026-11-26/2026-12-01, ASK, file naming in bookkeeping
+Fabian, 26 Nov: "File naming in bookkeeping: This is the last technical item before go-live."
+Still listed open in the 1 Dec message (section G).
+Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
+.dev/client/conversation/2026-12-01-1205-client.md
+Status: new
+
+## 2026-11-26/2026-12-01, ASK, historical import matched by property address
+Fabian, 26 Nov: "Historical import: Matching the nine existing deals to the spreadsheet rows by
+property address." The 23 Nov message already recommended hand-checking over an automatic match
+("Nine rows is few enough that a person checking them beats an automatic match on price and
+notary date, which goes wrong the first time two properties share a street.").
+Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
+.dev/client/conversation/2026-12-01-1205-client.md,
+.dev/client/conversation/2026-11-23-client/files/message-fabian-to-faheem-23nov2026.md
+Status: new
+
+## 2026-11-26/2026-12-01, ASK, alignment with Nik on Living Immo
+Fabian, 26 Nov: "Alignment with Nik on Living Immo: This is my third time asking, and it bears on
+the realised-price question above." Still listed open in the 1 Dec message (section G). Separate
+from, and not resolved by, the code-only precedent check already done 30 November (own entry
+above, "realised price back to PropStack, the precedent question is resolved") -- that answered
+whether Living Immo's own code has a writeback pattern to copy (it does not), not whether the
+actual conversation with Nik has happened.
+Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
+.dev/client/conversation/2026-12-01-1205-client.md
+Status: new
