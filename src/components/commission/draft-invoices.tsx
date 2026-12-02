@@ -54,10 +54,10 @@ export function DraftInvoices({
   return (
     <div className="space-y-3">
       {!invoiced && (
-        <div className="flex items-center gap-1.5 rounded-lg bg-emerald-100 px-3 py-2 text-sm text-emerald-800">
-          <CheckCircle2 aria-hidden className="size-4 shrink-0" />
-          {t("commissionDeals.drafts.valid")}
-        </div>
+        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-success">
+          <CheckCircle2 aria-hidden className="size-3.5 shrink-0" />
+          {t("commissionDeals.drafts.notCreatedYet")}
+        </span>
       )}
       {result.invoices.map((invoice) => (
         <article
@@ -68,7 +68,9 @@ export function DraftInvoices({
             <span className="font-medium text-foreground">
               {customerName(invoice.payerKey) ?? t("commissionDeals.drafts.unknownCustomer")}
             </span>
-            <span className="text-xs text-muted-foreground">{sideName(invoice.side)}</span>
+            <span className="text-xs text-muted-foreground">
+              {t("commissionDeals.drafts.payerRole", { side: sideName(invoice.side) })}
+            </span>
           </div>
           <div className="mt-2 text-sm text-muted-foreground">
             {t("commissionDeals.drafts.line")} ·{" "}
@@ -100,23 +102,27 @@ export function DraftInvoices({
                 </div>
               </>
             )}
-            <div className="flex justify-between font-semibold text-foreground">
+            <div className="flex justify-between border-t border-border pt-1 text-base font-semibold text-foreground">
               <dt>{t("commissionDeals.drafts.total")}</dt>
               <dd>{euros(invoice.totalGrossCents)}</dd>
             </div>
-            <div className="text-right text-xs text-muted-foreground">
-              {t("commissionDeals.drafts.vatLine", {
-                net: euros(invoice.totalNetCents),
-                vat: euros(invoice.totalVatCents),
-              })}
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <dt>{t("commissionDeals.drafts.net")}</dt>
+              <dd>{euros(invoice.totalNetCents)}</dd>
+            </div>
+            <div className="flex justify-between text-xs text-muted-foreground">
+              <dt>{t("commissionDeals.drafts.vat")}</dt>
+              <dd>{euros(invoice.totalVatCents)}</dd>
             </div>
           </dl>
         </article>
       ))}
-      <div className="flex justify-between border-t border-border pt-3 text-sm font-semibold text-foreground">
-        <span>{t("commissionDeals.drafts.sum")}</span>
-        <span className="tabular-nums">{euros(sum)}</span>
-      </div>
+      {result.invoices.length > 1 && (
+        <div className="flex justify-between border-t border-border pt-3 text-sm font-semibold text-foreground">
+          <span>{t("commissionDeals.drafts.sum")}</span>
+          <span className="tabular-nums">{euros(sum)}</span>
+        </div>
+      )}
     </div>
   );
 }

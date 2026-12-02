@@ -81,9 +81,15 @@ export function DealReferrerBonusCard({
   if (!settingsQ.data || bonusQ.data === undefined) return null;
 
   const bonus = bonusQ.data;
-  const tier = tierQ.data;
-  if (!bonus && earnedOn && tier === undefined) return null;
+  const hubTier = tierQ.data;
+  if (!bonus && earnedOn && hubTier === undefined) return null;
+  const crmTier = deal.property?.referrer_tier_from_crm ?? null;
+  const tier = crmTier ?? hubTier;
+  const tierFromCrm = crmTier !== null;
+  const tierOverridesHub = tierFromCrm && hubTier !== undefined && crmTier !== hubTier;
   const suggestedAmount = tierAmountOf(settingsQ.data, tier ?? 1);
+  const hubSuggestedAmount =
+    hubTier !== undefined ? tierAmountOf(settingsQ.data, hubTier) : undefined;
   const creditNote = (invoicesQ.data ?? []).find((invoice) => invoice.kind === "referral_credit");
   const payoutStageReached = dealStageReached(
     deal,
@@ -123,11 +129,24 @@ export function DealReferrerBonusCard({
           ) : (
             <>
               <p className="text-sm text-muted-foreground">
-                {t("commissionDeals.referrerBonus.tierNote", {
-                  tier,
-                  amount: formatEUR(suggestedAmount),
-                })}
+                {t(
+                  tierFromCrm
+                    ? "commissionDeals.referrerBonus.tierFromCrmNote"
+                    : "commissionDeals.referrerBonus.tierNote",
+                  { tier, amount: formatEUR(suggestedAmount) },
+                )}
               </p>
+              {tierOverridesHub && hubSuggestedAmount !== undefined && (
+                <p className="text-xs text-muted-foreground">
+                  {t("commissionDeals.referrerBonus.hubWouldCalculate")}{" "}
+                  <span className="line-through">
+                    {t("commissionDeals.referrerBonus.tierNote", {
+                      tier: hubTier,
+                      amount: formatEUR(hubSuggestedAmount),
+                    })}
+                  </span>
+                </p>
+              )}
               <div className="flex flex-wrap gap-2">
                 <Input
                   className="w-32"

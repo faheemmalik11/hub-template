@@ -267,22 +267,51 @@ Status: new
 Built, unit-tested (3 new cases in `bonuses.test.ts`, all 14 passing), typechecked, linted, and
 pushed, 1 Dec 2026. `suggestBonuses()` now deducts the deal's referrer bonus before either the
 10% or 50% share when the setting is on. The setting itself stays `false` live, nothing changes
-for anyone yet. Fabian's worked-real-deal-example ask could not be fulfilled: checked all 12 real
+for anyone yet.
+
+Verified end-to-end on a local, throwaway test database, 2 Dec 2026: a synthetic deal (€300,000
+purchase price, 3% seller fee, €9,000 net commission, €1,500 fixed office fee, 50% own-job share,
+a €2,000 referrer bonus fixture) produces the correct deduction once the "take the referrer fee
+off first" setting is switched on in that local Bonus rules panel -- breakdown shows Net
+commission €9,000.00, Referrer fee -€2,000.00, Costs -€0.00, Fixed office fee -€1,500.00, Share
+50%, Your bonus €2,750.00, matching (9000-2000-1500)*50%=2750 exactly. This confirms the
+calculation logic is correct, but it is not the real-deal example Fabian asked for -- it used
+fixture data on a local database the client has never touched, nothing in the live van Oepen
+database or in Lexware. The actual limitation stands as it did on 1 Dec: checked all 12 real
 referrer deals directly, none has a scenario where the percentage share actually applies (no
 broker assigned, or the same person on both sides of the lead). Still owed once a real deal
-exercises both conditions at once. Full detail:
-`.dev/client/plans/features/referrer-reduces-broker-basis.md`.
+exercises both conditions at once, or a decision from Fabian that the synthetic verification is
+enough to go live without one. Full detail: `.dev/client/plans/features/referrer-reduces-broker-basis.md`.
 Source: .dev/client/conversation/2026-12-01-1205-client.md
-Status: deferred, the calculation is built, but the worked example is not possible until a real
-deal has both an active referral and a percentage-based share at once
+Status: deferred, the calculation is built and verified against synthetic data, but the real-deal
+worked example Fabian asked for is still not possible until a real deal has both an active
+referral and a percentage-based share at once
 
 ## 2026-12-01, ASK, build referrer_tier resolution: Hub default, PropStack override when filled
 Confirmed by the client: when `referrer_tier` (PropStack) is empty, the Hub calculates and
 pre-fills the tier. When a human has set it by hand in PropStack, that value wins over the
 Hub's own calculation. Reason given: individual side-agreements. Build as stated -- this is a
 confirmation, not an open question.
+
+Built and verified end-to-end, 2 Dec 2026, on the local throwaway test database (same one used
+for the referrer-reduces-broker-basis check above). `deal-referrer-bonus-card.tsx` now reads
+`properties.referrer_tier_from_crm` (synced from PropStack's own field, added to `DEAL_SELECT` in
+`src/data/deals/deals.ts`) and uses it in place of the Hub's own `referrer_bonus_tier()` result
+whenever it is not null. When the two differ, the UI shows the Hub's own calculation struck
+through underneath the PropStack value in use, so nothing is silently overridden -- verified with
+a local fixture (`referrer_tier_from_crm = 4` on a test property, Hub would have calculated tier
+1): "PropStack sets this referral's number by hand: 4 this year, €2,000.00" with "The Hub would
+otherwise calculate: ~~This would be their referral number 1 this year: €1,000.00~~" struck
+through beneath it.
+
+**The same limitation as the referrer-reduces-broker-basis item**: this is proven against a
+fixture value on a disposable local database, not real PropStack data. `referrer_tier_from_crm`
+is still `null` on every real property, because nobody has created the PropStack field
+definitions yet (see the "build the seven PropStack fields" entry below -- same root blocker).
+Lint and typecheck both clean for the changed files.
 Source: .dev/client/conversation/2026-12-01-1205-client.md
-Status: new
+Status: done, verified against synthetic data only -- still blocked on the PropStack field
+definitions existing before it can be exercised with real data
 
 ## 2026-12-01, ASK, confirm internal share / handover bonus payout to different people
 Client's example: one person brings the lead (gets the 10%/50% share), a different person
@@ -291,8 +320,31 @@ markets the property and later gets the handover bonus. The two fields (`commiss
 this holds all the way through to the actual payout, not just that the fields can be set
 differently. He explicitly did not ask for two people to split one internal share on the same
 deal -- keep that as one field.
+
+Checked first, 2 Dec 2026: two separate mechanisms exist, and only one of them worked before
+today. `deal.acquired_by`/`deal.handled_by` already produced exactly the client's outcome (lead
+owner gets the share, handler gets the handover bonus, to two different people) whenever a deal
+is not "own lead" and the two fields differ -- that part needed no new work. But
+`commission_share_user_external_id`/`handover_bonus_user_external_id`, the two PropStack-synced
+fields Fabian actually named, were not wired into `suggestBonuses()` at all -- same "synced but
+unused" gap as `referrer_tier` was before the item above. This matches what the 1 Dec PDF reply
+already told Fabian (point 6: "the same wiring as point 3, not yet built").
+
+Built and verified same as point 3, 2 Dec 2026: `bonuses.ts`'s `BonusDealFacts` gained
+`commissionShareUserId`/`handoverBonusUserId`, resolved in `bonus-suggestions-card.tsx` from the
+property's PropStack external ids via `app_users.crm_external_id` (the same match pattern already
+used by `0049_agent_commission_report.sql`). When set, they now override who the own-lead share,
+company-lead share, and handover (notary) bonus go to; 4 new unit tests added
+(`bonuses.test.ts`, 18/18 passing), lint/typecheck both clean. Verified live on the local
+throwaway database: setting `commission_share_user_external_id` on a test property correctly
+redirected the "Share (own job)" suggestion from one fixture employee to another.
+
+**Same limitation as the referrer_tier item above**: proven against fixture data on the
+disposable local database only. Both PropStack fields are still null on every real property, same
+root blocker (nobody has created the PropStack field definitions yet).
 Source: .dev/client/conversation/2026-12-01-1205-client.md
-Status: new
+Status: done, verified against synthetic data only -- still blocked on the PropStack field
+definitions existing before it can be exercised with real data
 
 ## 2026-12-01, ASK, cost two referrers on one property with manual amounts
 Client: rare case, no fixed splitting rule wanted -- they want to set each referrer's amount by

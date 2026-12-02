@@ -1,3 +1,4 @@
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -64,6 +65,10 @@ export function BonusSuggestionsCard({
     referrerReducesBrokerBasis: settingsQ.data.referrer_reduces_broker_basis,
   };
   const commission = calculateDealForm(dealFormOf(deal));
+  const userIdByCrmExternalId = (externalId: string | null | undefined) =>
+    externalId
+      ? (employeesQ.data?.find((employee) => employee.crm_external_id === externalId)?.id ?? null)
+      : null;
   const suggestions = suggestBonuses(
     {
       notarisedOn: deal.notarised_on,
@@ -79,6 +84,10 @@ export function BonusSuggestionsCard({
       costsClosed: deal.costs_closed_at !== null,
       allCommissionInvoicesPaid: paidQ.data,
       referrerBonusCents: cents(referrerBonusQ.data?.amount ?? 0),
+      commissionShareUserId: userIdByCrmExternalId(
+        deal.property?.commission_share_user_external_id,
+      ),
+      handoverBonusUserId: userIdByCrmExternalId(deal.property?.handover_bonus_user_external_id),
     },
     settings,
   );
@@ -129,19 +138,24 @@ export function BonusSuggestionsCard({
 
   return (
     <section className="rounded-xl border border-border bg-card p-5">
-      <h2 className="text-base font-semibold text-foreground">
-        {t("commissionDeals.bonuses.title")}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-base font-semibold text-foreground">
+          {t("commissionDeals.bonuses.title")}
+        </h2>
+        <Badge variant="secondary">
+          {t("commissionDeals.bonuses.countBadge", { count: suggestions.length })}
+        </Badge>
+      </div>
       <p className="mt-1 text-xs text-muted-foreground">{t("commissionDeals.bonuses.hint")}</p>
       {unsavedChanges && <UnsavedDealChangesNote />}
       <ul className="mt-3 space-y-3">
         {suggestions.map((suggestion) => {
           const done = existing.get(suggestion.type as BonusType);
           return (
-            <li key={suggestion.type} className="rounded-lg border border-border/60 p-3">
+            <li key={suggestion.type} className="rounded-lg border border-border/60 p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="text-sm font-medium">
+                  <div className="text-sm font-semibold text-foreground">
                     {t(`brokerBonuses.types.${suggestion.type}`)}
                   </div>
                   <div className="text-xs text-muted-foreground">
@@ -150,61 +164,108 @@ export function BonusSuggestionsCard({
                 </div>
                 <div className="text-right">
                   {suggestion.amountCents !== null && (
-                    <div className="text-sm font-semibold tabular-nums">
+                    <div className="text-lg font-semibold tabular-nums text-foreground">
                       {formatEUR(suggestion.amountCents / 100)}
                     </div>
                   )}
-                  {done ? (
-                    <Badge variant="outline">
-                      {t("commissionDeals.bonuses.created")} ·{" "}
-                      {t(`brokerBonuses.status.${done.status}`)}
-                    </Badge>
-                  ) : suggestion.state === "ready" ? (
-                    <div>
-                      <Button
-                        size="sm"
-                        disabled={create.isPending || unsavedChanges}
-                        onClick={() => createOne(suggestion)}
-                      >
-                        {t("commissionDeals.bonuses.create")}
-                      </Button>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        {t("commissionDeals.bonuses.createHint")}
-                      </p>
-                    </div>
-                  ) : suggestion.state === "waiting" ? (
-                    <Badge variant="secondary">{t("commissionDeals.bonuses.notReady")}</Badge>
-                  ) : (
-                    <Badge variant="outline">{t("commissionDeals.bonuses.noRemainder")}</Badge>
-                  )}
+                  <div className="mt-1">
+                    {done ? (
+                      <Badge variant="outline">
+                        {t("commissionDeals.bonuses.created")} ·{" "}
+                        {t(`brokerBonuses.status.${done.status}`)}
+                      </Badge>
+                    ) : suggestion.state === "ready" ? (
+                      <div>
+                        <Button
+                          size="sm"
+                          disabled={create.isPending || unsavedChanges}
+                          onClick={() => createOne(suggestion)}
+                        >
+                          {t("commissionDeals.bonuses.create")}
+                        </Button>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {t("commissionDeals.bonuses.createHint")}
+                        </p>
+                      </div>
+                    ) : suggestion.state === "waiting" ? (
+                      <span className="inline-flex items-center rounded-md bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">
+                        {t("commissionDeals.bonuses.notReady")}
+                      </span>
+                    ) : (
+                      <Badge variant="outline">{t("commissionDeals.bonuses.noRemainder")}</Badge>
+                    )}
+                  </div>
                 </div>
               </div>
+
               {suggestion.breakdown.length > 0 && (
-                <p className="mt-2 text-xs text-muted-foreground">
-                  {breakdownText(suggestion.breakdown)}
-                </p>
+                <div className="mt-3 border-t border-border pt-3">
+                  <h3 className="text-xs font-semibold text-foreground">
+                    {t("commissionDeals.bonuses.calculationTitle")}
+                  </h3>
+                  <dl className="mt-2 space-y-1.5">
+                    {suggestion.breakdown.map((line) => (
+                      <div key={line.label} className="flex items-center justify-between text-sm">
+                        <dt className="text-muted-foreground">
+                          {t(`commissionDeals.bonuses.rowLabel.${line.label}`)}
+                        </dt>
+                        <dd className="tabular-nums text-foreground">
+                          {line.label === "share"
+                            ? `${line.percent ?? 0} %`
+                            : formatEUR(line.cents / 100)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {suggestion.amountCents !== null && (
+                    <div className="mt-2 flex items-center justify-between border-t border-border pt-2">
+                      <span className="text-sm font-semibold text-foreground">
+                        {t("commissionDeals.bonuses.yourBonus")}
+                      </span>
+                      <span className="text-base font-semibold tabular-nums text-success">
+                        {formatEUR(suggestion.amountCents / 100)}
+                      </span>
+                    </div>
+                  )}
+                </div>
               )}
+
               {suggestion.state === "waiting" && (
-                <div className="mt-2">
-                  <p className="text-xs font-medium text-foreground">
+                <div className="mt-3 border-t border-border pt-3">
+                  <h3 className="text-xs font-semibold text-foreground">
                     {t("commissionDeals.bonuses.waitingForTitle")}
-                  </p>
-                  <ul className="mt-1 space-y-1">
+                  </h3>
+                  <ul className="mt-2 space-y-2">
                     {suggestion.waitingFor.map((reason) => {
                       const anchor = ANCHOR_FOR_WAITING_REASON[reason];
                       return (
-                        <li
-                          key={reason}
-                          className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground"
-                        >
-                          <span>• {t(`commissionDeals.bonuses.waitingFor.${reason}`)}</span>
-                          {anchor && onJumpToField && (
-                            <FixLink onClick={() => onJumpToField(anchor.tab, anchor.id)} />
-                          )}
+                        <li key={reason} className="flex items-start gap-2">
+                          <AlertTriangle
+                            aria-hidden
+                            className="mt-0.5 size-4 shrink-0 text-warning"
+                          />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-foreground">
+                              {t(`commissionDeals.bonuses.waitingForReason.${reason}`)}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {t(`commissionDeals.bonuses.waitingFor.${reason}`)}
+                            </p>
+                            {anchor && onJumpToField && (
+                              <FixLink onClick={() => onJumpToField(anchor.tab, anchor.id)} />
+                            )}
+                          </div>
                         </li>
                       );
                     })}
                   </ul>
+                </div>
+              )}
+
+              {suggestion.state === "ready" && !done && (
+                <div className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-xs font-medium text-success">
+                  <CheckCircle2 aria-hidden className="size-4 shrink-0" />
+                  {t("commissionDeals.bonuses.allRequirementsMet")}
                 </div>
               )}
             </li>

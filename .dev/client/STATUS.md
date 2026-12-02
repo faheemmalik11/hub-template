@@ -1,8 +1,9 @@
 # Status
 
-Last updated: 2026-11-30, migrated from this worktree's own `planning/communication/sessions/`
-log, content reflects session state through 2026-11-30. Verify against the actual code before
-relying on any line here.
+Last updated: 2026-12-02. Originally migrated from this worktree's own
+`planning/communication/sessions/` log on 2026-11-30; entries below that date reflect session
+state through 2026-11-30 and were not re-verified when later entries were appended. Verify
+against the actual code before relying on any line here.
 
 ## Who and what
 
@@ -251,3 +252,57 @@ So there is no existing pattern for writing a realised price back to PropStack t
 removes the original reason to wait before building it for this client. Whether to actually build
 the write-back now is still open, not started, and is a separate decision from this finding. Full
 record: `.dev/client/history/sessions/2026-11/2026-11-30-no-precedent-for-realised-price-writeback.md`.
+
+## 2026-12-02, referrer fee before the broker's share, calculation verified against synthetic data only
+
+Followed up on the 1 Dec entry above. Built a disposable local Supabase stack (`van_oepen`, ports
+57321-57329, torn down separately from the live project) seeded with one synthetic deal (€300,000
+purchase price, 3% seller fee, a fixture €2,000 referrer bonus) specifically to exercise the
+`referrer_reduces_broker_basis` deduction end to end in the browser, something no real deal
+currently allows (see 1 Dec entry: none of the 12 real referrer deals has both an active referral
+and a percentage-based share at once). With the setting switched on in the local Bonus rules
+panel, the bonus breakdown correctly showed Net commission €9,000.00, Referrer fee -€2,000.00,
+Costs -€0.00, Fixed office fee -€1,500.00, Share 50%, Your bonus €2,750.00 -- matches
+(9000-2000-1500)*50%=2750 exactly.
+
+**The limitation stands**: this proves the calculation logic is correct, it does not satisfy
+Fabian's "worked example on a real deal" ask, because the data behind it is synthetic, created on
+a throwaway local database, never touched by the client or by Lexware. Nothing here changes what
+is owed to Fabian -- the real-deal example is still blocked until a real deal exercises both
+conditions, or he decides synthetic verification is enough to go live without one. Open item
+updated with this finding: `.dev/client/OPEN-ITEMS.md`'s "build referrer_reduces_broker_basis end
+to end" entry.
+
+## 2026-12-02, referrer_tier Hub-default/PropStack-override, built and verified against synthetic data only
+
+Built: `deal-referrer-bonus-card.tsx` now reads `properties.referrer_tier_from_crm` (added to the
+deal query's property select) and uses it instead of the Hub's own `referrer_bonus_tier()` result
+whenever it is set, matching the client's confirmed rule exactly. When PropStack's value differs
+from what the Hub would have calculated, the Hub's own number shows struck through underneath the
+value actually in use, so an override is always visible rather than silent. Verified live on the
+same local throwaway test database as the item above, with a fixture tier value, since
+`referrer_tier_from_crm` is still null on every real property (same blocker as the "build the
+seven PropStack fields" item: nobody has created the PropStack field definitions yet). Lint and
+typecheck clean.
+
+## 2026-12-02, internal share / handover bonus to a different person, built and verified against synthetic data only
+
+Found before building anything: two mechanisms exist, and only one already worked.
+`deal.acquired_by`/`deal.handled_by` already produced the client's exact example (lead owner gets
+the share, handler gets the handover bonus, to two different people) whenever a deal is not "own
+lead" -- nothing new needed there. But `commission_share_user_external_id`/
+`handover_bonus_user_external_id`, the two fields Fabian actually named, were not wired into
+`suggestBonuses()` at all, same "synced but unused" gap as `referrer_tier` was -- which matches
+what the 1 Dec PDF reply already told him (point 6: "not yet built... as part of that same piece
+of work" as point 3).
+
+Built that promised piece of work: `BonusDealFacts` gained `commissionShareUserId`/
+`handoverBonusUserId`, resolved from the property's PropStack external ids via
+`app_users.crm_external_id` (same match pattern as `0049_agent_commission_report.sql`'s agent
+report). When set, they override who the own-lead share, company-lead share, and handover bonus
+go to. 4 new unit tests (`bonuses.test.ts`, 18/18 passing), lint/typecheck clean, verified live on
+the local throwaway database -- setting the commission-share field on a test property correctly
+moved the "Share (own job)" suggestion from one fixture employee to another.
+
+Same limitation as the item above: proven against fixture data only, both fields are still null
+on every real property, same root blocker (PropStack field definitions don't exist yet).

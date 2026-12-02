@@ -26,6 +26,8 @@ const facts: BonusDealFacts = {
   costsClosed: true,
   allCommissionInvoicesPaid: true,
   referrerBonusCents: 0,
+  commissionShareUserId: null,
+  handoverBonusUserId: null,
 };
 
 describe("bonus suggestions", () => {
@@ -149,5 +151,36 @@ describe("bonus suggestions", () => {
       bonuses.find((bonus) => bonus.type === "company_lead_share")?.amountCents,
       1_350_00,
     );
+  });
+
+  test("commissionShareUserId sends the own-lead share to someone other than the handler", () => {
+    const [bonus] = suggestBonuses(
+      { ...facts, ownLead: true, commissionShareUserId: "broker-3" },
+      settings,
+    );
+    assert.equal(bonus.type, "own_job_share");
+    assert.equal(bonus.brokerUserId, "broker-3");
+  });
+
+  test("commissionShareUserId sends the company-lead share to someone other than the acquirer", () => {
+    const bonuses = suggestBonuses(
+      { ...facts, acquiredBy: "broker-2", commissionShareUserId: "broker-3" },
+      settings,
+    );
+    assert.equal(
+      bonuses.find((bonus) => bonus.type === "company_lead_share")?.brokerUserId,
+      "broker-3",
+    );
+  });
+
+  test("handoverBonusUserId sends the handover bonus to someone other than the handler", () => {
+    const [bonus] = suggestBonuses({ ...facts, handoverBonusUserId: "broker-4" }, settings);
+    assert.equal(bonus.type, "notary");
+    assert.equal(bonus.brokerUserId, "broker-4");
+  });
+
+  test("a deal with no override still falls back to handledBy/acquiredBy, unchanged", () => {
+    const [bonus] = suggestBonuses(facts, settings);
+    assert.equal(bonus.brokerUserId, "broker-1");
   });
 });

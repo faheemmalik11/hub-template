@@ -84,15 +84,6 @@ export function DealCostsCard({
         </div>
       </div>
 
-      <div className="mt-3 flex items-baseline justify-between gap-3">
-        <p className="text-xs text-muted-foreground">{t("commissionDeals.costs.hint")}</p>
-        {costs.length > 0 && (
-          <span className="text-sm tabular-nums text-muted-foreground">
-            {t("commissionDeals.costs.total", { total: formatEUR(total) })}
-          </span>
-        )}
-      </div>
-
       <div className="mt-3 space-y-2">
         {costs.map((cost, index) => (
           <div key={index} className="flex flex-wrap items-center gap-2">
@@ -150,6 +141,14 @@ export function DealCostsCard({
           </div>
         ))}
       </div>
+
+      {costs.length > 0 && (
+        <div className="mt-3 flex items-center justify-between border-t border-border pt-3 text-sm">
+          <span className="font-medium text-foreground">{t("commissionDeals.costs.total")}</span>
+          <span className="font-semibold tabular-nums text-foreground">{formatEUR(total)}</span>
+        </div>
+      )}
+
       <Button
         className="mt-3 shadow-none"
         variant="outline"

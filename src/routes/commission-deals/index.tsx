@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Loader2, Plus, Search } from "lucide-react";
+import { AlertTriangle, ChevronRight, Loader2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -103,7 +103,7 @@ function CommissionDealsPage() {
   const filtering = search !== "" || status !== ALL_STATUSES;
   const paginationLabels = usePaginationLabels();
   const seesCommission = can(PERMISSIONS.dealsCommissionRead);
-  const columnCount = seesCommission ? 5 : 4;
+  const columnCount = seesCommission ? 6 : 5;
   const seesReporting = can(PERMISSIONS.dealsReport);
   const [tab, setTab] = useTabParam<CommissionDealsTab>(
     seesReporting ? REPORTING_AND_SALES_TABS : SALES_ONLY_TABS,
@@ -167,6 +167,9 @@ function CommissionDealsPage() {
                       </TableHead>
                     )}
                     <TableHead>{t("commissionDeals.columns.status")}</TableHead>
+                    <TableHead className="text-right">
+                      {t("commissionDeals.columns.action")}
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -176,13 +179,9 @@ function CommissionDealsPage() {
                       <TableRow key={deal.id}>
                         <TableCell>
                           <div className="flex items-center gap-1.5">
-                            <Link
-                              to="/commission-deals/$id"
-                              params={{ id: deal.id }}
-                              className="font-medium text-foreground hover:underline"
-                            >
+                            <span className="font-medium text-foreground">
                               {deal.property?.name ?? deal.property_label ?? "—"}
-                            </Link>
+                            </span>
                             {dealsWithCrmChanges.has(deal.id) && (
                               <Tooltip>
                                 <TooltipTrigger asChild>
@@ -213,6 +212,16 @@ function CommissionDealsPage() {
                         )}
                         <TableCell>
                           <DealStatusBadge status={deal.status} />
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Link
+                            to="/commission-deals/$id"
+                            params={{ id: deal.id }}
+                            className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
+                          >
+                            {t("commissionDeals.openDeal")}
+                            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+                          </Link>
                         </TableCell>
                       </TableRow>
                     );

@@ -82,6 +82,9 @@ export interface Deal {
     payment_due_date: string | null;
     payment_due_date_note: string | null;
     referrer_contact_external_id: string | null;
+    referrer_tier_from_crm: number | null;
+    commission_share_user_external_id: string | null;
+    handover_bonus_user_external_id: string | null;
     cover_image_url: string | null;
   } | null;
   deal_sides: DealSide[];
@@ -137,7 +140,8 @@ const DEAL_SELECT =
   `note, acquired_by, handled_by, own_lead, from_viewing, referrer_customer_id, costs_closed_at, ` +
   `ready_for_bookkeeping_at, approved_by, approved_at, created_at, ` +
   `property:${TABLE.properties}(code, name, external_id, payment_due_date, payment_due_date_note, ` +
-  `referrer_contact_external_id, cover_image_url:crm_data->images->0->>medium_url), ` +
+  `referrer_contact_external_id, referrer_tier_from_crm, commission_share_user_external_id, ` +
+  `handover_bonus_user_external_id, cover_image_url:crm_data->images->0->>medium_url), ` +
   `deal_sides:${TABLE.dealSides}(id, side, fee_kind, fee_net_rate, fee_net_amount, ` +
   `deal_parties:${TABLE.dealParties}(id, customer_id, share_percent, discount_gross, ` +
   `discount_reason, position, customer:${TABLE.customers}(name))), ` +
