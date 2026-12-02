@@ -126,6 +126,18 @@ revoke execute on function public.may_write(text) from public, anon;
 grant execute on function public.may_read(text) to authenticated;
 grant execute on function public.may_write(text) to authenticated;
 
+-- review_score_rules/review_confidence_bands are created in 0007_rules.sql, which runs before
+-- may_read() exists, so their RLS enable + select policy go here instead, once it does.
+alter table public.review_score_rules enable row level security;
+drop policy if exists review_score_rules_read on public.review_score_rules;
+create policy review_score_rules_read on public.review_score_rules
+    for select to authenticated using (public.may_read('documents.read'));
+
+alter table public.review_confidence_bands enable row level security;
+drop policy if exists review_confidence_bands_read on public.review_confidence_bands;
+create policy review_confidence_bands_read on public.review_confidence_bands
+    for select to authenticated using (public.may_read('documents.read'));
+
 -- Applied the same way to every table in an area, so a new table cannot be forgotten: the loop is
 -- the policy, and a table missing from the lists below has RLS on and no policy, which denies
 -- everyone rather than leaking.

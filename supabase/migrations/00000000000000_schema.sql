@@ -1122,7 +1122,7 @@ create table if not exists public.documents (
     constraint documents_vat_source_known
         check (vat_source is null or vat_source in ('ai', 'rule', 'human')),
     constraint documents_cost_category_source_known
-        check (cost_category_source is null or cost_category_source in ('ai', 'rule', 'human')),
+        check (cost_category_source is null or cost_category_source in ('ai', 'rule', 'human', 'catchall')),
     constraint documents_vat_deductibility_source_known
         check (vat_deductibility_source is null or vat_deductibility_source in ('ai', 'rule', 'human')),
     constraint documents_assignment_decided_by_known
@@ -2073,16 +2073,10 @@ create table if not exists public.review_confidence_bands (
 insert into public.review_confidence_bands (id) values (true) on conflict (id) do nothing;
 
 revoke all on public.review_score_rules from anon;
-alter table public.review_score_rules enable row level security;
-drop policy if exists review_score_rules_read on public.review_score_rules;
-create policy review_score_rules_read on public.review_score_rules
-    for select to authenticated using (public.may_read('documents.read'));
-
 revoke all on public.review_confidence_bands from anon;
-alter table public.review_confidence_bands enable row level security;
-drop policy if exists review_confidence_bands_read on public.review_confidence_bands;
-create policy review_confidence_bands_read on public.review_confidence_bands
-    for select to authenticated using (public.may_read('documents.read'));
+
+-- RLS enable + the may_read()-based select policies for these two tables live in
+-- 0010_access.sql instead of here: may_read() isn't created until that file runs, after this one.
 
 commit;
 
@@ -2577,6 +2571,18 @@ revoke execute on function public.may_read(text) from public, anon;
 revoke execute on function public.may_write(text) from public, anon;
 grant execute on function public.may_read(text) to authenticated;
 grant execute on function public.may_write(text) to authenticated;
+
+-- review_score_rules/review_confidence_bands are created in 0007_rules.sql, which runs before
+-- may_read() exists, so their RLS enable + select policy go here instead, once it does.
+alter table public.review_score_rules enable row level security;
+drop policy if exists review_score_rules_read on public.review_score_rules;
+create policy review_score_rules_read on public.review_score_rules
+    for select to authenticated using (public.may_read('documents.read'));
+
+alter table public.review_confidence_bands enable row level security;
+drop policy if exists review_confidence_bands_read on public.review_confidence_bands;
+create policy review_confidence_bands_read on public.review_confidence_bands
+    for select to authenticated using (public.may_read('documents.read'));
 
 -- Applied the same way to every table in an area, so a new table cannot be forgotten: the loop is
 -- the policy, and a table missing from the lists below has RLS on and no policy, which denies
@@ -3123,6 +3129,7 @@ declare
   v_old_no_vat            boolean;
   v_new_no_vat            boolean;
   v_conflict              boolean;
+  v_catchall_id           uuid;
 begin
   select * into v_inv from public.documents where id = p_invoice and deleted_at is null;
   if not found then
@@ -3167,6 +3174,23 @@ begin
         v_log_lines := v_log_lines || format('Cost category: %s -> %s (rule)',
           coalesce(v_inv.cost_category, 'ohne'), coalesce(v_new_cat_name, v_rule.cost_category));
       end if;
+    end if;
+  elsif coalesce(v_inv.cost_category_source, 'ai') <> 'human' then
+    select id, name into v_catchall_id, v_new_cat_name
+      from public.categories
+     where is_catchall and deleted_at is null
+     limit 1;
+    if found and v_inv.category_id is distinct from v_catchall_id then
+      update public.documents
+         set category_id = v_catchall_id,
+             cost_category = v_new_cat_name,
+             cost_category_source = 'catchall',
+             updated_at = now()
+       where id = p_invoice;
+      v_changed := v_changed || jsonb_build_object(
+        'field', 'cost_category', 'from', v_inv.cost_category, 'to', v_new_cat_name);
+      v_log_lines := v_log_lines || format('Cost category: %s -> %s (no rule matched, catch-all)',
+        coalesce(v_inv.cost_category, 'ohne'), v_new_cat_name);
     end if;
   end if;
 
@@ -6267,6 +6291,7 @@ begin
      set company_id = nullif(p_deal->>'company_id', '')::uuid,
          notarised_on = nullif(p_deal->>'notarised_on', '')::date,
          purchase_price = (p_deal->>'purchase_price')::numeric,
+         purchase_price_due_date = nullif(p_deal->>'purchase_price_due_date', '')::date,
          vat_rate = coalesce((p_deal->>'vat_rate')::numeric, 19),
          note = nullif(p_deal->>'note', ''),
          acquired_by = nullif(p_deal->>'acquired_by', '')::uuid,
@@ -7423,9 +7448,9 @@ revoke execute on function public.send_notification(uuid, text, text, text, text
 revoke execute on function public.send_notification(uuid, text, text, text, text) from anon;
 grant execute on function public.send_notification(uuid, text, text, text, text) to authenticated;
 
-revoke execute on function public.acknowledge_notification(bigint) from public;
-revoke execute on function public.acknowledge_notification(bigint) from anon;
-grant execute on function public.acknowledge_notification(bigint) to authenticated;
+revoke execute on function public.acknowledge_notification(uuid) from public;
+revoke execute on function public.acknowledge_notification(uuid) from anon;
+grant execute on function public.acknowledge_notification(uuid) to authenticated;
 
 revoke execute on function public.acknowledge_datev_batch(uuid, text) from public;
 revoke execute on function public.acknowledge_datev_batch(uuid, text) from anon;
@@ -8852,7 +8877,7 @@ create unique index if not exists broker_bonuses_one_per_deal_and_type
 
 create table if not exists public.bonus_settings (
     single_row boolean primary key default true check (single_row),
-    notary_amount numeric(12, 2) not null default 500 check (notary_amount > 0),
+    handover_bonus_amount numeric(12, 2) not null default 500 check (handover_bonus_amount > 0),
     follow_up_amount numeric(12, 2) not null default 500 check (follow_up_amount > 0),
     own_lead_share_percent numeric(5, 2) not null default 50 check (own_lead_share_percent > 0 and own_lead_share_percent <= 100),
     company_lead_share_percent numeric(5, 2) not null default 10 check (company_lead_share_percent > 0 and company_lead_share_percent <= 100),
@@ -9859,7 +9884,8 @@ create table if not exists public.deal_referrer_bonuses (
     tier integer check (tier > 0),
     amount numeric(12, 2) not null check (amount > 0),
     earned_on date not null,
-    status text not null default 'suggested' check (status in ('suggested', 'paid', 'cancelled')),
+    status text not null default 'suggested'
+        check (status in ('suggested', 'awaiting_bank_details', 'paid', 'cancelled')),
     cancel_reason text,
     -- Paid under the percentage model this table's tiers replaced (until 27 October). Real money,
     -- kept for the record, but excluded from referrer_bonus_tier()'s count below: it was never a
@@ -10738,8 +10764,8 @@ begin
   if not found then
     raise exception 'mark_referrer_bonus_paid: bonus % not found', p_bonus_id;
   end if;
-  if v_bonus.status <> 'suggested' then
-    raise exception 'mark_referrer_bonus_paid: bonus % is not suggested', p_bonus_id
+  if v_bonus.status <> 'awaiting_bank_details' then
+    raise exception 'mark_referrer_bonus_paid: bonus % is not awaiting bank details', p_bonus_id
       using errcode = 'check_violation';
   end if;
 
@@ -10887,22 +10913,14 @@ $$;
 
 revoke execute on function public.purge_stale_demo_data() from public, anon, authenticated;
 
--- Direct pg_cron, not the scheduled_jobs/Edge Function pattern (0013_scheduled_jobs.sql): this is
--- pure database work with no external call to make and no vault credential to resolve, so routing
--- it through an Edge Function would only add a network hop for nothing. Shipped on for every
--- client, unlike that table's own rows -- there is no client who would want abandoned practice
--- data kept forever, so this is not a per-tenant choice.
-do $$
-begin
-  if to_regclass('cron.job') is not null then
-    if exists (select 1 from cron.job where jobname = 'purge-stale-demo-data') then
-      perform cron.unschedule('purge-stale-demo-data');
-    end if;
-    perform cron.schedule('purge-stale-demo-data', '0 3 * * *',
-                          'select public.purge_stale_demo_data()');
-  end if;
-end
-$$;
+-- Scheduling lives in scheduled_jobs (0013_scheduled_jobs.sql, extended by
+-- 0080_scheduled_jobs_can_call_sql.sql to call a Postgres function directly, not only an Edge
+-- Function), not here. An earlier version of this file scheduled it straight into pg_cron instead
+-- -- exactly the pattern 0080 retired, because a direct cron.schedule line can end up carrying
+-- this project's own host, which is how a clone calls another client's project. The catalogue
+-- seed (supabase/catalogue.sql) ships this one row enabled by default, unlike every other
+-- scheduled_jobs row: it is pure internal hygiene with nothing to call out to, so there is no
+-- client who would want abandoned practice data kept forever.
 
 commit;
 
@@ -13964,5 +13982,768 @@ alter table public.invoice_settings
 
 comment on column public.invoice_settings.payment_due_date_reminder_days is
     'Days after notarisation before administrators are reminded that a property still has no payment due date.';
+
+commit;
+
+-- ===================================================================== 0096_referrer_bonus_awaiting_bank_details.sql
+
+-- A referrer only gets a credit note's amount once they reply with their own IBAN, and that reply
+-- can take a while. Before this, a suggested bonus could be marked paid the moment its payout stage
+-- was reached, with no way to say "the credit note is out, we're just waiting on their bank
+-- details" in between. mark_referrer_bonus_paid() now only fires from that waiting state, not
+-- straight from suggested, so a bonus cannot be marked paid before someone has actually said the
+-- bank details came in.
+
+begin;
+
+create or replace function public.mark_referrer_bonus_awaiting_bank_details(p_bonus_id uuid) returns void
+language plpgsql security invoker set search_path to 'public'
+as $$
+declare
+  v_bonus public.deal_referrer_bonuses;
+begin
+  select * into v_bonus from public.deal_referrer_bonuses where id = p_bonus_id;
+  if not found then
+    raise exception 'mark_referrer_bonus_awaiting_bank_details: bonus % not found', p_bonus_id;
+  end if;
+  if v_bonus.status <> 'suggested' then
+    raise exception 'mark_referrer_bonus_awaiting_bank_details: bonus % is not suggested', p_bonus_id
+      using errcode = 'check_violation';
+  end if;
+
+  update public.deal_referrer_bonuses set status = 'awaiting_bank_details' where id = p_bonus_id;
+end;
+$$;
+
+revoke execute on function public.mark_referrer_bonus_awaiting_bank_details(uuid) from public, anon;
+grant execute on function public.mark_referrer_bonus_awaiting_bank_details(uuid) to authenticated;
+
+commit;
+
+-- ===================================================================== 0097_invoice_mail_templates.sql
+
+-- Fabian's 23 November message, section F: invoice mail texts, picked by side (buyer or seller)
+-- and the realised price against the existing donation threshold (donation_settings.threshold_amount
+-- -- Text 3 is specifically about the donation program, so one setting rather than a second
+-- €500,000 that could drift out of step with the first). Sending stays manual and outside the Hub;
+-- this only resolves which text belongs on a given commission invoice and shows it to whoever is
+-- sending it.
+--
+-- Started as exactly three fixed cases (buyer / seller-under / seller-over), one row each. Reworked
+-- the same day into any number of named templates per side+condition, so a client can add their own
+-- variants without a migration -- the auto-selection just takes whichever one was touched last.
+
+begin;
+
+create table if not exists public.invoice_mail_templates (
+    id uuid primary key default gen_random_uuid(),
+    name text not null,
+    side text not null check (side in ('buyer', 'seller')),
+    condition text not null default 'all'
+        check (condition in ('all', 'below_threshold', 'at_or_above_threshold')),
+    subject text not null default '',
+    body text not null default '',
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    updated_by uuid references public.app_users(id)
+);
+
+insert into public.invoice_mail_templates (name, side, condition)
+select v.name, v.side, v.condition
+  from (values
+    ('Buyer', 'buyer', 'all'),
+    ('Seller, under the threshold', 'seller', 'below_threshold'),
+    ('Seller, at or above the threshold', 'seller', 'at_or_above_threshold')
+  ) as v(name, side, condition)
+where not exists (select 1 from public.invoice_mail_templates);
+
+drop trigger if exists invoice_mail_templates_touch on public.invoice_mail_templates;
+create trigger invoice_mail_templates_touch before update on public.invoice_mail_templates
+    for each row execute function public.set_updated_at();
+
+alter table public.invoice_mail_templates enable row level security;
+
+-- Same two capabilities every other invoice-defaults table already uses (see the
+-- documents.read/settings.manage group in 0010_access.sql): anyone who can see invoices can read
+-- the texts, only someone who can change the setup can add, edit or delete one.
+drop policy if exists invoice_mail_templates_read on public.invoice_mail_templates;
+create policy invoice_mail_templates_read on public.invoice_mail_templates for select to authenticated
+    using (public.may_read('documents.read'));
+
+drop policy if exists invoice_mail_templates_write on public.invoice_mail_templates;
+create policy invoice_mail_templates_write on public.invoice_mail_templates for all to authenticated
+    using (public.may_write('settings.manage'))
+    with check (public.may_write('settings.manage'));
+
+grant select, insert, update, delete on public.invoice_mail_templates to authenticated;
+
+-- Resolves which template applies to a commission invoice, and fills in the variables that invoice
+-- can actually supply: {{invoice_number}}, {{invoice_amount}}, and whichever of {{buyer_name}} /
+-- {{seller_name}} matches this invoice's own side (the other resolves empty, since a single
+-- invoice only ever has one recipient). security invoker, not definer: a caller who cannot see the
+-- invoice (or its deal/side) cannot read its mail text either, the join simply returns nothing
+-- rather than needing its own separate check. When more than one template matches the same side and
+-- condition, the most recently touched one wins -- creating a better replacement is how you retire
+-- an old one, no delete required.
+create or replace function public.outgoing_invoice_mail_text(p_invoice_id uuid)
+returns table (id uuid, name text, subject text, body text)
+language plpgsql stable security invoker set search_path to 'public'
+as $$
+declare
+  v_side text;
+  v_purchase_price numeric;
+  v_threshold numeric;
+  v_condition text;
+  v_customer_name text;
+  v_invoice_number text;
+  v_amount_gross numeric;
+  v_template public.invoice_mail_templates;
+  v_subject text;
+  v_body text;
+  v_buyer_name text;
+  v_seller_name text;
+  v_amount_text text;
+begin
+  select ds.side, d.purchase_price, oi.invoice_number, oi.amount_gross, c.name
+    into v_side, v_purchase_price, v_invoice_number, v_amount_gross, v_customer_name
+    from public.outgoing_invoices oi
+    join public.deal_parties dp on dp.id = oi.deal_party_id
+    join public.deal_sides ds on ds.id = dp.deal_side_id
+    join public.deals d on d.id = oi.deal_id
+    left join public.customers c on c.id = oi.customer_id
+   where oi.id = p_invoice_id and oi.kind = 'commission';
+
+  if v_side is null then
+    return;
+  end if;
+
+  select threshold_amount into v_threshold from public.donation_settings;
+
+  v_condition := case
+    when v_side = 'buyer' then 'all'
+    when v_purchase_price is not null and v_purchase_price >= coalesce(v_threshold, 500000)
+      then 'at_or_above_threshold'
+    else 'below_threshold'
+  end;
+
+  select * into v_template
+    from public.invoice_mail_templates t
+   where t.side = v_side
+     and (t.condition = 'all' or t.condition = v_condition)
+   order by t.updated_at desc
+   limit 1;
+
+  if not found then
+    return;
+  end if;
+
+  v_buyer_name := case when v_side = 'buyer' then coalesce(v_customer_name, '') else '' end;
+  v_seller_name := case when v_side = 'seller' then coalesce(v_customer_name, '') else '' end;
+  v_amount_text := coalesce(to_char(v_amount_gross, 'FM999999990.00'), '');
+
+  v_subject := v_template.subject;
+  v_body := v_template.body;
+
+  v_subject := replace(v_subject, '{{invoice_number}}', coalesce(v_invoice_number, ''));
+  v_body := replace(v_body, '{{invoice_number}}', coalesce(v_invoice_number, ''));
+  v_subject := replace(v_subject, '{{invoice_amount}}', v_amount_text);
+  v_body := replace(v_body, '{{invoice_amount}}', v_amount_text);
+  v_subject := replace(v_subject, '{{buyer_name}}', v_buyer_name);
+  v_body := replace(v_body, '{{buyer_name}}', v_buyer_name);
+  v_subject := replace(v_subject, '{{seller_name}}', v_seller_name);
+  v_body := replace(v_body, '{{seller_name}}', v_seller_name);
+
+  return query select v_template.id, v_template.name, v_subject, v_body;
+end;
+$$;
+
+revoke execute on function public.outgoing_invoice_mail_text(uuid) from public, anon;
+grant execute on function public.outgoing_invoice_mail_text(uuid) to authenticated;
+
+commit;
+
+-- ===================================================================== 0098_outgoing_invoice_accounting_check.sql
+
+-- A check by accounting between an outgoing invoice being created and it being pushed to
+-- Lexware. Off by default: require_accounting_check stays false until an administrator turns it
+-- on in Invoice settings, so an existing client's Hub does not change under them.
+
+begin;
+
+alter table public.invoice_settings
+    add column if not exists require_accounting_check boolean not null default false;
+
+alter table public.outgoing_invoices
+    add column if not exists accounting_checked_at timestamptz,
+    add column if not exists accounting_checked_by text;
+
+comment on column public.invoice_settings.require_accounting_check is
+    'Off: invoices go to Lexware as soon as they are created. On: someone must confirm accounting_checked_at first.';
+
+-- 0037_lexoffice_invoice_auto_push.sql pushes a new commission invoice to Lexware the moment it is
+-- inserted. require_accounting_check needs that push held until accounting_checked_at is set, so
+-- the check itself is now the gate: the insert trigger skips while a check is outstanding, and a
+-- second trigger fires the same push once accounting_checked_at is first set.
+create or replace function public.lexoffice_invoice_push_now() returns trigger
+    language plpgsql security definer set search_path to 'public'
+    as $$
+declare
+  v_key text;
+  v_url text;
+  v_require_check boolean;
+begin
+  select require_accounting_check into v_require_check from public.invoice_settings where id = true;
+  if coalesce(v_require_check, false) and new.accounting_checked_at is null then
+    return null;
+  end if;
+
+  v_key := public.deployment_secret('service_role_key');
+  v_url := public.deployment_secret('project_url');
+  if v_key is null or v_url is null then
+    return null;
+  end if;
+
+  perform net.http_post(
+    url := rtrim(v_url, '/') || '/functions/v1/lexoffice-invoice-push',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || v_key
+    ),
+    body := jsonb_build_object('outgoing_invoice_id', new.id),
+    timeout_milliseconds := 30000
+  );
+  return null;
+end;
+$$;
+
+drop trigger if exists outgoing_invoices_lexoffice_push_after_check on public.outgoing_invoices;
+create trigger outgoing_invoices_lexoffice_push_after_check after update on public.outgoing_invoices
+    for each row
+    when (new.source = 'app' and new.kind = 'commission'
+          and new.accounting_checked_at is not null and old.accounting_checked_at is null)
+    execute function public.lexoffice_invoice_push_now();
+
+commit;
+
+-- ===================================================================== 0099_unschedule_legacy_purge_cron.sql
+
+-- 0046_purge_demo_data.sql used to schedule purge-stale-demo-data straight into pg_cron, on top of
+-- (and unaware of) the scheduled_jobs row of the same job the 20 November cutover
+-- (scheduled-jobs-cutover-for-an-existing-client.sql) already moved it to -- so every re-apply of
+-- that schema file recreated the direct cron entry the cutover had just unscheduled, leaving two
+-- cron jobs running the same function on the same schedule. 0046 no longer schedules anything
+-- directly; this removes the stale entry a database that already ran the old version of that file
+-- may still have.
+
+begin;
+
+do $$
+begin
+  if to_regclass('cron.job') is not null
+     and exists (select 1 from cron.job where jobname = 'purge-stale-demo-data') then
+    perform cron.unschedule('purge-stale-demo-data');
+  end if;
+end
+$$;
+
+commit;
+
+-- ===================================================================== 0100_customer_salutation.sql
+
+-- Fabian's 26 November message: {{buyer_name}}/{{seller_name}} in the invoice mail templates were
+-- rendering the customer's full name after "Guten Tag", where German business correspondence
+-- expects the courtesy form (Herr/Frau). Nothing in the schema holds that today, and it must not
+-- be derived from the name -- a person enters it once, same as any other contact detail.
+
+begin;
+
+alter table public.customers
+    add column if not exists salutation text;
+
+comment on column public.customers.salutation is
+    'The courtesy form of address ("Herr Mueller", "Frau Schmidt"), entered by hand. Falls back to '
+    'the customer''s name wherever it is shown, never derived from it.';
+
+create or replace function public.outgoing_invoice_mail_text(p_invoice_id uuid)
+returns table (id uuid, name text, subject text, body text)
+language plpgsql stable security invoker set search_path to 'public'
+as $$
+declare
+  v_side text;
+  v_purchase_price numeric;
+  v_threshold numeric;
+  v_condition text;
+  v_customer_name text;
+  v_customer_salutation text;
+  v_invoice_number text;
+  v_amount_gross numeric;
+  v_template public.invoice_mail_templates;
+  v_subject text;
+  v_body text;
+  v_buyer_name text;
+  v_seller_name text;
+  v_amount_text text;
+begin
+  select ds.side, d.purchase_price, oi.invoice_number, oi.amount_gross, c.name, c.salutation
+    into v_side, v_purchase_price, v_invoice_number, v_amount_gross, v_customer_name, v_customer_salutation
+    from public.outgoing_invoices oi
+    join public.deal_parties dp on dp.id = oi.deal_party_id
+    join public.deal_sides ds on ds.id = dp.deal_side_id
+    join public.deals d on d.id = oi.deal_id
+    left join public.customers c on c.id = oi.customer_id
+   where oi.id = p_invoice_id and oi.kind = 'commission';
+
+  if v_side is null then
+    return;
+  end if;
+
+  select threshold_amount into v_threshold from public.donation_settings;
+
+  v_condition := case
+    when v_side = 'buyer' then 'all'
+    when v_purchase_price is not null and v_purchase_price >= coalesce(v_threshold, 500000)
+      then 'at_or_above_threshold'
+    else 'below_threshold'
+  end;
+
+  select * into v_template
+    from public.invoice_mail_templates t
+   where t.side = v_side
+     and (t.condition = 'all' or t.condition = v_condition)
+   order by t.updated_at desc
+   limit 1;
+
+  if not found then
+    return;
+  end if;
+
+  v_customer_salutation := nullif(btrim(v_customer_salutation), '');
+
+  v_buyer_name := case when v_side = 'buyer'
+    then coalesce(v_customer_salutation, v_customer_name, '') else '' end;
+  v_seller_name := case when v_side = 'seller'
+    then coalesce(v_customer_salutation, v_customer_name, '') else '' end;
+  v_amount_text := coalesce(to_char(v_amount_gross, 'FM999999990.00'), '');
+
+  v_subject := v_template.subject;
+  v_body := v_template.body;
+
+  v_subject := replace(v_subject, '{{invoice_number}}', coalesce(v_invoice_number, ''));
+  v_body := replace(v_body, '{{invoice_number}}', coalesce(v_invoice_number, ''));
+  v_subject := replace(v_subject, '{{invoice_amount}}', v_amount_text);
+  v_body := replace(v_body, '{{invoice_amount}}', v_amount_text);
+  v_subject := replace(v_subject, '{{buyer_name}}', v_buyer_name);
+  v_body := replace(v_body, '{{buyer_name}}', v_buyer_name);
+  v_subject := replace(v_subject, '{{seller_name}}', v_seller_name);
+  v_body := replace(v_body, '{{seller_name}}', v_seller_name);
+
+  return query select v_template.id, v_template.name, v_subject, v_body;
+end;
+$$;
+
+commit;
+
+-- ===================================================================== 0101_payment_term_labels_wired_in.sql
+
+-- Fabian's 26 November message, point 3: payment_term_label_buyer/_seller (0058_invoice_handover_
+-- choices.sql) were added but never read anywhere -- Lexware got the single shared
+-- payment_term_label_template (0066) on both sides, wrong for the seller, whose term is a
+-- condition ("bei Eingang der Kaufpreiszahlung"), not a number of days. The Edge Function change
+-- that reads these two per-side labels lives in supabase/functions/lexoffice-invoice-push and
+-- _shared/tenant-config.ts; this file only gives both columns a sane default, generic for every
+-- client the same way payment_term_label_template already is, and backfills the one existing row
+-- a client may already have with nothing in these two columns.
+
+begin;
+
+alter table public.invoice_settings
+    alter column payment_term_label_buyer
+        set default 'Zahlbar innerhalb von {{days}} Tagen, ohne Abzug.';
+
+alter table public.invoice_settings
+    alter column payment_term_label_seller
+        set default 'Fällig bei Eingang der Kaufpreiszahlung.';
+
+update public.invoice_settings
+   set payment_term_label_buyer = 'Zahlbar innerhalb von {{days}} Tagen, ohne Abzug.'
+ where payment_term_label_buyer is null;
+
+update public.invoice_settings
+   set payment_term_label_seller = 'Fällig bei Eingang der Kaufpreiszahlung.'
+ where payment_term_label_seller is null;
+
+commit;
+
+-- ===================================================================== 0102_deal_purchase_price_due_date.sql
+
+-- Fabian's 23 November message lists the purchase-price due date as a fifth required field
+-- alongside realised price, sale date and the two commission rates. Unlike those four, PropStack
+-- has no field anywhere for this (checked live, every custom-field category) -- it is entered by
+-- hand on the deal, the same way a deal's own note already is.
+
+begin;
+
+alter table public.deals
+    add column if not exists purchase_price_due_date date;
+
+comment on column public.deals.purchase_price_due_date is
+    'When the buyer''s payment of the purchase price itself falls due (Kaufpreisfälligkeit), '
+    'entered by hand. Null means no fixed date yet, not unknown.';
+
+commit;
+
+-- ===================================================================== 0103_save_deal_writes_purchase_price_due_date.sql
+
+-- save_deal() lists every column it writes from p_deal explicitly. 0102 added
+-- deals.purchase_price_due_date to the table and the form, but not here -- so every save silently
+-- dropped the value back to whatever it already was, with no error anywhere. Found by actually
+-- testing the new field end to end against a real deal, not assumed from the form change alone.
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.save_deal(p_deal_id uuid, p_deal jsonb, p_sides jsonb, p_status text, p_costs jsonb DEFAULT '[]'::jsonb) RETURNS void
+    LANGUAGE plpgsql SECURITY INVOKER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_side jsonb;
+  v_side_id uuid;
+  v_party jsonb;
+  v_cost jsonb;
+  v_position integer;
+  v_current_status text;
+begin
+  if p_status not in ('incomplete', 'ready') then
+    raise exception 'save_deal: a saved deal is incomplete or ready, not %', p_status
+      using errcode = 'check_violation';
+  end if;
+
+  select status into v_current_status from public.deals where id = p_deal_id;
+  if v_current_status not in ('incomplete', 'ready', 'approved', 'invoiced') then
+    raise exception 'save_deal: deal % is % and can no longer be edited this way', p_deal_id, v_current_status
+      using errcode = 'check_violation';
+  end if;
+
+  -- Once invoiced, deal_sides/deal_parties are left untouched below (outgoing_invoices already
+  -- references those exact rows), and status/approval stay as they are rather than being
+  -- recomputed from p_status — but the deal's own facts (ownership, costs_closed, the note) and
+  -- the cost list still save normally, since those have no bearing on what was already invoiced.
+  update public.deals
+     set company_id = nullif(p_deal->>'company_id', '')::uuid,
+         notarised_on = nullif(p_deal->>'notarised_on', '')::date,
+         purchase_price = (p_deal->>'purchase_price')::numeric,
+         purchase_price_due_date = nullif(p_deal->>'purchase_price_due_date', '')::date,
+         vat_rate = coalesce((p_deal->>'vat_rate')::numeric, 19),
+         note = nullif(p_deal->>'note', ''),
+         acquired_by = nullif(p_deal->>'acquired_by', '')::uuid,
+         handled_by = nullif(p_deal->>'handled_by', '')::uuid,
+         own_lead = coalesce((p_deal->>'own_lead')::boolean, false),
+         from_viewing = coalesce((p_deal->>'from_viewing')::boolean, false),
+         referrer_customer_id = nullif(p_deal->>'referrer_customer_id', '')::uuid,
+         costs_closed_at = case when coalesce((p_deal->>'costs_closed')::boolean, false)
+                                then coalesce(costs_closed_at, now()) end,
+         ready_for_bookkeeping_at = case when coalesce((p_deal->>'ready_for_bookkeeping')::boolean, false)
+                                         then coalesce(ready_for_bookkeeping_at, now()) end,
+         status = case when v_current_status = 'invoiced' then status else p_status end,
+         approved_by = case when v_current_status = 'invoiced' then approved_by else null end,
+         approved_at = case when v_current_status = 'invoiced' then approved_at else null end
+   where id = p_deal_id and deleted_at is null;
+  if not found then
+    raise exception 'save_deal: deal % not found', p_deal_id using errcode = 'no_data_found';
+  end if;
+
+  if v_current_status <> 'invoiced' then
+    delete from public.deal_sides
+     where deal_id = p_deal_id
+       and side not in (select value->>'side' from jsonb_array_elements(p_sides));
+
+    for v_side in select value from jsonb_array_elements(p_sides) loop
+      insert into public.deal_sides (deal_id, side, fee_kind, fee_net_rate, fee_net_amount)
+      values (p_deal_id, v_side->>'side', v_side->>'fee_kind', (v_side->>'fee_net_rate')::numeric,
+              (v_side->>'fee_net_amount')::numeric)
+      on conflict (deal_id, side) do update
+         set fee_kind = excluded.fee_kind,
+             fee_net_rate = excluded.fee_net_rate,
+             fee_net_amount = excluded.fee_net_amount
+      returning id into v_side_id;
+
+      delete from public.deal_parties where deal_side_id = v_side_id;
+      v_position := 0;
+      for v_party in select value from jsonb_array_elements(coalesce(v_side->'parties', '[]'::jsonb)) loop
+        insert into public.deal_parties
+            (deal_side_id, customer_id, share_percent, discount_gross, discount_reason, position)
+        values (v_side_id, (v_party->>'customer_id')::uuid, (v_party->>'share_percent')::numeric,
+                coalesce((v_party->>'discount_gross')::numeric, 0),
+                nullif(v_party->>'discount_reason', ''), v_position);
+        v_position := v_position + 1;
+      end loop;
+    end loop;
+  end if;
+
+  delete from public.deal_costs where deal_id = p_deal_id;
+  for v_cost in select value from jsonb_array_elements(coalesce(p_costs, '[]'::jsonb)) loop
+    insert into public.deal_costs (deal_id, kind, description, amount, incurred_on)
+    values (p_deal_id, v_cost->>'kind', nullif(v_cost->>'description', ''),
+            (v_cost->>'amount')::numeric, nullif(v_cost->>'incurred_on', '')::date);
+  end loop;
+end;
+$$;
+
+commit;
+
+-- ===================================================================== 0104_referrer_bonus_tier_restores_filters.sql
+
+-- 0036 and 0043 rewrote this function and both silently dropped the `not is_legacy_payout` filter 0032's live version has; restoring it here.
+
+begin;
+
+create or replace function public.referrer_bonus_tier(p_referrer_customer_id uuid, p_earned_on date)
+returns integer
+language plpgsql stable security definer set search_path to 'public'
+as $$
+declare
+  v_settings public.bonus_settings;
+  v_count integer;
+begin
+  select * into v_settings from public.bonus_settings;
+
+  select count(*) into v_count
+    from public.deal_referrer_bonuses b
+   where (
+     case v_settings.referrer_tier_scope
+       when 'company_wide' then true
+       else b.referrer_customer_id = p_referrer_customer_id
+     end
+   )
+     and b.status <> 'cancelled'
+     and not b.is_legacy_payout
+     and public.deal_stage_reached(b.deal_id, v_settings.referrer_tier_counts_status)
+     and (
+       case v_settings.referrer_tier_reset
+         when 'never' then true
+         else extract(year from b.earned_on) = extract(year from p_earned_on)
+       end
+     );
+
+  return v_count + 1;
+end;
+$$;
+
+commit;
+
+-- ===================================================================== 0105_catchall_category_assignment.sql
+
+-- A document with no matching rule used to keep no category; now it falls back to the is_catchall row.
+
+begin;
+
+alter table public.documents
+    drop constraint documents_cost_category_source_known,
+    add constraint documents_cost_category_source_known
+        check (cost_category_source is null or cost_category_source in ('ai', 'rule', 'human', 'catchall'));
+
+CREATE OR REPLACE FUNCTION public.apply_assignment_rules(p_invoice uuid, p_actor text DEFAULT NULL::text) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_inv                 public.documents;
+  v_rule                 public.assignment_rules;
+  v_changed              jsonb := '[]'::jsonb;
+  v_skipped               jsonb := '[]'::jsonb;
+  v_log_lines             text[] := array[]::text[];
+  v_new_amount            numeric;
+  v_new_net               numeric;
+  v_new_cat_name          text;
+  v_cat_changed           boolean;
+  v_new_deductible_pct    numeric;
+  v_new_deductible_source text;
+  v_new_special_case      text;
+  v_had_prior_vat         boolean;
+  v_old_no_vat            boolean;
+  v_new_no_vat            boolean;
+  v_conflict              boolean;
+  v_catchall_id           uuid;
+begin
+  select * into v_inv from public.documents where id = p_invoice and deleted_at is null;
+  if not found then
+    raise exception 'invoice % not found or deleted', p_invoice;
+  end if;
+
+  -- Company scope. A caller with no session at all (the ingestion pipeline's service role, a
+  -- trigger firing on insert) is not company restricted and must keep working, so the check is
+  -- gated on there being a logged-in person to check.
+  if auth.uid() is not null and not public.has_company_access(v_inv.company_id) then
+    raise exception 'no access to the company of invoice %', p_invoice
+      using errcode = '42501';
+  end if;
+
+  -- Cost category (+ structured category_id).
+  select * into v_rule
+    from public.assignment_rules
+   where id = public.resolve_assignment_rule(p_invoice, 'cost_category');
+  if found then
+    if coalesce(v_inv.cost_category_source, 'ai') = 'human' then
+      v_skipped := v_skipped || jsonb_build_object(
+        'field', 'cost_category', 'reason', 'human', 'rule_id', v_rule.id);
+    else
+      if v_rule.category_id is not null then
+        select name into v_new_cat_name from public.categories where id = v_rule.category_id;
+        v_cat_changed := v_inv.category_id is distinct from v_rule.category_id;
+      else
+        v_new_cat_name := v_rule.cost_category;
+        v_cat_changed := coalesce(v_inv.cost_category, '') <> coalesce(v_rule.cost_category, '');
+      end if;
+
+      if v_cat_changed then
+        update public.documents
+           set category_id = v_rule.category_id,
+               cost_category = coalesce(v_new_cat_name, v_rule.cost_category),
+               cost_category_source = 'rule',
+               updated_at = now()
+         where id = p_invoice;
+        v_changed := v_changed || jsonb_build_object(
+          'field', 'cost_category', 'from', v_inv.cost_category,
+          'to', coalesce(v_new_cat_name, v_rule.cost_category), 'rule_id', v_rule.id);
+        v_log_lines := v_log_lines || format('Cost category: %s -> %s (rule)',
+          coalesce(v_inv.cost_category, 'ohne'), coalesce(v_new_cat_name, v_rule.cost_category));
+      end if;
+    end if;
+  elsif coalesce(v_inv.cost_category_source, 'ai') <> 'human' then
+    select id, name into v_catchall_id, v_new_cat_name
+      from public.categories
+     where is_catchall and deleted_at is null
+     limit 1;
+    if found and v_inv.category_id is distinct from v_catchall_id then
+      update public.documents
+         set category_id = v_catchall_id,
+             cost_category = v_new_cat_name,
+             cost_category_source = 'catchall',
+             updated_at = now()
+       where id = p_invoice;
+      v_changed := v_changed || jsonb_build_object(
+        'field', 'cost_category', 'from', v_inv.cost_category, 'to', v_new_cat_name);
+      v_log_lines := v_log_lines || format('Cost category: %s -> %s (no rule matched, catch-all)',
+        coalesce(v_inv.cost_category, 'ohne'), v_new_cat_name);
+    end if;
+  end if;
+
+  -- VAT rate + treatment + deductibility. Deductibility default now comes from the invoice's
+  -- PROPERTY (properties.vat_status via resolve_default_vat_deductible_pct), not business_line
+  -- (migration 0083).
+  select * into v_rule
+    from public.assignment_rules
+   where id = public.resolve_assignment_rule(p_invoice, 'vat_rate');
+  if found then
+    if coalesce(v_inv.vat_source, 'ai') = 'human' then
+      v_skipped := v_skipped || jsonb_build_object(
+        'field', 'vat_rate', 'reason', 'human', 'rule_id', v_rule.id);
+    else
+      v_new_deductible_pct := coalesce(
+        v_rule.vat_deductible_pct, public.resolve_default_vat_deductible_pct(v_inv.property_id)
+      );
+      v_new_deductible_source := case
+        when v_rule.vat_deductible_pct is not null then 'rule'
+        when v_new_deductible_pct is not null then 'ai'
+        else null
+      end;
+      v_new_special_case := v_rule.vat_special_case;
+
+      if coalesce(v_inv.vat_rate, -1) <> coalesce(v_rule.vat_rate, -1)
+         or coalesce(v_inv.vat_treatment, '') <> coalesce(v_rule.vat_treatment, '')
+         or coalesce(v_inv.vat_deductible_pct, -1) <> coalesce(v_new_deductible_pct, -1)
+         or coalesce(v_inv.vat_special_case, '') <> coalesce(v_new_special_case, '')
+      then
+        v_had_prior_vat := v_inv.vat_rate is not null or v_inv.vat_treatment is not null;
+        v_old_no_vat := coalesce(v_inv.vat_rate, 0) = 0 or v_inv.vat_treatment = 'small_business';
+        v_new_no_vat := coalesce(v_rule.vat_rate, 0) = 0 or v_rule.vat_treatment = 'small_business';
+        v_conflict := v_had_prior_vat and (v_old_no_vat is distinct from v_new_no_vat);
+
+        if v_inv.amount_gross is not null and v_rule.vat_rate is not null then
+          v_new_amount := round(v_inv.amount_gross * v_rule.vat_rate / (100 + v_rule.vat_rate), 2);
+          v_new_net    := v_inv.amount_gross - v_new_amount;
+        else
+          v_new_net    := v_inv.amount_net;
+          v_new_amount := case when v_rule.vat_rate is null then null
+                               else round(coalesce(v_inv.amount_net, 0) * v_rule.vat_rate / 100, 2) end;
+        end if;
+
+        update public.documents
+           set vat_rate = v_rule.vat_rate,
+               vat_amount = v_new_amount,
+               amount_net = v_new_net,
+               vat_treatment = v_rule.vat_treatment,
+               vat_source = 'rule',
+               vat_deductible_pct = v_new_deductible_pct,
+               vat_deductibility_source = v_new_deductible_source,
+               vat_special_case = v_new_special_case,
+               vat_conflict_at = case when v_conflict then now() else v_inv.vat_conflict_at end,
+               vat_conflict_note = case when v_conflict then format(
+                 'VAT treatment changed: %s -> %s (rule %s)',
+                 case when v_old_no_vat then 'keine USt' else 'USt-pflichtig' end,
+                 case when v_new_no_vat then 'keine USt' else 'USt-pflichtig' end,
+                 v_rule.id
+               ) else v_inv.vat_conflict_note end,
+               updated_at = now()
+         where id = p_invoice;
+
+        v_changed := v_changed || jsonb_build_object(
+          'field', 'vat_rate', 'from', v_inv.vat_rate, 'to', v_rule.vat_rate, 'rule_id', v_rule.id)
+          || jsonb_build_object(
+          'field', 'vat_amount', 'from', v_inv.vat_amount, 'to', v_new_amount, 'rule_id', v_rule.id);
+        if coalesce(v_inv.vat_treatment, '') <> coalesce(v_rule.vat_treatment, '') then
+          v_changed := v_changed || jsonb_build_object(
+            'field', 'vat_treatment', 'from', v_inv.vat_treatment, 'to', v_rule.vat_treatment,
+            'rule_id', v_rule.id);
+        end if;
+        if coalesce(v_inv.vat_deductible_pct, -1) <> coalesce(v_new_deductible_pct, -1) then
+          v_changed := v_changed || jsonb_build_object(
+            'field', 'vat_deductible_pct', 'from', v_inv.vat_deductible_pct,
+            'to', v_new_deductible_pct, 'rule_id', v_rule.id);
+        end if;
+        if coalesce(v_inv.vat_special_case, '') <> coalesce(v_new_special_case, '') then
+          v_changed := v_changed || jsonb_build_object(
+            'field', 'vat_special_case', 'from', v_inv.vat_special_case,
+            'to', v_new_special_case, 'rule_id', v_rule.id);
+        end if;
+        if v_conflict then
+          v_changed := v_changed || jsonb_build_object(
+            'field', 'vat_conflict', 'from', v_old_no_vat, 'to', v_new_no_vat, 'rule_id', v_rule.id);
+        end if;
+
+        v_log_lines := v_log_lines || format(
+          'VAT rate: %s -> %s (rule, VAT amount adjusted: %s -> %s%s)',
+          coalesce(v_inv.vat_rate::text, 'ohne'), v_rule.vat_rate::text,
+          coalesce(v_inv.vat_amount::text, 'ohne'), coalesce(v_new_amount::text, 'ohne'),
+          case when v_rule.vat_treatment is not null
+               then ', Behandlung: ' || v_rule.vat_treatment else '' end);
+        if coalesce(v_inv.vat_deductible_pct, -1) <> coalesce(v_new_deductible_pct, -1) then
+          v_log_lines := v_log_lines || format('Deductibility: %s%% -> %s%% (rule)',
+            coalesce(v_inv.vat_deductible_pct::text, 'unbestimmt'),
+            coalesce(v_new_deductible_pct::text, 'unbestimmt'));
+        end if;
+        if v_conflict then
+          v_log_lines := v_log_lines || format(
+            'Careful, the VAT treatment changed: %s -> %s',
+            case when v_old_no_vat then 'keine USt' else 'USt-pflichtig' end,
+            case when v_new_no_vat then 'keine USt' else 'USt-pflichtig' end);
+        end if;
+      end if;
+    end if;
+  end if;
+
+  if array_length(v_log_lines, 1) > 0 then
+    insert into public.document_history (document_id, type, text, data, actor)
+    values (
+      p_invoice,
+      'rule',
+      array_to_string(v_log_lines, ' · '),
+      jsonb_build_object('changed', v_changed, 'skipped', v_skipped),
+      p_actor
+    );
+  end if;
+
+  return jsonb_build_object('changed', v_changed, 'skipped', v_skipped);
+end $$;
 
 commit;
