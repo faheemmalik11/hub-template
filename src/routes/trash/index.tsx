@@ -599,7 +599,7 @@ function LockedHint({ reason }: { reason: string }) {
 
 function TrashActions({ record, purgeable }: { record: TrashRecord; purgeable: boolean }) {
   const { t } = useTranslation();
-  const { restore, confirmRestore, finalDelete } = useTrashRowActions(record);
+  const { restore, purge, confirmRestore, finalDelete } = useTrashRowActions(record);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [purgeOpen, setPurgeOpen] = useState(false);
   const [reason, setReason] = useState("");
@@ -645,8 +645,10 @@ function TrashActions({ record, purgeable }: { record: TrashRecord; purgeable: b
             />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("trash.restore.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => confirmRestore(reason)}>
+            <AlertDialogCancel disabled={restore.isPending}>
+              {t("trash.restore.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction disabled={restore.isPending} onClick={() => confirmRestore(reason)}>
               {t("trash.restore.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -684,8 +686,11 @@ function TrashActions({ record, purgeable }: { record: TrashRecord; purgeable: b
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t("trash.purge.cancel")}</AlertDialogCancel>
+                <AlertDialogCancel disabled={purge.isPending}>
+                  {t("trash.purge.cancel")}
+                </AlertDialogCancel>
                 <AlertDialogAction
+                  disabled={purge.isPending}
                   onClick={finalDelete}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >
@@ -824,8 +829,9 @@ function BulkBar({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("trash.purge.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={running}>{t("trash.purge.cancel")}</AlertDialogCancel>
             <AlertDialogAction
+              disabled={running}
               onClick={allDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >

@@ -171,6 +171,7 @@ import {
   formatDate,
   formatDateTime,
   formatEUR,
+  formatMoney,
   formatIBAN,
   formatSignedEUR,
   isIncomingInvoice,
@@ -186,6 +187,8 @@ import {
   FIELD_LABEL_DE,
 } from "@/lib/data/format";
 import { checkReasonsDetail, checkCard, validationFlat, VALIDATION_GATES } from "./checks";
+import { ibanChecksumOk } from "./recheck";
+import { NewCategoryDialog } from "@/components/categories/new-category-dialog";
 import {
   ConfirmationCard,
   FrontChecklist,
@@ -1818,6 +1821,9 @@ function DocumentDetail({ doc }: { doc: Document }) {
   // (that counts confirmed links only), so without this the header said "Nicht abgeglichen" while a
   // transaction sat one tab away waiting for a yes or a no.
   const headerHatSuggestion = (headerMatchesQ.data ?? []).some((m) => isOpenSuggestion(m.status));
+  const overviewShowsMatch = (headerMatchesQ.data ?? []).some(
+    (m) => isOpenSuggestion(m.status) || m.status === "confirmed",
+  );
   const matching = matchingStatus(
     doc.amount_gross,
     headerMatchedSum,
@@ -1998,6 +2004,8 @@ function DocumentDetail({ doc }: { doc: Document }) {
   // which has no such code and where empty would otherwise be indistinguishable from undecided.
   const propertyDecided = doc.property_assignment_source === "human";
   const categoryOpen = !doc.category_id && doc.cost_category_source !== "human";
+  const [quickCreateReviewCategoryOpen, setQuickCreateReviewCategoryOpen] = useState(false);
+  const [quickCreateBookingCategoryOpen, setQuickCreateBookingCategoryOpen] = useState(false);
 
   /**
    * Set the company or the property from the attention card, without opening the Zuordnung editor.
@@ -2933,8 +2941,10 @@ function DocumentDetail({ doc }: { doc: Document }) {
             placeholder={t("documents.detail.action.grundPlaceholder")}
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("documents.detail.action.abbrechen")}</AlertDialogCancel>
-            <AlertDialogAction onClick={notRelevant}>
+            <AlertDialogCancel disabled={setNotRelevant.isPending}>
+              {t("documents.detail.action.abbrechen")}
+            </AlertDialogCancel>
+            <AlertDialogAction disabled={setNotRelevant.isPending} onClick={notRelevant}>
               {t("documents.detail.action.nichtRelevantConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -2958,8 +2968,10 @@ function DocumentDetail({ doc }: { doc: Document }) {
             placeholder={t("documents.detail.action.hinweisPlaceholder")}
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("documents.detail.action.abbrechen")}</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmArchive}>
+            <AlertDialogCancel disabled={archive.isPending}>
+              {t("documents.detail.action.abbrechen")}
+            </AlertDialogCancel>
+            <AlertDialogAction disabled={archive.isPending} onClick={confirmArchive}>
               {t("documents.detail.action.archivierenConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -2978,8 +2990,10 @@ function DocumentDetail({ doc }: { doc: Document }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("documents.detail.action.abbrechen")}</AlertDialogCancel>
-            <AlertDialogAction onClick={discard}>
+            <AlertDialogCancel disabled={softDelete.isPending}>
+              {t("documents.detail.action.abbrechen")}
+            </AlertDialogCancel>
+            <AlertDialogAction disabled={softDelete.isPending} onClick={discard}>
               {t("documents.detail.action.verwerfenConfirm")}
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -3087,7 +3101,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                 <span aria-hidden="true">·</span>
                 <InfoTip label={t("documents.detail.tip.brutto")}>
                   <span className="text-lg font-semibold tabular-nums text-foreground">
-                    {formatEUR(doc.amount_gross)}
+                    {formatMoney(doc.amount_gross, doc.currency)}
                   </span>
                 </InfoTip>
                 {!isIncomingInvoice(doc.document_type) && (
@@ -3614,6 +3628,9 @@ function DocumentDetail({ doc }: { doc: Document }) {
 
             {/* Tab: Übersicht — Kerndaten (Rechnungsinformationen) + Zuordnung */}
             <TabsContent value="uebersicht" className="mt-4 space-y-6">
+              {overviewShowsMatch && (
+                <PaymentMatchingSection doc={doc} onOpenZahlung={() => setActiveTab("zahlung")} />
+              )}
               <div id={CONFIRMATION_ANCHOR} className="scroll-mt-24">
                 <ConfirmationCard
                   document={confirmationCardDocument}
@@ -3663,23 +3680,42 @@ function DocumentDetail({ doc }: { doc: Document }) {
                       <span className="text-sm text-amber-900/80">
                         {t("documents.detail.field.kategorie")}
                       </span>
-                      <Combobox
-                        ariaLabel={t("documents.detail.field.kategorie")}
-                        value=""
-                        onValueChange={(v) => {
-                          if (v === NO_CHOICE) {
-                            assignmentAlsDone("category_id");
-                            return;
-                          }
-                          const target = categories.find((k) => k.id === v);
-                          if (target) categoryLink(target);
-                        }}
-                        placeholder={t("documents.detail.eingabe.kategorieWaehlen")}
-                        options={[
-                          { value: NO_CHOICE, label: t("documents.detail.eingabe.keineWahl") },
-                          ...categoryOptions,
-                        ]}
-                      />
+                      <div className="flex items-start gap-1.5">
+                        <Combobox
+                          className="flex-1"
+                          ariaLabel={t("documents.detail.field.kategorie")}
+                          value=""
+                          onValueChange={(v) => {
+                            if (v === NO_CHOICE) {
+                              assignmentAlsDone("category_id");
+                              return;
+                            }
+                            const target = categories.find((k) => k.id === v);
+                            if (target) categoryLink(target);
+                          }}
+                          placeholder={t("documents.detail.eingabe.kategorieWaehlen")}
+                          options={[
+                            { value: NO_CHOICE, label: t("documents.detail.eingabe.keineWahl") },
+                            ...categoryOptions,
+                          ]}
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="icon"
+                          title={t("categories.new.button")}
+                          aria-label={t("categories.new.button")}
+                          onClick={() => setQuickCreateReviewCategoryOpen(true)}
+                        >
+                          <Plus className="size-4" />
+                        </Button>
+                        <NewCategoryDialog
+                          categories={categories}
+                          open={quickCreateReviewCategoryOpen}
+                          onOpenChange={setQuickCreateReviewCategoryOpen}
+                          onCreated={categoryLink}
+                        />
+                      </div>
                       <p className="text-sm text-amber-900/80">
                         {t("documents.detail.eingabe.kategorieFolge")}
                       </p>
@@ -3723,7 +3759,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                             className="h-8 w-36 text-right"
                           />
                         ) : (
-                          formatEUR(doc.amount_net)
+                          formatMoney(doc.amount_net, doc.currency)
                         )}
                       </dd>
                     </div>
@@ -3744,7 +3780,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                             className="h-8 w-36 text-right"
                           />
                         ) : (
-                          formatEUR(doc.vat_amount)
+                          formatMoney(doc.vat_amount, doc.currency)
                         )}
                       </dd>
                     </div>
@@ -3769,7 +3805,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                             className="h-8 w-36 text-right"
                           />
                         ) : (
-                          formatEUR(doc.amount_gross)
+                          formatMoney(doc.amount_gross, doc.currency)
                         )}
                       </dd>
                     </div>
@@ -4063,14 +4099,33 @@ function DocumentDetail({ doc }: { doc: Document }) {
                         <span className="text-sm text-muted-foreground">
                           {t("documents.detail.field.kategorie")}
                         </span>
-                        <Combobox
-                          value={form.category_id || "__none"}
-                          onValueChange={(v) => set("category_id", v === "__none" ? "" : v)}
-                          options={[
-                            { value: "__none", label: t("documents.detail.field.ohne") },
-                            ...categoryOptions,
-                          ]}
-                        />
+                        <div className="flex items-start gap-1.5">
+                          <Combobox
+                            className="flex-1"
+                            value={form.category_id || "__none"}
+                            onValueChange={(v) => set("category_id", v === "__none" ? "" : v)}
+                            options={[
+                              { value: "__none", label: t("documents.detail.field.ohne") },
+                              ...categoryOptions,
+                            ]}
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="icon"
+                            title={t("categories.new.button")}
+                            aria-label={t("categories.new.button")}
+                            onClick={() => setQuickCreateBookingCategoryOpen(true)}
+                          >
+                            <Plus className="size-4" />
+                          </Button>
+                          <NewCategoryDialog
+                            categories={categories}
+                            open={quickCreateBookingCategoryOpen}
+                            onOpenChange={setQuickCreateBookingCategoryOpen}
+                            onCreated={(created) => set("category_id", created.id)}
+                          />
+                        </div>
                       </>
                     ) : (
                       <ReadField
@@ -4460,8 +4515,11 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>
-                    <AlertDialogCancel>{t("documents.detail.action.abbrechen")}</AlertDialogCancel>
+                    <AlertDialogCancel disabled={updateDocument.isPending}>
+                      {t("documents.detail.action.abbrechen")}
+                    </AlertDialogCancel>
                     <AlertDialogAction
+                      disabled={updateDocument.isPending}
                       onClick={() => {
                         if (paidDialog !== null) setPaid(paidDialog);
                         setPaidDialog(null);
@@ -5354,14 +5412,15 @@ function NowPaySection({
   // assigned" rows match each other, offering an unverified account as a payment source for an
   // unclassified invoice. Both sides must be a real, equal, non-null id.
   const accounts = (accountsQ.data ?? []).filter(
-    (a) => !!doc.company_id && a.company_id === doc.company_id && !!a.provider_account_ref,
+    (a) =>
+      !!doc.company_id && a.company_id === doc.company_id && !!a.provider_account_ref && !!a.iban,
   );
 
   // A masked IBAN is on file so somebody can complete it, and is not a thing money can be sent to.
   // payment-initiate refuses one too; leaving it out of the list means nobody gets that far.
   const recipientAccountsLoading = recipientAccountsQ.isLoading;
   const recipientAccounts = (recipientAccountsQ.data ?? []).filter(
-    (k) => k.is_active && k.is_payable !== false,
+    (k) => k.is_active && k.is_payable !== false && !!k.iban && ibanChecksumOk(k.iban),
   );
   const recipientAccount = recipientAccounts.find((k) => k.id === recipientAccountId) ?? null;
   const amount = Number(amountInput.replace(",", "."));
@@ -5832,7 +5891,13 @@ function NowPaySection({
 // The header's reconciliation badge scrolls here, so the id lives next to both users of it
 // rather than as a string typed twice.
 
-function PaymentMatchingSection({ doc }: { doc: Document }) {
+function PaymentMatchingSection({
+  doc,
+  onOpenZahlung,
+}: {
+  doc: Document;
+  onOpenZahlung?: () => void;
+}) {
   const { t } = useTranslation();
   const { mayPay, reason: noPaymentRight } = usePaymentRight();
   const emitOnboardingEvent = useEmitOnboardingEvent();
@@ -5924,6 +5989,7 @@ function PaymentMatchingSection({ doc }: { doc: Document }) {
                 <Button
                   variant="ghost"
                   size="sm"
+                  disabled={reopenRemainder.isPending}
                   onClick={() =>
                     reopenRemainder.mutate(
                       { documentId: doc.id },
@@ -6083,6 +6149,16 @@ function PaymentMatchingSection({ doc }: { doc: Document }) {
             );
           })}
         </ul>
+      )}
+      {onOpenZahlung && (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="mt-3 text-muted-foreground"
+          onClick={onOpenZahlung}
+        >
+          {t("documents.detail.abgleich.zurZahlung")}
+        </Button>
       )}
     </Section>
   );

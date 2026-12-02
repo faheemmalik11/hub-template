@@ -195,6 +195,17 @@ The AI search box on the incoming-invoices list has its own skill: **`ai-invoice
 before touching the prompt, the where-clause validator or any `invoices_search_*` function — a
 column added here is not searchable until that catalogue knows about it.
 
+**Outgoing invoices' search box runs in the database, with no new view.** `useOutgoingInvoices`
+(`src/data/outgoing-invoices/outgoing-invoices.ts`) takes an optional `search` on its filter
+object. `outgoing_invoices` has no column the customer name lives on, so a non-empty `search`
+first resolves matching customer ids with one `ilike` query, then `.or()`s those in alongside a
+direct `invoice_number.ilike` match on the base table — the exact technique
+`useOpenOutgoingInvoicesInfinite` (same file) already used for its own picker search box, just
+reused rather than duplicated. Empty/absent `search` keeps every other caller (the dashboard
+cards, the cost-analysis scope, Offene Posten) on the same unfiltered query they have always run.
+See `.dev/plans/features/master-data-list-search.md` (shared with `module-master-data`, which
+covers the Suppliers/Customers half of the same fix) for the full writeup.
+
 **The largest module by far: 89 files of its own.** The invoice detail screen and the invoice
 list are both built from `src/kit/widgets/`, so a client who wants a different column set or a
 different action bar changes a widget, not a page.

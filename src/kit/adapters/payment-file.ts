@@ -60,6 +60,8 @@ export interface PaymentFileBusyState {
   discarding: boolean;
   confirmingPaid: boolean;
   savingAccount: boolean;
+  settingDefaultAccount: boolean;
+  deletingAccount: boolean;
 }
 
 export interface PaymentFileAdapter {

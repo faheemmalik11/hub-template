@@ -214,6 +214,8 @@ function PaymentFileForCompany({ companyId }: { companyId: string }) {
       discarding: discardFile.isPending,
       confirmingPaid: confirmPaid.isPending,
       savingAccount: createAccount.isPending || updateAccount.isPending,
+      settingDefaultAccount: setDefaultAccount.isPending,
+      deletingAccount: deleteAccount.isPending,
     },
 
     async createAccount(values) {

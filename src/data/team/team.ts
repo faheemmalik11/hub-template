@@ -456,6 +456,53 @@ export function useSetEmployeeActive() {
   });
 }
 
+export interface UserDeleteBlockers {
+  approval_rules: number;
+  payments_initiated: number;
+  documents_assigned: number;
+  documents_approved: number;
+  bank_connections: number;
+  change_history_entries: number;
+  company_access_rows: number;
+  approver_rows: number;
+}
+
+const RESTRICTED_DELETE_KEYS: (keyof UserDeleteBlockers)[] = [
+  "approval_rules",
+  "payments_initiated",
+  "documents_assigned",
+  "documents_approved",
+  "bank_connections",
+  "change_history_entries",
+];
+
+export function hasDeleteBlockers(blockers: UserDeleteBlockers): boolean {
+  return RESTRICTED_DELETE_KEYS.some((key) => blockers[key] > 0);
+}
+
+export function useUserDeleteBlockers(employeeId: string | null) {
+  return useQuery({
+    queryKey: ["app_user_delete_blockers", employeeId],
+    enabled: !!employeeId,
+    queryFn: async (): Promise<UserDeleteBlockers> => {
+      const { data, error } = await sb.rpc("app_user_delete_blockers", { p_user_id: employeeId });
+      if (error) throw error;
+      return data as UserDeleteBlockers;
+    },
+  });
+}
+
+export function useDeleteEmployee() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (employeeId: string) => {
+      const { error } = await sb.rpc("delete_app_user", { p_user_id: employeeId });
+      if (error) throw error;
+    },
+    onSuccess: () => invalidateEmployeeState(qc),
+  });
+}
+
 // Paged through fetchAllRows: an unbounded select on this 14-way UNION view could silently drop the oldest rows.
 export function useTrash(tableFilter?: string) {
   return useQuery({

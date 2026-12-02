@@ -806,10 +806,13 @@ function SettingsTab() {
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
-                                <AlertDialogCancel>
+                                <AlertDialogCancel disabled={saveSlackToken.isPending}>
                                   {t("settings.channels.cancel")}
                                 </AlertDialogCancel>
-                                <AlertDialogAction onClick={disconnectSlack}>
+                                <AlertDialogAction
+                                  disabled={saveSlackToken.isPending}
+                                  onClick={disconnectSlack}
+                                >
                                   {t("settings.channels.slackDisconnect")}
                                 </AlertDialogAction>
                               </AlertDialogFooter>

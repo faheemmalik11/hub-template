@@ -438,10 +438,12 @@ function UnlinkMatchButton({
           />
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("bank.matches.unlinkDialog.cancel")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={pending}>
+            {t("bank.matches.unlinkDialog.cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            disabled={reason.trim() === ""}
+            disabled={reason.trim() === "" || pending}
             onClick={unlink}
           >
             {t("bank.matches.unlinkDialog.confirm")}

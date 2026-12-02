@@ -17,6 +17,7 @@ export {
   useUpdateCustomer,
 } from "./outgoing-invoices";
 export type {
+  CustomersFilter,
   OpenOutgoingInvoicesInfiniteFilter,
   OutgoingInvoiceFilter,
 } from "./outgoing-invoices";

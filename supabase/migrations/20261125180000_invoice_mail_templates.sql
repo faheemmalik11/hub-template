@@ -33,12 +33,12 @@ alter table public.invoice_mail_templates enable row level security;
 -- the texts, only someone who can change the setup can edit them.
 drop policy if exists invoice_mail_templates_read on public.invoice_mail_templates;
 create policy invoice_mail_templates_read on public.invoice_mail_templates for select to authenticated
-    using (public.may_read('documents.read'));
+    using ((select public.may_read('documents.read')));
 
 drop policy if exists invoice_mail_templates_write on public.invoice_mail_templates;
 create policy invoice_mail_templates_write on public.invoice_mail_templates for all to authenticated
-    using (public.may_write('settings.manage'))
-    with check (public.may_write('settings.manage'));
+    using ((select public.may_write('settings.manage')))
+    with check ((select public.may_write('settings.manage')));
 
 grant select, update on public.invoice_mail_templates to authenticated;
 

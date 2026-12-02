@@ -9,6 +9,9 @@ const VOLUME_LEVEL_OF_LOUD_SPEECH = 60;
 
 export type VoiceRecorderPhase = "idle" | "requesting" | "recording" | "processing";
 
+export type VoiceRecorderErrorReason =
+  "permissionDenied" | "noMicrophone" | "microphoneBusy" | "startFailed";
+
 export interface RecordedAudio {
   mimeType: VoiceRecordingMime;
   audioBase64: string;
@@ -17,7 +20,15 @@ export interface RecordedAudio {
 interface UseVoiceRecorderOptions {
   maxDurationMs: number;
   onRecorded: (audio: RecordedAudio) => void;
-  onError: () => void;
+  onError: (reason: VoiceRecorderErrorReason) => void;
+}
+
+function errorReasonFor(error: unknown): VoiceRecorderErrorReason {
+  const name = error instanceof DOMException ? error.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError") return "permissionDenied";
+  if (name === "NotFoundError" || name === "OverconstrainedError") return "noMicrophone";
+  if (name === "NotReadableError" || name === "AbortError") return "microphoneBusy";
+  return "startFailed";
 }
 
 function firstMimeTypeThisBrowserCanRecord(): VoiceRecordingMime | null {
@@ -132,7 +143,7 @@ export function useVoiceRecorder({ maxDurationMs, onRecorded, onError }: UseVoic
     const mimeType = firstMimeTypeThisBrowserCanRecord();
     if (!mimeType) {
       setPhase("idle");
-      onErrorRef.current();
+      onErrorRef.current("startFailed");
       return;
     }
 
@@ -140,9 +151,9 @@ export function useVoiceRecorder({ maxDurationMs, onRecorded, onError }: UseVoic
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
+    } catch (error) {
       setPhase("idle");
-      onErrorRef.current();
+      onErrorRef.current(errorReasonFor(error));
       return;
     }
     if (dismissedBeforeHandoverRef.current) {
@@ -152,7 +163,15 @@ export function useVoiceRecorder({ maxDurationMs, onRecorded, onError }: UseVoic
     streamRef.current = stream;
     driveOrbFromMicrophoneVolume(stream);
 
-    const recorder = new MediaRecorder(stream, { mimeType });
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, { mimeType });
+    } catch (error) {
+      setPhase("idle");
+      releaseMicrophoneAndTimers();
+      onErrorRef.current(errorReasonFor(error));
+      return;
+    }
     recorderRef.current = recorder;
     chunksRef.current = [];
 
@@ -169,13 +188,20 @@ export function useVoiceRecorder({ maxDurationMs, onRecorded, onError }: UseVoic
         const audioBase64 = await blobToBase64WithoutDataUrlPrefix(blob);
         onRecordedRef.current({ mimeType, audioBase64 });
       } catch {
-        onErrorRef.current();
+        onErrorRef.current("startFailed");
       } finally {
         setPhase("idle");
       }
     };
 
-    recorder.start();
+    try {
+      recorder.start();
+    } catch (error) {
+      setPhase("idle");
+      releaseMicrophoneAndTimers();
+      onErrorRef.current(errorReasonFor(error));
+      return;
+    }
     setPhase("recording");
     maxDurationTimeoutRef.current = window.setTimeout(stop, maxDurationMs);
   }, [maxDurationMs, driveOrbFromMicrophoneVolume, stop, releaseMicrophoneAndTimers]);

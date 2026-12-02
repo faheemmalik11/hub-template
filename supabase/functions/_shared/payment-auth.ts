@@ -30,12 +30,16 @@ export interface PaymentCaller {
   name: string | null;
 }
 
-// Mirrors istLastschrift() in src/lib/data/format.ts. Duplicated rather than imported: an Edge
-// Function cannot reach into the Vite app's source. Keep the two in step -- same three substrings.
 export function isDirectDebit(paymentMethod: string | null | undefined): boolean {
   if (!paymentMethod) return false;
   const s = paymentMethod.toLowerCase();
-  return s.includes("lastschrift") || s.includes("einzug") || s.includes("abbuch");
+  return (
+    s.includes("lastschrift") ||
+    s.includes("einzug") ||
+    s.includes("abbuch") ||
+    s.includes("direct debit") ||
+    s.includes("directdebit")
+  );
 }
 
 // Returns WHO the caller is, not just whether they may pass. The two-person rule needs the

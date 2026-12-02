@@ -98,8 +98,9 @@ TABLE.ingestExclusions, TABLE.openItemWhitelistRules,
 TABLE.outgoingInvoiceTransactionMatches, TABLE.outgoingInvoices, TABLE.paymentOrders,
 TABLE.properties, TABLE.propertyCompanies, TABLE.supplierBankAccounts,
 TABLE.supplierIbanHistory, TABLE.suppliers, TABLE.vCompanyDocumentTotals,
-TABLE.vCustomerInvoiceTotals, TABLE.vDocumentsList, TABLE.vOpenItems,
-TABLE.vPropertyDocumentTotals, TABLE.vSupplierDocumentTotals, TABLE.vSupplierDuplicates
+TABLE.vCustomerInvoiceTotals, TABLE.vCustomersSearch, TABLE.vDocumentsList, TABLE.vOpenItems,
+TABLE.vPropertyDocumentTotals, TABLE.vSupplierDocumentTotals, TABLE.vSupplierDuplicates,
+TABLE.vSuppliersSearch
 ```
 
 All of a synced property's CRM fields (`crm_status`, `broker_external_id`, `became_sold_at`,
@@ -149,6 +150,21 @@ references to fix.
 Suppliers carry the part with real consequences: a supplier's bank account is what a payment goes
 to. Only an account a person confirmed stands as the master record, and the IBAN history keeps what
 it was before. Do not simplify that into a single editable field.
+
+**Suppliers and Customers search in the database, not in the browser.** `useSuppliers`
+(`src/data/suppliers/suppliers.ts`) and `useCustomers` (`src/data/outgoing-invoices/
+outgoing-invoices.ts`) take an optional `search`. Empty/absent keeps reading the base table
+directly, exactly as every picker and detail-page caller (the merge picker, the invoice detail's
+issuer lookup, the commission-deal customer picker, the outgoing-invoice upload combobox) needs —
+none of those may ever be narrowed by what the list screen's search box holds. A non-empty
+`search` switches the read to `TABLE.vSuppliersSearch` / `TABLE.vCustomersSearch`
+(`security_invoker = true`, migration `20261202100000_suppliers_customers_search_views.sql`),
+each carrying a lower-cased `search_text` column built from exactly the fields the list screen's
+own search used to test client-side (`name` + `address` for suppliers; `name` + `email` + the
+customer's company code for customers), filtered with `.like("search_text", ...)`. The Customers
+list (`src/routes/customers/index.tsx`) also fixed a one-line bug alongside this: the company
+filter dropdown existed but was never passed into the hook, so it only ever narrowed the table
+client-side. See `.dev/plans/features/master-data-list-search.md` for the full equivalence check.
 
 The five pages share one capability pair, `master_data.read` and `master_data.write`, rather than one
 per list. Splitting them per list is a catalogue edit and no code change, if a client needs a person

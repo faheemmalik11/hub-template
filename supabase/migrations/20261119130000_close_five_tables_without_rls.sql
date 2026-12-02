@@ -40,21 +40,21 @@ alter table public.package_migrations enable row level security;
 alter table public.review_score_rules enable row level security;
 drop policy if exists review_score_rules_read on public.review_score_rules;
 create policy review_score_rules_read on public.review_score_rules
-    for select to authenticated using (public.may_read('documents.read'));
+    for select to authenticated using ((select public.may_read('documents.read')));
 
 alter table public.review_confidence_bands enable row level security;
 drop policy if exists review_confidence_bands_read on public.review_confidence_bands;
 create policy review_confidence_bands_read on public.review_confidence_bands
-    for select to authenticated using (public.may_read('documents.read'));
+    for select to authenticated using ((select public.may_read('documents.read')));
 
 alter table public.document_types enable row level security;
 drop policy if exists document_types_read on public.document_types;
 create policy document_types_read on public.document_types
-    for select to authenticated using (public.may_read('master_data.read'));
+    for select to authenticated using ((select public.may_read('master_data.read')));
 drop policy if exists document_types_write on public.document_types;
 create policy document_types_write on public.document_types
     for all to authenticated
-    using (public.may_write('master_data.write'))
-    with check (public.may_write('master_data.write'));
+    using ((select public.may_write('master_data.write')))
+    with check ((select public.may_write('master_data.write')));
 
 commit;

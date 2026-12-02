@@ -743,6 +743,10 @@ const de = {
       asc: "Aufsteigend",
       desc: "Absteigend",
     },
+    filterDialog: {
+      discard: "Verwerfen",
+      apply: "Übernehmen",
+    },
     unsavedChanges: {
       title: "Änderungen verwerfen?",
       body: "Ihre Änderungen sind noch nicht gespeichert. Beim Verlassen der Seite gehen sie verloren.",

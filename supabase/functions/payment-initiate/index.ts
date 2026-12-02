@@ -286,7 +286,7 @@ Deno.serve(async (req) => {
     try {
       session = await adapter.initiatePayment(
         accessId,
-        bankAccount.iban,
+        compact(bankAccount.iban),
         paymentRequest,
         callbackUrlWithOrderId.toString(),
         customerIp,

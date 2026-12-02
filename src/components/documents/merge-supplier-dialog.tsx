@@ -139,8 +139,11 @@ export function MergeSupplierDialog({
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{t("suppliers.merge.confirm.cancel")}</AlertDialogCancel>
+                <AlertDialogCancel disabled={merge.isPending}>
+                  {t("suppliers.merge.confirm.cancel")}
+                </AlertDialogCancel>
                 <AlertDialogAction
+                  disabled={merge.isPending}
                   onClick={run}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 >

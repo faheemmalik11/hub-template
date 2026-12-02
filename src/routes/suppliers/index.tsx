@@ -70,6 +70,7 @@ import { BankAccountDrafts } from "@/components/suppliers/bank-account-drafts";
 import type { BankAccountDraft } from "@/components/suppliers/bank-account-draft";
 import type { MergeSuggestion } from "@/components/suppliers/types";
 import { useTableView } from "@/lib/use-table-view";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useTranslation } from "@/lib/i18n";
 import { pageTitle } from "@/config/brand";
 import type { Supplier, SupplierBankAccount, SupplierDuplicateGroup } from "@/lib/data/types";
@@ -90,13 +91,17 @@ function SuppliersPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>(STATUS_DEFAULT);
   const [onlyWithoutAddress, setOnlyWithoutAddress] = useState(false);
-  const suppliersQ = useSuppliers({ includeDeleted: status !== "active" });
+  const debouncedSearch = useDebouncedValue(search, 300);
+  const includeDeleted = status !== "active";
+  const suppliersQ = useSuppliers({ includeDeleted });
+  const searchedQ = useSuppliers({ includeDeleted, search: debouncedSearch });
   const totalsQ = useSupplierDocumentTotals();
   const duplicatesQ = useSupplierDuplicates();
   // Unscoped, same reason as the history query above: one request feeds every row's default account
   // instead of one query per supplier.
   const bankAccountsQ = useSupplierBankAccounts();
   const suppliers = useMemo(() => suppliersQ.data ?? [], [suppliersQ.data]);
+  const searchedSuppliers = useMemo(() => searchedQ.data ?? [], [searchedQ.data]);
 
   // Totals AND the invoice frequency now come pre-aggregated from Postgres (view
   // v_supplier_invoice_totals). This screen used to pull every invoice in the system for two
@@ -149,13 +154,12 @@ function SuppliersPage() {
   );
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return suppliers.filter((l) => {
+    return searchedSuppliers.filter((l) => {
       if (status === "deleted" && !l.deleted_at) return false;
       if (onlyWithoutAddress && l.address?.trim()) return false;
-      return !q || `${l.name} ${l.address ?? ""}`.toLowerCase().includes(q);
+      return true;
     });
-  }, [suppliers, search, onlyWithoutAddress, status]);
+  }, [searchedSuppliers, onlyWithoutAddress, status]);
 
   const view = useTableView(filtered, {
     // BY NAME, not by last-updated. Duplicate suppliers are the thing this screen is most often
@@ -307,11 +311,11 @@ function SuppliersPage() {
         />
       </div>
 
-      {suppliersQ.isError ? (
+      {searchedQ.isError ? (
         <div className="mt-4">
-          <ErrorState error={suppliersQ.error} onRetry={() => suppliersQ.refetch()} />
+          <ErrorState error={searchedQ.error} onRetry={() => searchedQ.refetch()} />
         </div>
-      ) : suppliersQ.isLoading ? (
+      ) : searchedQ.isLoading ? (
         <div className="mt-4">
           <TableSkeleton rows={8} cols={7} />
         </div>
@@ -483,7 +487,7 @@ function SuppliersPage() {
         </div>
       )}
 
-      {!suppliersQ.isError && !suppliersQ.isLoading && view.total > 0 && (
+      {!searchedQ.isError && !searchedQ.isLoading && view.total > 0 && (
         <TablePagination
           page={view.page}
           totalPages={view.totalPages}
@@ -923,8 +927,11 @@ function MergeConfirmation({ keep, merge }: { keep: Supplier; merge: Supplier })
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("suppliers.merge.confirm.cancel")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={mergeSuppliers.isPending}>
+            {t("suppliers.merge.confirm.cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
+            disabled={mergeSuppliers.isPending}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             onClick={() =>
               mergeSuppliers.mutate(

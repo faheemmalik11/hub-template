@@ -134,6 +134,7 @@ function UploadPage() {
   const [form, setForm] = useState<FormState>(emptyForm());
   const [createdNumber, setCreatedNumber] = useState<string | null>(null);
   const [error, setError] = useState<FieldError>({});
+  const [uploading, setUploading] = useState(false);
 
   // Clear one field's message the moment that field changes. Without it the red text stayed put
   // under a field that had just been filled in, until the next click on Speichern.
@@ -142,7 +143,7 @@ function UploadPage() {
 
   const companiesQ = useCompanies();
   const companies = companiesQ.data ?? [];
-  const customersQ = useCustomers(form.companyId || undefined);
+  const customersQ = useCustomers({ companyId: form.companyId || undefined });
   const customers = customersQ.data ?? [];
 
   const extract = useExtractOutgoingInvoiceFields();
@@ -277,6 +278,7 @@ function UploadPage() {
     // The button is clickable on an incomplete form on purpose. Disabled, it answered a click with
     // nothing at all, and there was no way to find out which of ten fields it was waiting on. Now
     // the click marks every one of them red and says what each needs.
+    if (uploading || createInvoice.isPending) return;
     const found = check();
     setError(found);
     if (Object.keys(found).length > 0) {
@@ -290,6 +292,7 @@ function UploadPage() {
 
     const invoiceId = crypto.randomUUID();
     let uploaded;
+    setUploading(true);
     try {
       uploaded = await uploadToStorage(file.raw, {
         bucket: BUCKETS.outgoing,
@@ -302,8 +305,10 @@ function UploadPage() {
       });
     } catch (e) {
       toast.error(errorText(e));
+      setUploading(false);
       return;
     }
+    setUploading(false);
 
     createInvoice.mutate(
       {
@@ -647,8 +652,8 @@ function UploadPage() {
             </Button>
             {/* Only disabled while the save is in flight, never because the form is incomplete.
                 See submit() for why. */}
-            <Button onClick={submit} disabled={createInvoice.isPending}>
-              {createInvoice.isPending
+            <Button onClick={submit} disabled={uploading || createInvoice.isPending}>
+              {uploading || createInvoice.isPending
                 ? t("outgoingInvoices.upload.saving")
                 : t("outgoingInvoices.upload.save")}
             </Button>

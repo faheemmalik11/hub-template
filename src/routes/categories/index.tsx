@@ -39,16 +39,15 @@ import {
 import { cn } from "@/lib/utils";
 import {
   useCostAnalysisCategories,
-  useCreateCostAnalysisCategory,
   useLexofficeCategories,
   useSoftDeleteCostAnalysisCategory,
   useUpdateCostAnalysisCategory,
-  type CostAnalysisCategoryInput,
 } from "@/data";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { useTranslation } from "@/lib/i18n";
 import type { CostAnalysisCategory } from "@/lib/data/types";
 import { LEER } from "@/components/assignment/rule-row";
+import { NewCategoryDialog } from "@/components/categories/new-category-dialog";
 import { pageTitle } from "@/config/brand";
 import { errorText } from "@/lib/data/format";
 import { useFeature } from "@/data/use-feature";
@@ -452,9 +451,11 @@ function CategoryActions({ category }: { category: CostAnalysisCategory }) {
             placeholder={t("assignmentRules.action.reasonPlaceholder")}
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("assignmentRules.action.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={remove.isPending}>
+              {t("assignmentRules.action.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
-              disabled={!reason.trim()}
+              disabled={!reason.trim() || remove.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() =>
                 remove.mutate(
@@ -511,170 +512,6 @@ function LexwareCategoryCell({ category }: { category: CostAnalysisCategory }) {
         ...(lexofficeCategories.data ?? []).map((c) => ({ value: c.id, label: c.name })),
       ]}
     />
-  );
-}
-
-/**
- * Derive a unique storage code from the German name, e.g. "Reisekosten" -> "REISEKOSTEN".
- *
- * The client's specification asks for a category to be creatable by a bookkeeper without a
- * developer, so `code` is no longer typed by hand: it is an internal identifier and asking for it
- * was the main thing making this form look technical. Collisions get a numeric suffix, since
- * `bwa_categories_code_uniq` would otherwise reject the insert.
- */
-function codeFromName(name: string, taken: Set<string>): string {
-  const base =
-    name
-      .trim()
-      .toUpperCase()
-      .replace(/Ä/g, "AE")
-      .replace(/Ö/g, "OE")
-      .replace(/Ü/g, "UE")
-      .replace(/ß/g, "SS")
-      .replace(/[^A-Z0-9]+/g, "_")
-      .replace(/^_+|_+$/g, "")
-      .slice(0, 40) || "KATEGORIE";
-  if (!taken.has(base)) return base;
-  for (let i = 2; ; i++) {
-    const candidate = `${base}_${i}`;
-    if (!taken.has(candidate)) return candidate;
-  }
-}
-
-/**
- * Create a category. Rendered either as the tab's main "Kategorie erstellen" button (top-level),
- * or as the `+` on a parent row, which pre-selects that parent and hides the picker.
- */
-function NewCategoryDialog({
-  categories,
-  presetParentId,
-}: {
-  categories: CostAnalysisCategory[];
-  presetParentId?: string;
-}) {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [parentId, setParentId] = useState(presetParentId ?? LEER);
-  // One input box (German). name_en has no separate entry point here — a category created this
-  // way simply has no distinct translation, and mirrors the German name into that column.
-  const [name, setName] = useState("");
-  const [note, setNote] = useState("");
-  const create = useCreateCostAnalysisCategory();
-
-  const coarseOptions: ComboboxOption[] = useMemo(
-    () =>
-      categories
-        .filter((c) => !c.parent_id && c.is_active)
-        .map((c) => ({ value: c.id, label: c.name })),
-    [categories],
-  );
-  const parent = categories.find((c) => c.id === parentId);
-  const takenCodes = useMemo(() => new Set(categories.map((c) => c.code)), [categories]);
-
-  function reset() {
-    setParentId(presetParentId ?? LEER);
-    setName("");
-    setNote("");
-  }
-
-  function save() {
-    // BWA block, line and direction are never asked for: a child inherits its parent's, and a new
-    // top-level category takes a fixed default. No current specification has a BWA concept, so
-    // these columns stay populated and valid without a bookkeeper ever seeing or choosing them.
-    const input: CostAnalysisCategoryInput = {
-      code: codeFromName(name, takenCodes),
-      name: name.trim(),
-      name_en: name.trim(),
-      parent_id: parentId === LEER ? null : parentId,
-      report_block: parent ? parent.report_block : "kosten",
-      report_line: parent ? parent.report_line : codeFromName(name, takenCodes).toLowerCase(),
-      direction: parent ? parent.direction : "outgoing",
-      note: note.trim() === "" ? null : note.trim(),
-    };
-    if (!input.name) {
-      toast.error(t("categories.new.valueMissing"));
-      return;
-    }
-    create.mutate(input, {
-      onSuccess: () => {
-        toast.success(t("categories.toast.created"));
-        reset();
-        setOpen(false);
-      },
-      onError: (e) => {
-        const msg = errorText(e);
-        toast.error(
-          /duplicate key|bwa_categories_code_uniq/i.test(msg)
-            ? t("categories.new.codeAlreadyExists")
-            : t("assignmentRules.toast.failed", { error: msg }),
-        );
-      },
-    });
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {presetParentId ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            title={t("categories.new.subcategory")}
-            aria-label={t("categories.new.subcategory")}
-          >
-            <Plus className="size-4" />
-          </Button>
-        ) : (
-          <Button className="gap-2">
-            <Plus className="size-4" /> {t("categories.new.button")}
-          </Button>
-        )}
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            {presetParentId ? t("categories.new.subcategory") : t("categories.new.title")}
-          </DialogTitle>
-          <DialogDescription>{t("categories.new.desc")}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
-          {presetParentId ? (
-            <p className="text-xs text-muted-foreground">
-              {t("categories.field.childOf", { name: parent?.name ?? "" })}
-            </p>
-          ) : (
-            <div className="space-y-1.5">
-              <Label>{t("categories.field.parent")}</Label>
-              <Combobox
-                value={parentId === LEER ? null : parentId}
-                onValueChange={setParentId}
-                options={[
-                  { value: LEER, label: t("categories.field.parentNone") },
-                  ...coarseOptions,
-                ]}
-              />
-            </div>
-          )}
-          <div className="space-y-1.5">
-            <Label>{t("categories.field.name")}</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} />
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("categories.field.note")}</Label>
-            <Textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setOpen(false)}>
-            {t("assignmentRules.action.cancel")}
-          </Button>
-          <Button onClick={save} disabled={create.isPending}>
-            {t("categories.new.save")}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 
