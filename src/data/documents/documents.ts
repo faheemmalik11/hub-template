@@ -744,6 +744,7 @@ const DOCUMENTS_LIST_COLUMNS = [
   "invoice_number",
   "document_type",
   "cost_category",
+  "cost_category_source",
   "amount_gross",
   "tip_amount",
   "amount_net",
@@ -869,6 +870,7 @@ function applyDocumentsFilter(query: any, f: DocumentsFilter) {
     if (f.dueToDate) query = query.lte("due_date", f.dueToDate);
   }
   if (f.lexofficeError) query = query.not("lexoffice_sync_error", "is", null);
+  if (f.catchallOnly) query = query.eq("cost_category_source", "catchall");
   // Only ever meaningful alongside private_hold rows: RLS already keeps every other row's
   // private_owner_user_id out of reach, so this cannot be used to probe who owns what.
   if (f.privateOwner === PRIVATE_OWNER_UNASSIGNED) {

@@ -65,6 +65,7 @@ export type DocumentsSearch = {
   privateOwner?: string;
   channel?: string;
   lexofficeError?: boolean;
+  catchallOnly?: boolean;
 };
 
 export type NormalizedSearch = Required<
@@ -89,6 +90,7 @@ export type NormalizedSearch = Required<
     | "privateOwner"
     | "channel"
     | "lexofficeError"
+    | "catchallOnly"
   >;
 
 export function normalize(s: DocumentsSearch): NormalizedSearch {
@@ -117,6 +119,7 @@ export function normalize(s: DocumentsSearch): NormalizedSearch {
     privateOwner: s.privateOwner,
     channel: s.channel,
     lexofficeError: s.lexofficeError,
+    catchallOnly: s.catchallOnly,
   };
 }
 
@@ -180,6 +183,7 @@ export function validateSearch(input: Record<string, unknown>): DocumentsSearch 
     privateOwner: str(input.privateOwner),
     channel: (CHANNEL_VALUES as readonly string[]).includes(channel ?? "") ? channel : undefined,
     lexofficeError: input.lexofficeError === true ? true : undefined,
+    catchallOnly: input.catchallOnly === true ? true : undefined,
   };
 }
 

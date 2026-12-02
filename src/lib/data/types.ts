@@ -1300,6 +1300,10 @@ export interface DocumentsListParams {
   // Documents the Lexware handover could not send (lexoffice_sync_error set). Its own axis: a
   // document can be fully approved and still sit here because Lexware itself rejected it.
   lexofficeError?: boolean;
+  // No assignment rule matched the cost category, so the catch-all one was used
+  // (cost_category_source = 'catchall'). Lets a bookkeeper find these without opening every
+  // document to check.
+  catchallOnly?: boolean;
   sort: DocumentSortKey;
   dir: "asc" | "desc";
   page: number;

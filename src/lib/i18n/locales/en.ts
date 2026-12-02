@@ -1792,6 +1792,13 @@ const en = {
         toastSaved: "Saved.",
         error: "The recording did not work. Please try again.",
         saveError: "Could not save: {{error}}",
+        startError: {
+          permissionDenied:
+            "Microphone access was not allowed. Please allow it in your browser settings.",
+          noMicrophone: "No microphone was found.",
+          microphoneBusy: "The microphone is currently used by another program or tab.",
+          startFailed: "The recording could not be started. Please try again.",
+        },
       },
     },
     links: {
@@ -2270,6 +2277,9 @@ const en = {
         archiv: "Archive",
         archivTitle:
           "Show archived documents. Wrongly ingested documents are never deleted, they are moved here.",
+        catchall: "No rule matched",
+        catchallTitle:
+          "Show only documents where no rule matched, the catch-all category was used instead.",
         zeitraum: "Period",
         zeitraumWaehlen: "Choose a period",
         zeitraumZuruecksetzen: "Reset",
@@ -3098,6 +3108,7 @@ const en = {
       verarbeitungEmpty: "No processing entries.",
       abgleich: {
         trennen: "Unlink",
+        zurZahlung: "Go to Payment & reconciliation",
         trennenDialog: {
           title: "Unlink this match?",
           desc: "The link is released: the invoice and the transaction count as open again, and the suggestion stays available to be linked at any time.",
