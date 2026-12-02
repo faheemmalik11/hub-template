@@ -24,6 +24,14 @@ export interface BonusDealFacts {
   allCommissionInvoicesPaid: boolean;
   /** The deal's active (non-cancelled) referrer bonus, 0 when there is none. */
   referrerBonusCents: number;
+  /** Set by hand in a connected CRM, on the property. Overrides who gets the internal share
+   *  (own_job_share/company_lead_share) when not null; falls back to handledBy/acquiredBy.
+   *  Optional: most clients have no such field to read this from. */
+  commissionShareUserId?: string | null;
+  /** Set by hand in a connected CRM, on the property. Overrides who gets the handover (notary)
+   *  bonus when not null; falls back to handledBy/acquiredBy, same as commissionShareUserId.
+   *  Optional, same reason. */
+  handoverBonusUserId?: string | null;
 }
 
 export type BonusWaitingFor =
@@ -79,6 +87,8 @@ export function suggestBonuses(
     : ["invoices_paid"];
   const result: BonusSuggestion[] = [];
   const handler = facts.handledBy ?? facts.acquiredBy;
+  const shareRecipient = facts.commissionShareUserId ?? handler;
+  const handoverRecipient = facts.handoverBonusUserId ?? handler;
   const referrerDeductionCents = settings.referrerReducesBrokerBasis ? facts.referrerBonusCents : 0;
   const referrerLine: BonusBreakdownLine[] =
     referrerDeductionCents > 0 ? [{ label: "referrer", cents: -referrerDeductionCents }] : [];
@@ -89,7 +99,7 @@ export function suggestBonuses(
         suggestion(
           {
             type: "own_job_share",
-            brokerUserId: handler,
+            brokerUserId: shareRecipient,
             earnedOn: null,
             amountCents: null,
             breakdown: [],
@@ -113,7 +123,7 @@ export function suggestBonuses(
       ];
       const base = {
         type: "own_job_share" as const,
-        brokerUserId: handler,
+        brokerUserId: shareRecipient,
         earnedOn: null,
         amountCents: remainder > 0 ? percentOf(remainder, settings.ownLeadSharePercent) : null,
         breakdown,
@@ -129,7 +139,7 @@ export function suggestBonuses(
       suggestion(
         {
           type: "notary",
-          brokerUserId: handler,
+          brokerUserId: handoverRecipient,
           earnedOn: facts.notarisedOn,
           amountCents: settings.handoverBonusAmountCents,
           breakdown: [{ label: "fixed", cents: settings.handoverBonusAmountCents }],
@@ -156,13 +166,14 @@ export function suggestBonuses(
 
   const leadOwnerIsAnotherBroker =
     !facts.ownLead && facts.acquiredBy !== null && facts.acquiredBy !== handler;
+  const leadShareRecipient = facts.commissionShareUserId ?? facts.acquiredBy;
   if (leadOwnerIsAnotherBroker) {
     if (facts.netCommissionCents === null) {
       result.push(
         suggestion(
           {
             type: "company_lead_share",
-            brokerUserId: facts.acquiredBy,
+            brokerUserId: leadShareRecipient,
             earnedOn: null,
             amountCents: null,
             breakdown: [],
@@ -186,7 +197,7 @@ export function suggestBonuses(
       ];
       const base = {
         type: "company_lead_share" as const,
-        brokerUserId: facts.acquiredBy,
+        brokerUserId: leadShareRecipient,
         earnedOn: null,
         amountCents: share > 0 ? share : null,
         breakdown,

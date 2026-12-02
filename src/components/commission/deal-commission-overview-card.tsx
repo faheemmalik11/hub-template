@@ -1,5 +1,6 @@
 import { Calculator, CheckCircle2 } from "lucide-react";
 
+import { Badge } from "@/components/ui/badge";
 import type {
   CommissionInvoiceDraft,
   CommissionResult,
@@ -99,13 +100,18 @@ export function DealCommissionOverviewCard({
 
   return (
     <section className="rounded-xl border border-border bg-card p-5">
-      <div className="flex items-center gap-2">
-        <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand">
-          <Calculator aria-hidden className="size-4" />
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand">
+            <Calculator aria-hidden className="size-4" />
+          </div>
+          <h2 className="text-base font-semibold text-foreground">
+            {t("commissionDeals.overview.title")}
+          </h2>
         </div>
-        <h2 className="text-base font-semibold text-foreground">
-          {t("commissionDeals.overview.title")}
-        </h2>
+        <Badge variant="secondary">
+          {t("commissionDeals.overview.countBadge", { count: result.invoices.length })}
+        </Badge>
       </div>
 
       <div className="mt-3 overflow-x-auto">
@@ -169,8 +175,8 @@ export function DealCommissionOverviewCard({
           />
         </div>
       ) : (
-        <div className="mt-3 flex items-center gap-1.5 text-xs text-emerald-700">
-          <CheckCircle2 aria-hidden className="size-3.5 shrink-0" />
+        <div className="mt-3 flex items-center gap-2 border-t border-border pt-3 text-xs font-medium text-success">
+          <CheckCircle2 aria-hidden className="size-4 shrink-0" />
           {t("commissionDeals.overview.valid")}
         </div>
       )}

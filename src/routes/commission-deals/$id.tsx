@@ -1,13 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   ExternalLink,
   ImageOff,
   Info,
   MoreHorizontal,
-  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -53,7 +53,7 @@ import { DEAL_TABS, type DealTab } from "@/components/commission/deal-tabs";
 import { DealInvoicesCard } from "@/components/commission/deal-invoices-card";
 import { DraftInvoices } from "@/components/commission/draft-invoices";
 import { DraftInvoicePreviewTeaser } from "@/components/commission/draft-invoice-preview-teaser";
-import { SideCard } from "@/components/commission/side-card";
+import { PayerToggleCard, SideCard } from "@/components/commission/side-card";
 import { useShellLeafLabel } from "@/kit/components/shell";
 import {
   SIDES,
@@ -268,6 +268,7 @@ function DealEditor({ deal }: { deal: Deal }) {
   }, [deal, resetFormToDeal, resetDueDateToDeal]);
 
   const result = useMemo(() => calculateDealForm(form), [form]);
+  const enabledSides = SIDES.filter((side) => form[side].enabled);
   const sideShareInvalid = (side: CommissionSide) =>
     !result.ok &&
     result.problems.some(
@@ -668,120 +669,122 @@ function DealEditor({ deal }: { deal: Deal }) {
           )}
         </div>
       </div>
-      <div className="mt-4 flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-wrap items-start gap-3">
-          <DealStatusStepper status={deal.status} />
-          {unsaved && (
-            <span className="text-sm text-muted-foreground">
-              {t("commissionDeals.actions.unsaved")}
-            </span>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {unsaved && (
-            <Button
-              variant="outline"
-              className="shadow-none"
-              onClick={() => setDiscardConfirmOpen(true)}
-              disabled={discardDisabled}
-            >
-              {t("common.unsavedChanges.discard")}
-            </Button>
-          )}
-          {showMoreMenu && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" className="shadow-none">
-                  <MoreHorizontal className="size-4" />
-                  {t("commissionDeals.actions.more")}
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                className="w-auto min-w-48 [&_[role=menuitem]]:whitespace-nowrap"
+      <div className="@container mt-4">
+        <div className="flex flex-col items-start gap-3 @[640px]:flex-row @[640px]:flex-wrap @[640px]:items-start @[640px]:justify-between">
+          <div className="flex flex-wrap items-start gap-3">
+            <DealStatusStepper status={deal.status} />
+            {unsaved && (
+              <span className="text-sm text-muted-foreground">
+                {t("commissionDeals.actions.unsaved")}
+              </span>
+            )}
+          </div>
+          <div className="flex w-full flex-wrap items-center gap-3 @[640px]:w-auto">
+            {unsaved && (
+              <Button
+                variant="outline"
+                className="flex-1 shadow-none @[640px]:flex-initial"
+                onClick={() => setDiscardConfirmOpen(true)}
+                disabled={discardDisabled}
               >
-                {secondaryActions.includes("save") && (
-                  <DropdownMenuItem
-                    data-tour="commission-save"
-                    className="cursor-pointer"
-                    disabled={saveDisabled}
-                    onSelect={runSave}
-                  >
-                    {t("commissionDeals.actions.save")}
-                  </DropdownMenuItem>
-                )}
-                {secondaryActions.includes("approve") && (
-                  <DropdownMenuItem
-                    data-tour="commission-approve"
-                    className="cursor-pointer"
-                    disabled={approveDisabled}
-                    onSelect={runApprove}
-                  >
-                    <Check className="size-4" /> {t("commissionDeals.actions.approve")}
-                  </DropdownMenuItem>
-                )}
-                {secondaryActions.includes("createInvoices") && (
-                  <DropdownMenuItem
-                    data-tour="commission-create-invoices"
-                    className="cursor-pointer"
-                    disabled={createInvoicesDisabled}
-                    onSelect={() => setCreateInvoicesConfirmOpen(true)}
-                  >
-                    <Check className="size-4" /> {t("commissionDeals.actions.createInvoices")}
-                  </DropdownMenuItem>
-                )}
-                {secondaryActions.length > 0 && hasPropstackLink && <DropdownMenuSeparator />}
-                {hasPropstackLink && deal.property?.external_id && (
-                  <DropdownMenuItem asChild className="cursor-pointer">
-                    <a
-                      href={propstackUnitUrl(deal.property.external_id)}
-                      target="_blank"
-                      rel="noreferrer"
+                {t("common.unsavedChanges.discard")}
+              </Button>
+            )}
+            {showMoreMenu && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="flex-1 shadow-none @[640px]:flex-initial">
+                    <MoreHorizontal className="size-4" />
+                    {t("commissionDeals.actions.more")}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent
+                  align="end"
+                  className="w-auto min-w-48 [&_[role=menuitem]]:whitespace-nowrap"
+                >
+                  {secondaryActions.includes("save") && (
+                    <DropdownMenuItem
+                      data-tour="commission-save"
+                      className="cursor-pointer"
+                      disabled={saveDisabled}
+                      onSelect={runSave}
                     >
-                      <ExternalLink className="size-4" />{" "}
-                      {t("commissionDeals.actions.openInPropstack")}
-                    </a>
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-          {primaryAction === "save" && (
-            <Button
-              data-tour="commission-save"
-              className="shadow-none"
-              onClick={runSave}
-              disabled={saveDisabled}
-            >
-              {isSaving ? t("commissionDeals.actions.saving") : t("commissionDeals.actions.save")}
-            </Button>
-          )}
-          {primaryAction === "approve" && (
-            <Button
-              data-tour="commission-approve"
-              className="shadow-none"
-              onClick={runApprove}
-              disabled={approveDisabled}
-            >
-              <Check className="size-4" />
-              {approve.isPending
-                ? t("commissionDeals.actions.approving")
-                : t("commissionDeals.actions.approve")}
-            </Button>
-          )}
-          {primaryAction === "createInvoices" && (
-            <Button
-              data-tour="commission-create-invoices"
-              className="shadow-none"
-              onClick={() => setCreateInvoicesConfirmOpen(true)}
-              disabled={createInvoicesDisabled}
-            >
-              <Check className="size-4" />
-              {createInvoices.isPending
-                ? t("commissionDeals.actions.creatingInvoices")
-                : t("commissionDeals.actions.createInvoices")}
-            </Button>
-          )}
+                      {t("commissionDeals.actions.save")}
+                    </DropdownMenuItem>
+                  )}
+                  {secondaryActions.includes("approve") && (
+                    <DropdownMenuItem
+                      data-tour="commission-approve"
+                      className="cursor-pointer"
+                      disabled={approveDisabled}
+                      onSelect={runApprove}
+                    >
+                      <Check className="size-4" /> {t("commissionDeals.actions.approve")}
+                    </DropdownMenuItem>
+                  )}
+                  {secondaryActions.includes("createInvoices") && (
+                    <DropdownMenuItem
+                      data-tour="commission-create-invoices"
+                      className="cursor-pointer"
+                      disabled={createInvoicesDisabled}
+                      onSelect={() => setCreateInvoicesConfirmOpen(true)}
+                    >
+                      <Check className="size-4" /> {t("commissionDeals.actions.createInvoices")}
+                    </DropdownMenuItem>
+                  )}
+                  {secondaryActions.length > 0 && hasPropstackLink && <DropdownMenuSeparator />}
+                  {hasPropstackLink && deal.property?.external_id && (
+                    <DropdownMenuItem asChild className="cursor-pointer">
+                      <a
+                        href={propstackUnitUrl(deal.property.external_id)}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <ExternalLink className="size-4" />{" "}
+                        {t("commissionDeals.actions.openInPropstack")}
+                      </a>
+                    </DropdownMenuItem>
+                  )}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+            {primaryAction === "save" && (
+              <Button
+                data-tour="commission-save"
+                className="flex-1 shadow-none @[640px]:flex-initial"
+                onClick={runSave}
+                disabled={saveDisabled}
+              >
+                {isSaving ? t("commissionDeals.actions.saving") : t("commissionDeals.actions.save")}
+              </Button>
+            )}
+            {primaryAction === "approve" && (
+              <Button
+                data-tour="commission-approve"
+                className="flex-1 shadow-none @[640px]:flex-initial"
+                onClick={runApprove}
+                disabled={approveDisabled}
+              >
+                <Check className="size-4" />
+                {approve.isPending
+                  ? t("commissionDeals.actions.approving")
+                  : t("commissionDeals.actions.approve")}
+              </Button>
+            )}
+            {primaryAction === "createInvoices" && (
+              <Button
+                data-tour="commission-create-invoices"
+                className="flex-1 shadow-none @[640px]:flex-initial"
+                onClick={() => setCreateInvoicesConfirmOpen(true)}
+                disabled={createInvoicesDisabled}
+              >
+                <Check className="size-4" />
+                {createInvoices.isPending
+                  ? t("commissionDeals.actions.creatingInvoices")
+                  : t("commissionDeals.actions.createInvoices")}
+              </Button>
+            )}
+          </div>
         </div>
       </div>
       <AlertDialog
@@ -875,257 +878,301 @@ function DealEditor({ deal }: { deal: Deal }) {
         </p>
       )}
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <Tabs
-          value={activeTab}
-          onValueChange={setActiveTab}
-          orientation="vertical"
-          className="rounded-xl border border-border bg-card lg:flex"
-        >
-          <TabsList className="h-auto w-full flex-row flex-wrap justify-start gap-1 bg-transparent p-2 lg:w-48 lg:shrink-0 lg:flex-col lg:items-stretch lg:justify-start lg:border-r lg:border-border lg:bg-muted/30">
-            {DEAL_TABS.map((tab) => (
-              <TabsTrigger
-                key={tab}
-                value={tab}
-                data-tour={
-                  tab === "calculation"
-                    ? "commission-calculation-tab"
-                    : tab === "ownership"
-                      ? "commission-ownership-tab"
-                      : undefined
-                }
-                className="w-full justify-start rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground data-[state=active]:bg-brand-tint data-[state=active]:text-brand-dark data-[state=active]:shadow-none"
-              >
-                {t(DEAL_TAB_LABEL_KEY[tab])}
-              </TabsTrigger>
-            ))}
-          </TabsList>
+      <div className="@container mt-6">
+        <div className="grid gap-6 @[1024px]:grid-cols-[minmax(0,1fr)_400px]">
+          <Tabs
+            value={activeTab}
+            onValueChange={setActiveTab}
+            orientation="vertical"
+            className="order-last rounded-xl border border-border bg-card @[1024px]:order-none @[1024px]:flex"
+          >
+            <TabsList className="h-auto w-full flex flex-row flex-wrap justify-start gap-1 bg-transparent p-2 @[1024px]:w-48 @[1024px]:shrink-0 @[1024px]:flex-col @[1024px]:items-stretch @[1024px]:justify-start @[1024px]:border-r @[1024px]:border-border @[1024px]:bg-muted/30">
+              {DEAL_TABS.map((tab) => (
+                <TabsTrigger
+                  key={tab}
+                  value={tab}
+                  data-tour={
+                    tab === "calculation"
+                      ? "commission-calculation-tab"
+                      : tab === "ownership"
+                        ? "commission-ownership-tab"
+                        : undefined
+                  }
+                  className="justify-start rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground @[1024px]:w-full data-[state=active]:bg-brand-tint data-[state=active]:text-brand-dark data-[state=active]:shadow-none"
+                >
+                  {t(DEAL_TAB_LABEL_KEY[tab])}
+                </TabsTrigger>
+              ))}
+            </TabsList>
 
-          <div className="min-w-0 flex-1 p-5">
-            <TabsContent value="dealDetails" className="mt-0 space-y-6">
-              <div className="@container grid gap-3 @lg:grid-cols-3">
-                {companyOptions.length > 1 && (
-                  <Field className="space-y-1.5 @lg:col-span-3">
-                    <Label>{t("commissionDeals.sale.company")}</Label>
-                    <Combobox
-                      value={form.companyId}
-                      onValueChange={(companyId) => set({ companyId })}
-                      options={companyOptions}
+            <div className="min-w-0 flex-1 p-5">
+              <TabsContent value="dealDetails" className="mt-0 space-y-6">
+                {!mayEditFinancials && deal.status === "invoiced" && (
+                  <div className="flex items-start gap-3 rounded-xl border border-warning/40 bg-warning-soft p-4 text-sm text-warning">
+                    <AlertTriangle aria-hidden className="mt-0.5 size-5 shrink-0" />
+                    <p className="min-w-0 flex-1">
+                      {t("commissionDeals.actions.financialsLockedNote")}
+                    </p>
+                  </div>
+                )}
+                <div className="@container grid gap-3 @lg:grid-cols-3">
+                  {companyOptions.length > 1 && (
+                    <Field className="space-y-1.5 @lg:col-span-3">
+                      <Label>{t("commissionDeals.sale.company")}</Label>
+                      <Combobox
+                        value={form.companyId}
+                        onValueChange={(companyId) => set({ companyId })}
+                        options={companyOptions}
+                        disabled={!mayEditFinancials}
+                        clearable
+                      />
+                    </Field>
+                  )}
+                  <Field
+                    id="field-notarised-on"
+                    data-tour="commission-notarised-on"
+                    className="space-y-1.5"
+                  >
+                    <Label>{t("commissionDeals.sale.notarisedOn")}</Label>
+                    <DatePicker
+                      value={form.notarisedOn}
+                      onChange={(value) => set({ notarisedOn: value })}
                       disabled={!mayEditFinancials}
-                      clearable
                     />
+                    <p className="text-xs text-muted-foreground">
+                      {t("commissionDeals.sale.notarisedOnHint")}
+                    </p>
                   </Field>
-                )}
-                <Field
-                  id="field-notarised-on"
-                  data-tour="commission-notarised-on"
-                  className="space-y-1.5"
-                >
-                  <Label>{t("commissionDeals.sale.notarisedOn")}</Label>
-                  <DatePicker
-                    value={form.notarisedOn}
-                    onChange={(value) => set({ notarisedOn: value })}
-                    disabled={!mayEditFinancials}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t("commissionDeals.sale.notarisedOnHint")}
-                  </p>
-                </Field>
-                <Field
-                  id="field-purchase-price"
-                  data-tour="commission-purchase-price"
-                  className="space-y-1.5"
-                >
-                  <Label>{t("commissionDeals.sale.price")}</Label>
-                  <Input
-                    inputMode="decimal"
-                    value={form.purchasePrice}
-                    onChange={(event) =>
-                      set({ purchasePrice: sanitizeAmountInput(event.target.value) })
-                    }
-                    placeholder="610.000"
-                    disabled={!mayEditFinancials}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t("commissionDeals.sale.priceHint")}
-                  </p>
-                </Field>
-                <Field id="field-purchase-price-due-date" className="space-y-1.5">
-                  <Label>{t("commissionDeals.sale.purchasePriceDueDate")}</Label>
-                  <DatePicker
-                    value={form.purchasePriceDueDate}
-                    onChange={(value) => set({ purchasePriceDueDate: value })}
-                    disabled={!mayEditFinancials}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t("commissionDeals.sale.purchasePriceDueDateHint")}
-                  </p>
-                </Field>
-                <Field id="field-vat" className="space-y-1.5">
-                  <Label>{t("commissionDeals.sale.vat")}</Label>
-                  <Input
-                    inputMode="decimal"
-                    value={form.vatRate}
-                    onChange={(event) => set({ vatRate: sanitizeAmountInput(event.target.value) })}
-                    disabled={!mayEditFinancials}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t("commissionDeals.sale.vatHint")}
-                  </p>
-                </Field>
-                {deal.property_id && (
-                  <>
-                    <Field id="field-due-date" className="space-y-1.5">
-                      <Label>{t("commissionDeals.sale.dueDate")}</Label>
-                      <DatePicker
-                        value={dueDate}
-                        onChange={setDueDate}
-                        disabled={!mayEditFinancials}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        {t("commissionDeals.sale.dueDateHint")}
-                      </p>
-                      {dueDateNote.trim() !== "" && dueDate.trim() === "" && (
+                  <Field
+                    id="field-purchase-price"
+                    data-tour="commission-purchase-price"
+                    className="space-y-1.5"
+                  >
+                    <Label>{t("commissionDeals.sale.price")}</Label>
+                    <Input
+                      inputMode="decimal"
+                      value={form.purchasePrice}
+                      onChange={(event) =>
+                        set({ purchasePrice: sanitizeAmountInput(event.target.value) })
+                      }
+                      placeholder="610.000"
+                      disabled={!mayEditFinancials}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t("commissionDeals.sale.priceHint")}
+                    </p>
+                  </Field>
+                  <Field id="field-purchase-price-due-date" className="space-y-1.5">
+                    <Label>{t("commissionDeals.sale.purchasePriceDueDate")}</Label>
+                    <DatePicker
+                      value={form.purchasePriceDueDate}
+                      onChange={(value) => set({ purchasePriceDueDate: value })}
+                      disabled={!mayEditFinancials}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t("commissionDeals.sale.purchasePriceDueDateHint")}
+                    </p>
+                  </Field>
+                  <Field id="field-vat" className="space-y-1.5">
+                    <Label>{t("commissionDeals.sale.vat")}</Label>
+                    <Input
+                      inputMode="decimal"
+                      value={form.vatRate}
+                      onChange={(event) =>
+                        set({ vatRate: sanitizeAmountInput(event.target.value) })
+                      }
+                      disabled={!mayEditFinancials}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t("commissionDeals.sale.vatHint")}
+                    </p>
+                  </Field>
+                  {deal.property_id && (
+                    <>
+                      <Field id="field-due-date" className="space-y-1.5">
+                        <Label>{t("commissionDeals.sale.dueDate")}</Label>
+                        <DatePicker
+                          value={dueDate}
+                          onChange={setDueDate}
+                          disabled={!mayEditFinancials}
+                        />
                         <p className="text-xs text-muted-foreground">
-                          {t("commissionDeals.sale.dueDateRedundantHint")}
+                          {t("commissionDeals.sale.dueDateHint")}
                         </p>
-                      )}
-                    </Field>
-                    <Field className="space-y-1.5 @lg:col-span-2">
-                      <Label>{t("commissionDeals.sale.dueDateNote")}</Label>
-                      <Input
-                        value={dueDateNote}
-                        onChange={(event) => setDueDateNote(event.target.value)}
-                        placeholder={t("commissionDeals.sale.dueDateNotePlaceholder")}
-                        disabled={!mayEditFinancials}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        {t("commissionDeals.sale.dueDateNoteHint")}
-                      </p>
-                      {dueDate.trim() !== "" && (
+                        {dueDateNote.trim() !== "" && dueDate.trim() === "" && (
+                          <p className="text-xs text-muted-foreground">
+                            {t("commissionDeals.sale.dueDateRedundantHint")}
+                          </p>
+                        )}
+                      </Field>
+                      <Field className="space-y-1.5 @lg:col-span-2">
+                        <Label>{t("commissionDeals.sale.dueDateNote")}</Label>
+                        <Input
+                          value={dueDateNote}
+                          onChange={(event) => setDueDateNote(event.target.value)}
+                          placeholder={t("commissionDeals.sale.dueDateNotePlaceholder")}
+                          disabled={!mayEditFinancials}
+                        />
                         <p className="text-xs text-muted-foreground">
-                          {t("commissionDeals.sale.dueDateNoteRedundantHint")}
+                          {t("commissionDeals.sale.dueDateNoteHint")}
                         </p>
-                      )}
-                    </Field>
-                  </>
-                )}
-                <Field className="space-y-1.5 @lg:col-span-3">
-                  <Label>{t("commissionDeals.sale.note")}</Label>
-                  <Textarea
-                    rows={2}
-                    value={form.note}
-                    onChange={(event) => set({ note: event.target.value })}
-                    disabled={!mayEditFinancials}
-                  />
-                  <p className="text-xs text-muted-foreground">
-                    {t("commissionDeals.sale.noteHint")}
-                  </p>
-                </Field>
-              </div>
+                        {dueDate.trim() !== "" && (
+                          <p className="text-xs text-muted-foreground">
+                            {t("commissionDeals.sale.dueDateNoteRedundantHint")}
+                          </p>
+                        )}
+                      </Field>
+                    </>
+                  )}
+                  <Field className="space-y-1.5 @lg:col-span-3">
+                    <Label>{t("commissionDeals.sale.note")}</Label>
+                    <Textarea
+                      rows={2}
+                      value={form.note}
+                      onChange={(event) => set({ note: event.target.value })}
+                      disabled={!mayEditFinancials}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      {t("commissionDeals.sale.noteHint")}
+                    </p>
+                  </Field>
+                </div>
 
-              <div className="@container grid gap-4 @lg:grid-cols-2">
-                {SIDES.map((side) => (
-                  <div key={side} className="rounded-xl border border-border bg-card p-5">
-                    <div className="flex items-center gap-2">
-                      <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand">
-                        <Users aria-hidden className="size-4" />
+                <div className="rounded-xl border border-border bg-card p-5">
+                  <h3 className="text-sm font-semibold text-foreground">
+                    {t("commissionDeals.side.cardTitle")}
+                  </h3>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {t("commissionDeals.side.cardHint")}
+                  </p>
+
+                  <div className="mt-4">
+                    <Label className="text-xs font-semibold text-foreground">
+                      {t("commissionDeals.side.step1")}
+                    </Label>
+                    <div className="@container mt-2">
+                      <div className="grid gap-3 @sm:grid-cols-2">
+                        {SIDES.map((side) => (
+                          <PayerToggleCard
+                            key={side}
+                            side={side}
+                            enabled={form[side].enabled}
+                            onToggle={(enabled) => set({ [side]: { ...form[side], enabled } })}
+                            disabled={!mayEditFinancials}
+                          />
+                        ))}
                       </div>
-                      <h3 className="text-sm font-semibold text-foreground">
-                        {t(`commissionDeals.side.${side}`)}
-                      </h3>
-                    </div>
-                    <div className="mt-3">
-                      <SideCard
-                        side={side}
-                        value={form[side]}
-                        onChange={(next) => set({ [side]: next })}
-                        customerOptions={customerOptions}
-                        createCustomer={addCustomer}
-                        disabled={!mayEditFinancials}
-                        shareInvalid={sideShareInvalid(side)}
-                      />
                     </div>
                   </div>
-                ))}
-              </div>
 
-              <DraftInvoicePreviewTeaser
-                result={result}
-                customerName={customerName}
-                onViewPreview={() => setActiveTab("calculation")}
-              />
-            </TabsContent>
+                  {enabledSides.length > 0 ? (
+                    <div className="mt-5 space-y-5">
+                      {enabledSides.map((side) => (
+                        <div key={side} className="border-t border-border pt-5">
+                          <SideCard
+                            side={side}
+                            value={form[side]}
+                            onChange={(next) => set({ [side]: next })}
+                            customerOptions={customerOptions}
+                            createCustomer={addCustomer}
+                            disabled={!mayEditFinancials}
+                            shareInvalid={sideShareInvalid(side)}
+                            stepLabelSuffix={
+                              enabledSides.length > 1
+                                ? t(`commissionDeals.side.${side}`)
+                                : undefined
+                            }
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="mt-4 border-t border-border pt-4 text-xs text-muted-foreground">
+                      {t("commissionDeals.side.noPayerSelected")}
+                    </p>
+                  )}
+                </div>
+              </TabsContent>
 
-            <TabsContent value="ownership" className="mt-0">
-              <DealFactsCard
-                form={form}
-                onChange={set}
-                customerOptions={customerOptions}
-                disabled={!mayEdit}
-                assignsBrokers={mayEditAny}
-                onJumpToField={jumpToAnchor}
-              />
-            </TabsContent>
+              <TabsContent value="ownership" className="mt-0">
+                <DealFactsCard
+                  form={form}
+                  onChange={set}
+                  customerOptions={customerOptions}
+                  disabled={!mayEdit}
+                  assignsBrokers={mayEditAny}
+                  onJumpToField={jumpToAnchor}
+                />
+              </TabsContent>
 
-            <TabsContent value="calculation" className="mt-0 space-y-6">
-              <DealCostsCard
-                costs={form.costs}
-                onChange={(costs) => set({ costs })}
-                disabled={!mayEdit}
-                costsClosed={form.costsClosed}
-                onJumpToField={jumpToAnchor}
-              />
-              {seesCommission && (
-                <div data-tour="commission-calculation-content">
-                  <h2 className="text-base font-semibold text-foreground">
-                    {t("commissionDeals.drafts.title")}
-                  </h2>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t("commissionDeals.drafts.hint")}
-                  </p>
-                  <div className="mt-4">
-                    <DraftInvoices
+              <TabsContent value="calculation" className="mt-0 space-y-6">
+                <DealCostsCard
+                  costs={form.costs}
+                  onChange={(costs) => set({ costs })}
+                  disabled={!mayEdit}
+                  costsClosed={form.costsClosed}
+                  onJumpToField={jumpToAnchor}
+                />
+                {seesCommission && (
+                  <div data-tour="commission-calculation-content">
+                    <DraftInvoicePreviewTeaser
                       result={result}
                       customerName={customerName}
-                      onJumpToField={mayEditFinancials ? jumpToAnchor : undefined}
-                      invoiced={deal.status === "invoiced"}
+                      onViewPreview={() => setActiveTab("invoices")}
                     />
                   </div>
-                </div>
-              )}
-            </TabsContent>
+                )}
+              </TabsContent>
 
-            <TabsContent value="invoices" className="mt-0">
-              <DealInvoicesCard deal={deal} />
-            </TabsContent>
-          </div>
-        </Tabs>
+              <TabsContent value="invoices" className="mt-0 space-y-6">
+                <DealInvoicesCard deal={deal} />
+                {seesCommission && (
+                  <div>
+                    <h2 className="text-base font-semibold text-foreground">
+                      {t("commissionDeals.drafts.title")}
+                    </h2>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t("commissionDeals.drafts.hint")}
+                    </p>
+                    <div className="mt-4">
+                      <DraftInvoices
+                        result={result}
+                        customerName={customerName}
+                        onJumpToField={mayEditFinancials ? jumpToAnchor : undefined}
+                        invoiced={deal.status === "invoiced"}
+                      />
+                    </div>
+                  </div>
+                )}
+              </TabsContent>
+            </div>
+          </Tabs>
 
-        <aside className="space-y-4 lg:sticky lg:top-4 lg:self-start">
-          {seesCommission && (
-            <DealCommissionOverviewCard
-              result={result}
-              customerName={customerName}
-              onJumpToField={mayEditFinancials ? jumpToAnchor : undefined}
-              invoiced={deal.status === "invoiced"}
-              reviewLines={mayEditFinancials ? reviewLines : EMPTY_REVIEW_LINES}
-            />
-          )}
-          {suggestsBonuses && deal.status !== "settled" && (
-            <BonusSuggestionsCard
-              deal={deal}
-              unsavedChanges={unsaved}
-              onJumpToField={jumpToAnchor}
-            />
-          )}
-          {suggestsReferrerBonuses && deal.status !== "settled" && (
-            <DealReferrerBonusCard deal={deal} unsavedChanges={unsaved} />
-          )}
-          {managesDonations && deal.status !== "settled" && (
-            <DealDonationCard deal={deal} unsavedChanges={unsaved} />
-          )}
-        </aside>
+          <aside className="space-y-4 @[1024px]:sticky @[1024px]:top-4 @[1024px]:self-start">
+            {seesCommission && (
+              <DealCommissionOverviewCard
+                result={result}
+                customerName={customerName}
+                onJumpToField={mayEditFinancials ? jumpToAnchor : undefined}
+                invoiced={deal.status === "invoiced"}
+                reviewLines={mayEditFinancials ? reviewLines : EMPTY_REVIEW_LINES}
+              />
+            )}
+            {suggestsBonuses && deal.status !== "settled" && (
+              <BonusSuggestionsCard
+                deal={deal}
+                unsavedChanges={unsaved}
+                onJumpToField={jumpToAnchor}
+              />
+            )}
+            {suggestsReferrerBonuses && deal.status !== "settled" && (
+              <DealReferrerBonusCard deal={deal} unsavedChanges={unsaved} />
+            )}
+            {managesDonations && deal.status !== "settled" && (
+              <DealDonationCard deal={deal} unsavedChanges={unsaved} />
+            )}
+          </aside>
+        </div>
       </div>
       <UnsavedChangesGuard guard={unsavedGuard} />
     </>
