@@ -350,17 +350,16 @@ definitions existing before it can be exercised with real data
 Client: rare case, no fixed splitting rule wanted -- they want to set each referrer's amount by
 hand when it happens. Cost it, don't build on spec; Fabian decides with the client once he has a
 number.
+Costed, not built: PropStack side already supports a second referrer contact today, no CRM change
+needed. The Hub side is single all the way down (one column on `deals`, one unique-bonus
+constraint, one-field UI); "manual amount" is already free, the input is already editable before
+a bonus is created. Recommended fix is a `deal_referrers` join table plus turning the single
+referrer field/card into a repeatable list, same pattern the buyer/seller split table already
+uses, roughly half a day. See `.dev/client/plans/features/deal-referrers.md` for the full
+breakdown. This is a time estimate only, no documented billing rate for Fabian's dev work exists
+in these files to convert it to a € figure.
 Source: .dev/client/conversation/2026-12-01-1205-client.md
-Status: new
-
-## 2026-12-01, ASK, catch-all category 6300, with manual correction and a visible flag
-Client's bookkeeper: the catch-all is account 6300 "Sonstige Ausgaben" (lands directly on an
-expense account). Two requirements: she must still be able to correct the category by hand
-afterwards (confirm this path exists, don't remove it); when nothing matches at all, it still
-goes to 6300 but must be visibly flagged, not silent -- she needs to see which documents landed
-there for lack of a match.
-Source: .dev/client/conversation/2026-12-01-1205-client.md
-Status: new
+Status: costed, waiting on Fabian/client decision
 
 ## 2026-12-01, ASK, read the tax rate from the document, never derive it from the category
 Client's bookkeeper corrects Fabian's 25 Nov guidance (the "treat 19% as default" note is now

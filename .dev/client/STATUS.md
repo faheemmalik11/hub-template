@@ -306,3 +306,37 @@ moved the "Share (own job)" suggestion from one fixture employee to another.
 
 Same limitation as the item above: proven against fixture data only, both fields are still null
 on every real property, same root blocker (PropStack field definitions don't exist yet).
+
+## 2026-12-02, two referrers on one property, costed, not built
+
+Per the client's own instruction ("cost it, don't build on spec"), read the real schema and code
+rather than estimate from memory. PropStack side needs no change, confirmed live 30 November that
+a second referrer contact can already be added on a property today. The Hub side is single
+end to end: one `referrer_customer_id` column on `deals`, one unique-active-bonus-per-deal index
+on `deal_referrer_bonuses`, one referrer field in the facts card, one bonus block in the bonus
+card. "Manual amount" needs nothing new, that input is already editable before a bonus is
+created.
+
+Recommended fix: a `deal_referrers` join table, the referrer field and bonus card turned into a
+repeatable list matching the buyer/seller split table's existing pattern, the per-deal unique
+index moved to per-referrer. Estimated at roughly half a day. Full breakdown in
+`.dev/client/plans/features/deal-referrers.md`. This is a time estimate only; no documented
+billing rate for Fabian's own dev-services pricing exists anywhere in `.dev/client/` to turn it
+into a € figure, that conversion is Fabian's own call.
+
+Not built. Waiting on Fabian to take this number back to the client.
+
+## 2026-12-02, catch-all category 6300, the list-view filter built and verified
+
+Closes the one gap left open from 1 December's catch-all work. Added a toggle next to the
+existing Archive toggle on the incoming-invoices list, narrowing to exactly the documents where
+`cost_category_source = 'catchall'` -- no schema change needed, the column and value already
+existed. Built on `dev` first (commit `9a10613`), merged into `van-oepen` clean.
+
+Verified live, not just typechecked: ran this worktree's own dev server against the local-only
+`van_oepen` Supabase stack (port 57321), never the client's live project. With two fixture
+documents, neither tagged catch-all, the toggle correctly showed zero results. Tagged one
+fixture row `cost_category_source = 'catchall'` directly in the local database; the toggle
+immediately narrowed to exactly that row. Reverted the fixture afterward, confirmed by a
+follow-up query. All three pieces of the original ask (manual correction, visible flag, finding
+them without opening each one) are now done. Moved to `.dev/client/OPEN-ITEMS-ARCHIVE.md`.
