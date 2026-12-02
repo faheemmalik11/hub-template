@@ -4784,6 +4784,11 @@ const en = {
         createdAt: "Created",
         updatedAt: "Updated",
       },
+      editCode: {
+        empty: "Please enter a code.",
+        tooLong: "The code can be at most {{max}} characters.",
+        taken: "Another property already uses this code.",
+      },
       documentsCount_one: "{{count}} invoice",
       documentsCount_other: "{{count}} invoices",
       noDocuments: "No invoices are booked to this property.",

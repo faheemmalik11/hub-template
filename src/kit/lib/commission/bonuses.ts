@@ -24,12 +24,14 @@ export interface BonusDealFacts {
   allCommissionInvoicesPaid: boolean;
   /** The deal's active (non-cancelled) referrer bonus, 0 when there is none. */
   referrerBonusCents: number;
-  /** Set by hand in PropStack, on the property. Overrides who gets the internal share
-   *  (own_job_share/company_lead_share) when not null; falls back to handledBy/acquiredBy. */
-  commissionShareUserId: string | null;
-  /** Set by hand in PropStack, on the property. Overrides who gets the handover (notary) bonus
-   *  when not null; falls back to handledBy/acquiredBy, same as commissionShareUserId. */
-  handoverBonusUserId: string | null;
+  /** Set by hand in a connected CRM, on the property. Overrides who gets the internal share
+   *  (own_job_share/company_lead_share) when not null; falls back to handledBy/acquiredBy.
+   *  Optional: most clients have no such field to read this from. */
+  commissionShareUserId?: string | null;
+  /** Set by hand in a connected CRM, on the property. Overrides who gets the handover (notary)
+   *  bonus when not null; falls back to handledBy/acquiredBy, same as commissionShareUserId.
+   *  Optional, same reason. */
+  handoverBonusUserId?: string | null;
 }
 
 export type BonusWaitingFor =

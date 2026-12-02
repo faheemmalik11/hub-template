@@ -4962,6 +4962,11 @@ const de = {
         createdAt: "Erstellt",
         updatedAt: "Aktualisiert",
       },
+      editCode: {
+        empty: "Bitte einen Code eingeben.",
+        tooLong: "Der Code darf höchstens {{max}} Zeichen haben.",
+        taken: "Dieser Code wird schon von einem anderen Objekt verwendet.",
+      },
       documentsCount_one: "{{count}} Beleg",
       documentsCount_other: "{{count}} Belege",
       noDocuments: "Für dieses Objekt sind keine Belege verbucht.",
