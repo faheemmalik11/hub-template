@@ -1829,6 +1829,13 @@ const de = {
         toastSaved: "Gespeichert.",
         error: "Die Aufnahme hat nicht funktioniert. Bitte versuche es noch einmal.",
         saveError: "Konnte nicht gespeichert werden: {{error}}",
+        startError: {
+          permissionDenied:
+            "Der Zugriff auf das Mikrofon wurde nicht erlaubt. Bitte in den Browser-Einstellungen freigeben.",
+          noMicrophone: "Es wurde kein Mikrofon gefunden.",
+          microphoneBusy: "Das Mikrofon wird gerade von einem anderen Programm oder Tab benutzt.",
+          startFailed: "Die Aufnahme konnte nicht gestartet werden. Bitte versuche es noch einmal.",
+        },
       },
     },
     links: {
@@ -2349,6 +2356,9 @@ const de = {
         archiv: "Archiv",
         archivTitle:
           "Archivierte Belege anzeigen. Falsch eingesammelte Belege werden nie gelöscht, sondern hierhin verschoben.",
+        catchall: "Keine Regel passt",
+        catchallTitle:
+          "Nur Belege anzeigen, bei denen keine Regel passte und die Sammelkategorie verwendet wurde.",
         zeitraum: "Zeitraum",
         zeitraumWaehlen: "Zeitraum wählen",
         zeitraumZuruecksetzen: "Zurücksetzen",
@@ -3216,6 +3226,7 @@ const de = {
       verarbeitungEmpty: "Keine Verarbeitungs-Einträge.",
       abgleich: {
         trennen: "Trennen",
+        zurZahlung: "Zur Zahlung & Abgleich",
         trennenDialog: {
           title: "Zuordnung trennen?",
           desc: "Die Verknüpfung wird aufgehoben: Beleg und Transaktion gelten wieder als offen, und der Vorschlag bleibt bestehen und kann jederzeit erneut zugeordnet werden.",

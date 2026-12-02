@@ -377,6 +377,7 @@ function IncomingInvoicesPage() {
     dueUnknown: dueBand?.unknown,
     privateOwner: search.privateOwner,
     lexofficeError: search.lexofficeError,
+    catchallOnly: search.catchallOnly,
   };
   // EVERY filter the list applies goes to the tiles, except `status` -- that one stays out on
   // purpose, so the Erkannt / Zu pruefen tiles keep working as status toggles. `ids` (the AI
@@ -1151,6 +1152,25 @@ function IncomingInvoicesPage() {
           title={t("documents.list.filter.archivTitle")}
         >
           <Archive className="size-4" /> {t("documents.list.filter.archiv")}
+        </button>
+
+        {/* No assignment rule matched, so the catch-all category was used instead. Its own toggle,
+            not folded into the "weitere Filter" dropdowns, so the bookkeeper can find these
+            without opening every document to check, same visibility the archive toggle gets. */}
+        <button
+          type="button"
+          onClick={() =>
+            setSearch({ catchallOnly: search.catchallOnly === true ? undefined : true })
+          }
+          className={cn(
+            "inline-flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors",
+            search.catchallOnly === true
+              ? "border-amber-400 bg-amber-50 text-amber-900"
+              : "border-border text-muted-foreground hover:text-foreground",
+          )}
+          title={t("documents.list.filter.catchallTitle")}
+        >
+          <TriangleAlert className="size-4" /> {t("documents.list.filter.catchall")}
         </button>
 
         <button
