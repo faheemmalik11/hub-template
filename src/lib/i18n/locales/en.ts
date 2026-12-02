@@ -1722,6 +1722,10 @@ const en = {
       asc: "Ascending",
       desc: "Descending",
     },
+    filterDialog: {
+      discard: "Discard",
+      apply: "Apply",
+    },
     unsavedChanges: {
       title: "Discard changes?",
       body: "Your changes have not been saved yet. Leaving this page loses them.",

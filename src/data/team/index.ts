@@ -6,6 +6,7 @@ export {
   useChannelSecretPresent,
   useCreateEmployee,
   useCreateRole,
+  useDeleteEmployee,
   useEmployees,
   useInvoicesRejectedToMe,
   useLastDispatchRun,
@@ -40,6 +41,8 @@ export {
   useTrashTables,
   useUpdateEmployeeProfile,
   useUpdateEmployeeRole,
+  useUserDeleteBlockers,
+  hasDeleteBlockers,
 } from "./team";
 export type {
   AssignableRole,
@@ -55,4 +58,5 @@ export type {
   SentPingEvent,
   SlackDirectory,
   TransactionUpload,
+  UserDeleteBlockers,
 } from "./team";

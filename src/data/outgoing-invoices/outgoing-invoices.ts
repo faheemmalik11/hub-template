@@ -26,17 +26,36 @@ import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 // customers/outgoing_invoices postdate the generated Database type, so reads go through the
 // untyped `sb` cast, same as `objekte`.
 
-export function useCustomers(companyId?: string) {
+export interface CustomersFilter {
+  companyId?: string;
+  search?: string;
+}
+
+export function useCustomers(filter?: CustomersFilter) {
+  const companyId = filter?.companyId;
+  const search = (filter?.search ?? "").trim().toLowerCase();
   return useQuery({
-    queryKey: ["customers", companyId ?? null],
+    queryKey: ["customers", companyId ?? null, search],
     staleTime: STALE,
     queryFn: async (): Promise<Customer[]> => {
       // Paged: an unranged request silently truncates past the project's Max Rows cap instead of erroring.
+      if (!search) {
+        return fetchAllRows<Customer>((from, to, withCount) => {
+          let query = sb
+            .from(TABLE.customers)
+            .select("*", withCount ? { count: "exact" } : undefined)
+            .is("deleted_at", null);
+          if (companyId) query = query.eq("company_id", companyId);
+          return query.order("name", { ascending: true }).range(from, to);
+        });
+      }
+      const escaped = search.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
       return fetchAllRows<Customer>((from, to, withCount) => {
         let query = sb
-          .from(TABLE.customers)
+          .from(TABLE.vCustomersSearch)
           .select("*", withCount ? { count: "exact" } : undefined)
-          .is("deleted_at", null);
+          .is("deleted_at", null)
+          .like("search_text", `%${escaped}%`);
         if (companyId) query = query.eq("company_id", companyId);
         return query.order("name", { ascending: true }).range(from, to);
       });
@@ -167,16 +186,25 @@ export interface OutgoingInvoiceFilter {
   companyId?: string;
   customerId?: string;
   dealId?: string;
+  search?: string;
+}
+
+async function matchingCustomerIds(search: string): Promise<string[]> {
+  const { data, error } = await sb.from(TABLE.customers).select("id").ilike("name", `%${search}%`);
+  if (error) throw error;
+  return (data ?? []).map((c: { id: string }) => c.id);
 }
 
 export function useOutgoingInvoices(filter?: OutgoingInvoiceFilter) {
   // The overview reads this, so it runs for a client who bills nobody and has the page switched off.
   const enabled = useFeatureGate(PERMISSIONS.pageOutgoingInvoices);
+  const search = (filter?.search ?? "").trim();
   return useQuery({
-    queryKey: ["outgoing_invoices", filter ?? {}],
+    queryKey: ["outgoing_invoices", { ...filter, search }],
     staleTime: STALE,
     enabled,
     queryFn: async (): Promise<OutgoingInvoice[]> => {
+      const customerIds = search ? await matchingCustomerIds(search) : null;
       // fetchAllRows works around the platform's per-request row cap — see its own comment, and
       // the identical fix on useBelege/useBankTransactions above for how this was found.
       return fetchAllRows<OutgoingInvoice>((from, to, withCount) => {
@@ -191,6 +219,14 @@ export function useOutgoingInvoices(filter?: OutgoingInvoiceFilter) {
         if (filter?.companyId) query = query.eq("company_id", filter.companyId);
         if (filter?.customerId) query = query.eq("customer_id", filter.customerId);
         if (filter?.dealId) query = query.eq("deal_id", filter.dealId);
+        if (search) {
+          query =
+            customerIds && customerIds.length > 0
+              ? query.or(
+                  `invoice_number.ilike.%${search}%,customer_id.in.(${customerIds.join(",")})`,
+                )
+              : query.ilike("invoice_number", `%${search}%`);
+        }
         return query
           .order("invoice_date", { ascending: false })
           .range(from, to) as unknown as Promise<{

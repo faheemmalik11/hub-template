@@ -12,6 +12,7 @@ export interface MatchDocument {
   customer_number: string | null;
   issuer: string | null;
   supplier_iban: string | null;
+  currency?: string | null;
 }
 
 export interface MatchTransaction {
@@ -21,6 +22,7 @@ export interface MatchTransaction {
   payment_reference: string | null;
   counterparty_iban: string | null;
   counterparty_holder: string | null;
+  currency?: string | null;
 }
 
 export interface MatchReasons {
@@ -117,8 +119,11 @@ export function scoreMatch(
   const brutto = amountPaidOut(beleg);
   const txnAmount = Math.abs(txn.amount);
   const zweck = normalize(txn.payment_reference);
+  const sameCurrency = (beleg.currency ?? "EUR") === (txn.currency ?? "EUR");
 
-  const betrag = amountMatch(brutto, txnAmount, amountTolerance);
+  const betrag = sameCurrency
+    ? amountMatch(brutto, txnAmount, amountTolerance)
+    : { matched: false, exact: false, difference: 0 };
   const exactRef = !!beleg.invoice_number && zweck.includes(normalize(beleg.invoice_number));
   const transposedRef = !exactRef && hasTransposedNumber(zweck, beleg.invoice_number);
 

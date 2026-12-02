@@ -1,6 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, forwardRef, useMemo, useState } from "react";
-import { Check, Copy, KeyRound, Pencil, Plus, ShieldOff, ShieldCheck, Search } from "lucide-react";
+import {
+  Check,
+  Copy,
+  KeyRound,
+  Pencil,
+  Plus,
+  ShieldOff,
+  ShieldCheck,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
@@ -84,6 +94,9 @@ import {
   useUpdateChainPerson,
   useUpdateEmployeeProfile,
   useUpdateEmployeeRole,
+  useUserDeleteBlockers,
+  useDeleteEmployee,
+  hasDeleteBlockers,
   AreaConflictError,
   type AssignableRole,
 } from "@/data";
@@ -358,6 +371,7 @@ function TeamPage() {
                             />
                             <ResetPasswordDialog employee={employee} />
                             <ToggleActiveDialog employee={employee} />
+                            <DeleteUserDialog employee={employee} />
                           </div>
                         </TableCell>
                       </TableRow>
@@ -461,6 +475,7 @@ function TeamPage() {
                       />
                       <ResetPasswordDialog employee={employee} />
                       <ToggleActiveDialog employee={employee} />
+                      <DeleteUserDialog employee={employee} />
                     </div>
                   </div>
                 ))}
@@ -1412,8 +1427,11 @@ function ToggleActiveDialog({ employee }: { employee: Employee }) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("team.deactivate.cancel")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={setActive.isPending}>
+            {t("team.deactivate.cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
+            disabled={setActive.isPending}
             onClick={confirm}
             className={
               employee.is_active
@@ -1422,6 +1440,107 @@ function ToggleActiveDialog({ employee }: { employee: Employee }) {
             }
           >
             {t(employee.is_active ? "team.deactivate.confirm" : "team.reactivate.confirm")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function DeleteUserDialog({ employee }: { employee: Employee }) {
+  const { t } = useTranslation();
+  const { user } = useAuth();
+  const isSelf = !!user && user.email.toLowerCase() === employee.email.toLowerCase();
+  const [open, setOpen] = useState(false);
+  const blockersQ = useUserDeleteBlockers(open ? employee.id : null);
+  const deleteEmployee = useDeleteEmployee();
+  const setActive = useSetEmployeeActive();
+
+  const blockers = blockersQ.data;
+  const blocked = !!blockers && hasDeleteBlockers(blockers);
+
+  const attachments: { key: string; count: number }[] = blockers
+    ? [
+        { key: "approvalRules", count: blockers.approval_rules },
+        { key: "paymentsInitiated", count: blockers.payments_initiated },
+        { key: "documentsAssigned", count: blockers.documents_assigned },
+        { key: "documentsApproved", count: blockers.documents_approved },
+        { key: "bankConnections", count: blockers.bank_connections },
+        { key: "changeHistory", count: blockers.change_history_entries },
+      ].filter((a) => a.count > 0)
+    : [];
+
+  function confirm() {
+    if (blocked) {
+      setActive.mutate(
+        { employeeId: employee.id, isActive: false },
+        {
+          onSuccess: () => {
+            toast.success(t("team.delete.toast.deactivatedInstead"));
+            setOpen(false);
+          },
+          onError: (e) => toast.error(t("team.deactivate.toast.failed", { error: errorText(e) })),
+        },
+      );
+      return;
+    }
+    deleteEmployee.mutate(employee.id, {
+      onSuccess: () => {
+        toast.success(t("team.delete.toast.ok"));
+        setOpen(false);
+      },
+      onError: (e) => toast.error(t("team.delete.toast.failed", { error: errorText(e) })),
+    });
+  }
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        <IconAction
+          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+          label={t("team.list.action.delete")}
+          disabled={employee.role_name === "super_admin" || isSelf}
+          title={
+            employee.role_name === "super_admin"
+              ? t("team.edit.superAdminCannotBeDeactivated")
+              : isSelf
+                ? t("team.delete.cannotDeleteSelf")
+                : undefined
+          }
+        >
+          <Trash2 className="size-4" />
+        </IconAction>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{t("team.delete.title")}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {t("team.delete.desc", { email: employee.email })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {blockersQ.isLoading ? (
+          <p className="text-sm text-muted-foreground">{t("team.delete.loading")}</p>
+        ) : blocked ? (
+          <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-3 text-sm">
+            <p className="font-medium text-foreground">{t("team.delete.attachedTitle")}</p>
+            <ul className="list-inside list-disc space-y-1 text-muted-foreground">
+              {attachments.map((a) => (
+                <li key={a.key}>{t(`team.delete.attachment.${a.key}`, { count: a.count })}</li>
+              ))}
+            </ul>
+            <p className="text-muted-foreground">{t("team.delete.attachedExplanation")}</p>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t("team.delete.noAttachments")}</p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel>{t("team.delete.cancel")}</AlertDialogCancel>
+          <AlertDialogAction
+            onClick={confirm}
+            disabled={blockersQ.isLoading || deleteEmployee.isPending || setActive.isPending}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+          >
+            {blocked ? t("team.delete.confirmDeactivate") : t("team.delete.confirmDelete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -1476,8 +1595,10 @@ function ResetPasswordDialog({ employee }: { employee: Employee }) {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("team.resetPassword.cancel")}</AlertDialogCancel>
-            <AlertDialogAction onClick={confirm}>
+            <AlertDialogCancel disabled={resetPassword.isPending}>
+              {t("team.resetPassword.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction disabled={resetPassword.isPending} onClick={confirm}>
               {t("team.resetPassword.confirm")}
             </AlertDialogAction>
           </AlertDialogFooter>

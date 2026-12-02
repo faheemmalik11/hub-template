@@ -200,9 +200,11 @@ function RuleActions({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("assignmentRules.action.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={bulkApply.isPending}>
+              {t("assignmentRules.action.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
-              disabled={(previewQ.data?.would_change ?? 0) === 0}
+              disabled={(previewQ.data?.would_change ?? 0) === 0 || bulkApply.isPending}
               onClick={() =>
                 bulkApply.mutate(rule.id, {
                   onSuccess: (res) => {
@@ -269,9 +271,11 @@ function RuleActions({
             placeholder={t("assignmentRules.action.reasonPlaceholder")}
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("assignmentRules.action.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={remove.isPending}>
+              {t("assignmentRules.action.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
-              disabled={!reason.trim()}
+              disabled={!reason.trim() || remove.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() =>
                 remove.mutate(

@@ -87,6 +87,7 @@ import { cn } from "@/lib/utils";
 import { SortControl } from "@/components/data-table/sort-control";
 import { TablePagination } from "@/components/data-table/table-pagination";
 import { useTableView } from "@/lib/use-table-view";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useTranslation } from "@/lib/i18n";
 import type {
   OutgoingInvoice,
@@ -128,15 +129,6 @@ function effectiveStatus(status: OutgoingInvoiceStatus, dueDate: string | null):
   return !!dueDate && dueDate < today ? "overdue" : "open";
 }
 
-// WHAT THE SEARCH BOX ACTUALLY SEARCHES. It was the customer name and nothing else, so looking an
-// invoice up by its number, which is how anyone holding a paper copy or an e-mail would look, found
-// nothing at all. Customer name and invoice number both, matched case-insensitively.
-function matchesToSearch(inv: OutgoingInvoice, q: string): boolean {
-  if (!q) return true;
-  const fields = [inv.customers?.name ?? "", inv.invoice_number ?? ""];
-  return fields.some((field) => field.toLowerCase().includes(q));
-}
-
 function OutgoingInvoicesPage() {
   const { t } = useTranslation();
   const canUpload = useFeature(PERMISSIONS.outgoingInvoicesUpload);
@@ -148,8 +140,10 @@ function OutgoingInvoicesPage() {
 
   const companiesQ = useCompanies();
   const companies = companiesQ.data ?? [];
+  const debouncedSearch = useDebouncedValue(search, 300);
   const invoicesQ = useOutgoingInvoices({
     companyId: companyId === ALL ? undefined : companyId,
+    search: debouncedSearch,
   });
   const bulkSync = useSyncInvoiceToLexoffice();
   const invoiceSettingsQ = useInvoiceSettings();
@@ -160,13 +154,11 @@ function OutgoingInvoicesPage() {
   }, [companyId, status, search]);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
     return (invoicesQ.data ?? []).filter((inv) => {
       if (status !== ALL && effectiveStatus(inv.status, paymentDueOn(inv)) !== status) return false;
-      if (!matchesToSearch(inv, q)) return false;
       return true;
     });
-  }, [invoicesQ.data, status, search]);
+  }, [invoicesQ.data, status]);
 
   // KPI TILES, the same four-plus-one this screen's sibling has. Incoming invoices carried a row
   // of tiles and this one went straight from the filters into the table, so the two screens under
@@ -174,8 +166,7 @@ function OutgoingInvoicesPage() {
   // over everything the search matches, EXCEPT the status filter, so the tiles keep working as
   // status toggles the way they do on the incoming screen.
   const metrics = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const basis = (invoicesQ.data ?? []).filter((inv) => matchesToSearch(inv, q));
+    const basis = invoicesQ.data ?? [];
     let open = 0;
     let overdue = 0;
     let volume = 0;
@@ -215,7 +206,7 @@ function OutgoingInvoicesPage() {
       paid,
       paidAmount,
     };
-  }, [invoicesQ.data, search]);
+  }, [invoicesQ.data]);
 
   const queueCards = useMemo(() => {
     const specs: {
@@ -1049,9 +1040,11 @@ function DeleteInvoiceButton({ invoice }: { invoice: OutgoingInvoice }) {
           placeholder={t("outgoingInvoices.list.delete.reasonPlaceholder")}
         />
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("outgoingInvoices.list.delete.cancel")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={softDelete.isPending}>
+            {t("outgoingInvoices.list.delete.cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
-            disabled={!reason.trim()}
+            disabled={!reason.trim() || softDelete.isPending}
             onClick={confirmDelete}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >

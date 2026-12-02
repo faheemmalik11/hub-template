@@ -313,6 +313,7 @@ function TransactionDetailPage() {
                   <Button
                     variant="ghost"
                     size="sm"
+                    disabled={reopenRemainder.isPending}
                     onClick={() =>
                       reopenRemainder.mutate(txn.id, {
                         onSuccess: () => toast.success(t("bank.detail.closeRemainder.reopened")),
@@ -481,6 +482,7 @@ function CategoryRow({ txn }: { txn: BankTransaction }) {
       </div>
       <Combobox
         value={txn.category_id ?? NO_CATEGORY}
+        disabled={setCategory.isPending}
         onValueChange={(v) =>
           setCategory.mutate(
             { transactionId: txn.id, categoryId: v === NO_CATEGORY ? null : v },

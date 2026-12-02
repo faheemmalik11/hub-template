@@ -85,6 +85,7 @@ const VAT_STATUS_OPTIONS = ["taxable", "exempt", "gemischt"] as const;
 const OWNERSHIP_OPTIONS = ["own", "client"] as const;
 
 type OForm = {
+  code: string;
   name: string;
   address: string;
   vat_status: string;
@@ -94,6 +95,7 @@ type OForm = {
 
 function oFormFrom(o: PropertyData): OForm {
   return {
+    code: o.code,
     name: o.name ?? "",
     address: o.address ?? "",
     vat_status: o.vat_status ?? "__none",
@@ -101,6 +103,8 @@ function oFormFrom(o: PropertyData): OForm {
     ownership_type: o.ownership_type ?? "own",
   };
 }
+
+const PROPERTY_CODE_MAX_LENGTH = 32;
 
 export function PropertyDetail({ code, config }: { code: string; config: PropertiesConfig }) {
   const { t } = useTranslation();
@@ -227,6 +231,18 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
   const setF = (k: keyof OForm, v: string) =>
     setForm((prev) => ({ ...(prev ?? (property ? oFormFrom(property) : ({} as OForm))), [k]: v }));
 
+  const codeTrimmed = f?.code.trim() ?? "";
+  const codeEmpty = !!f && codeTrimmed === "";
+  const codeTooLong = codeTrimmed.length > PROPERTY_CODE_MAX_LENGTH;
+  const codeTaken =
+    !!property &&
+    codeTrimmed !== "" &&
+    codeTrimmed.toLowerCase() !== property.code.toLowerCase() &&
+    (propertiesQ.data ?? []).some(
+      (o) => o.id !== property.id && o.code.toLowerCase() === codeTrimmed.toLowerCase(),
+    );
+  const codeInvalid = codeEmpty || codeTooLong || codeTaken;
+
   function cancel() {
     setForm(null);
     setEdit(false);
@@ -234,10 +250,22 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
 
   function save() {
     if (!property || !f) return;
+    if (codeInvalid) {
+      toast.error(
+        codeEmpty
+          ? t("properties.detail.editCode.empty")
+          : codeTooLong
+            ? t("properties.detail.editCode.tooLong", { max: PROPERTY_CODE_MAX_LENGTH })
+            : t("properties.detail.editCode.taken"),
+      );
+      return;
+    }
     const changes: Partial<PropertyData> = {};
+    const code = codeTrimmed;
     const name = f.name.trim() || null;
     const address = f.address.trim() || null;
     const vatStatus = f.vat_status === "__none" ? null : f.vat_status;
+    if (code !== property.code) changes.code = code;
     if (name !== (property.name ?? null)) changes.name = name;
     if (address !== (property.address ?? null)) changes.address = address;
     if (vatStatus !== (property.vat_status ?? null)) changes.vat_status = vatStatus;
@@ -481,9 +509,11 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
               placeholder={t("properties.detail.archiveDialog.reasonPlaceholder")}
             />
             <AlertDialogFooter>
-              <AlertDialogCancel>{t("properties.detail.action.cancel")}</AlertDialogCancel>
+              <AlertDialogCancel disabled={archiveO.isPending}>
+                {t("properties.detail.action.cancel")}
+              </AlertDialogCancel>
               <AlertDialogAction
-                disabled={!archiveReason.trim()}
+                disabled={!archiveReason.trim() || archiveO.isPending}
                 className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                 onClick={() =>
                   archiveO.mutate(archiveReason.trim(), {
@@ -920,6 +950,29 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1 sm:col-span-2">
                 <Label className="text-xs text-muted-foreground">
+                  {t("properties.detail.field.code")}
+                </Label>
+                <Input
+                  value={f.code}
+                  onChange={(e) => setF("code", e.target.value)}
+                  className="font-mono"
+                />
+                {codeEmpty ? (
+                  <p className="text-xs text-destructive">
+                    {t("properties.detail.editCode.empty")}
+                  </p>
+                ) : codeTooLong ? (
+                  <p className="text-xs text-destructive">
+                    {t("properties.detail.editCode.tooLong", { max: PROPERTY_CODE_MAX_LENGTH })}
+                  </p>
+                ) : codeTaken ? (
+                  <p className="text-xs text-destructive">
+                    {t("properties.detail.editCode.taken")}
+                  </p>
+                ) : null}
+              </div>
+              <div className="space-y-1 sm:col-span-2">
+                <Label className="text-xs text-muted-foreground">
                   {t("properties.detail.field.name")}
                 </Label>
                 <Input value={f.name} onChange={(e) => setF("name", e.target.value)} />
@@ -979,7 +1032,7 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
             <Button variant="outline" onClick={cancel}>
               {t("properties.detail.action.cancel")}
             </Button>
-            <Button onClick={save} disabled={updateO.isPending}>
+            <Button onClick={save} disabled={updateO.isPending || codeInvalid}>
               {updateO.isPending
                 ? t("properties.detail.action.saving")
                 : t("properties.detail.action.save")}

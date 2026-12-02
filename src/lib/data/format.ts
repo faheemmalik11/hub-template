@@ -28,6 +28,16 @@ export function formatEUR(value: number | null | undefined): string {
   }).format(value ?? 0);
 }
 
+export function formatMoney(
+  value: number | null | undefined,
+  currency: string | null | undefined,
+): string {
+  return new Intl.NumberFormat(dateLocale(), {
+    style: "currency",
+    currency: currency || "EUR",
+  }).format(value ?? 0);
+}
+
 export function formatNumber(value: number | null | undefined, digits = 2): string {
   if (value == null) return "—";
   return new Intl.NumberFormat("de-DE", {
@@ -725,7 +735,13 @@ export function isIncomingInvoice(documentType: string | null | undefined): bool
 export function isDirectDebit(paymentMethod: string | null | undefined): boolean {
   if (!paymentMethod) return false;
   const s = paymentMethod.toLowerCase();
-  return s.includes("lastschrift") || s.includes("einzug") || s.includes("abbuch");
+  return (
+    s.includes("lastschrift") ||
+    s.includes("einzug") ||
+    s.includes("abbuch") ||
+    s.includes("direct debit") ||
+    s.includes("directdebit")
+  );
 }
 
 // ---- Unusual-amount detection (Briefing Screen 12 warning) ----

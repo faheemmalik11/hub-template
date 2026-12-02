@@ -598,9 +598,11 @@ function CompanyDetailPage() {
             placeholder={t("companies.detail.archive.reasonPlaceholder")}
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("companies.detail.archive.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={archiveG.isPending}>
+              {t("companies.detail.archive.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
-              disabled={!archiveReason.trim()}
+              disabled={!archiveReason.trim() || archiveG.isPending}
               onClick={() =>
                 archiveG.mutate(archiveReason.trim(), {
                   onSuccess: () => {

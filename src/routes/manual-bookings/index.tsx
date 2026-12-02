@@ -992,9 +992,11 @@ function BookingActions({
             />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("assignmentRules.action.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={remove.isPending}>
+              {t("assignmentRules.action.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
-              disabled={!reason.trim()}
+              disabled={!reason.trim() || remove.isPending}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() =>
                 remove.mutate(

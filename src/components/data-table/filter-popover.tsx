@@ -1,23 +1,17 @@
-import { forwardRef, type ReactNode } from "react";
+import { forwardRef, useRef, useState, type ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { PeriodPicker } from "@/components/data-table/period-picker";
 import { useIsMobile } from "@/hooks/use-mobile";
-import {
-  clearFilters,
-  countActiveFilters,
-  type FilterField,
-} from "@/components/data-table/filter-fields";
+import { useTranslation } from "@/lib/i18n";
+import { countActiveFilters, type FilterField } from "@/components/data-table/filter-fields";
 
-// forwardRef + ...props: PopoverTrigger/SheetTrigger's `asChild` clones this element via Radix
-// Slot, injecting its own onClick/ref/aria-expanded. A component that doesn't accept and forward
-// those never receives the click handler that opens the surface -- it just sits there looking
-// clickable.
 const FilterTriggerButton = forwardRef<
   HTMLButtonElement,
   { label: string; count: number } & React.ButtonHTMLAttributes<HTMLButtonElement>
@@ -29,10 +23,7 @@ const FilterTriggerButton = forwardRef<
       "inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-3 text-sm transition-colors",
       count > 0
         ? "border-brand bg-brand-wash text-brand-dark"
-        : // The same classes as Button's `outline` variant, not an approximation of them. Muted
-          // text on a transparent ground made this read as DISABLED whenever it sat next to real
-          // outline buttons, which is exactly what it does on the Bankkonten toolbar.
-          "border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
+        : "border-input bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground",
       className,
     )}
     {...props}
@@ -48,30 +39,13 @@ const FilterTriggerButton = forwardRef<
 ));
 FilterTriggerButton.displayName = "FilterTriggerButton";
 
-/**
- * Every field is the same two rows: a heading, then a control exactly one `h-9` tall, the height
- * of the Combobox trigger, which is what a select field's control is. Mixing shapes here (a
- * labelled dropdown beside an unlabelled bordered box that grows a line whenever its text wraps)
- * left the two sitting at different heights on different baselines.
- */
 function FilterFields({ fields }: { fields: FilterField[] }) {
   return (
     <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
       {fields.map((f) => (
         <div
           key={f.key}
-          // A toggle spans the row. Its label is a sentence with a count in it, and in a half-width
-          // cell that ran out of room and had to be truncated behind a tooltip, so the one thing
-          // the filter tells you was the thing you could not read.
-          className={cn(
-            "flex flex-col gap-1",
-            // A toggle spans the row. Its label is a sentence with a count in it, and in a
-            // half-width cell that ran out of room and had to be truncated behind a tooltip, so the
-            // one thing the filter tells you was the thing you could not read. Everything else
-            // keeps the two-column grid, which is what makes four filters read as a 2x2 block
-            // rather than a column of full-width bars.
-            f.kind === "toggle" && "sm:col-span-2",
-          )}
+          className={cn("flex flex-col gap-1", f.kind === "toggle" && "sm:col-span-2")}
         >
           <span className="text-xs font-medium text-muted-foreground">
             {f.kind === "toggle" ? (f.fieldLabel ?? f.label) : f.label}
@@ -86,9 +60,6 @@ function FilterFields({ fields }: { fields: FilterField[] }) {
               options={f.options}
             />
           ) : f.kind === "zeitraum" ? (
-            // The app's own period control: a list of presets that turns into ONE calendar in
-            // place. Two separate date fields made a single question look like two filters and let
-            // a reader pick a range that runs backwards.
             <PeriodPicker
               value={f.value}
               onValueChange={f.onChange}
@@ -108,8 +79,6 @@ function FilterFields({ fields }: { fields: FilterField[] }) {
           ) : (
             <div className="flex h-9 items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-sm">
               <span className="min-w-0">{f.label}</span>
-              {/* The switch carries its own name: a wrapping label would not forward a click to it
-                  anyway (Radix renders a button), so it cannot be the thing that names it. */}
               <Switch checked={f.value} onCheckedChange={f.onChange} aria-label={f.label} />
             </div>
           )}
@@ -119,16 +88,81 @@ function FilterFields({ fields }: { fields: FilterField[] }) {
   );
 }
 
-/**
- * One "Filter" button holding every filter a list has, instead of a row of loose controls.
- *
- * Same grouped-filters pattern the receipts and open-items lists already use: a trigger carrying
- * the number of active filters, opening a popover on the desktop and a bottom sheet on a phone (a
- * popover there either clips against the viewport edge or floats somewhere unrelated to the tap).
- *
- * `mobileExtra` exists because sorting is a table-header affordance and the table is desktop-only:
- * a card list needs its sort control somewhere, and the sheet is where it goes.
- */
+type DraftValue = string | boolean | { value: string; fromDate: string; toDate: string };
+type Draft = Record<string, DraftValue>;
+
+function draftFromFields(fields: FilterField[]): Draft {
+  const draft: Draft = {};
+  for (const f of fields) {
+    draft[f.key] =
+      f.kind === "zeitraum" ? { value: f.value, fromDate: f.fromDate, toDate: f.toDate } : f.value;
+  }
+  return draft;
+}
+
+function draftAtDefaults(fields: FilterField[]): Draft {
+  const draft: Draft = {};
+  for (const f of fields) {
+    if (f.kind === "toggle") draft[f.key] = false;
+    else if (f.kind === "zeitraum")
+      draft[f.key] = { value: f.defaultValue, fromDate: "", toDate: "" };
+    else draft[f.key] = f.defaultValue;
+  }
+  return draft;
+}
+
+function withDraft(
+  fields: FilterField[],
+  draft: Draft,
+  setDraft: (next: Draft) => void,
+): FilterField[] {
+  return fields.map((f) => {
+    if (f.kind === "toggle") {
+      return {
+        ...f,
+        value: draft[f.key] as boolean,
+        onChange: (v: boolean) => setDraft({ ...draft, [f.key]: v }),
+      };
+    }
+    if (f.kind === "zeitraum") {
+      const dv = draft[f.key] as { value: string; fromDate: string; toDate: string };
+      return {
+        ...f,
+        value: dv.value,
+        fromDate: dv.fromDate,
+        toDate: dv.toDate,
+        onChange: (v: string) => setDraft({ ...draft, [f.key]: { ...dv, value: v } }),
+        onRangeApply: (fromDate: string, toDate: string) =>
+          setDraft({ ...draft, [f.key]: { ...dv, fromDate, toDate } }),
+      };
+    }
+    return {
+      ...f,
+      value: draft[f.key] as string,
+      onChange: (v: string) => setDraft({ ...draft, [f.key]: v }),
+    };
+  });
+}
+
+function commitDraft(fields: FilterField[], draft: Draft): void {
+  for (const f of fields) {
+    if (f.kind === "toggle") {
+      f.onChange(draft[f.key] as boolean);
+    } else if (f.kind === "zeitraum") {
+      const dv = draft[f.key] as { value: string; fromDate: string; toDate: string };
+      f.onChange(dv.value);
+      const committingCustomRange = dv.value === f.customValue;
+      if (committingCustomRange) f.onRangeApply(dv.fromDate, dv.toDate);
+    } else {
+      f.onChange(draft[f.key] as string);
+    }
+  }
+}
+
+function draftsEqual(a: Draft, b: Draft): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 export function FilterPopover({
   fields,
   labels,
@@ -142,46 +176,83 @@ export function FilterPopover({
   className?: string;
   contentClassName?: string;
 }) {
+  const { t } = useTranslation();
   const isMobile = useIsMobile();
   const active = countActiveFilters(fields);
+
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState<Draft>(() => draftFromFields(fields));
+  const openedWith = useRef(draft);
+
+  function handleOpenChange(next: boolean) {
+    if (next) {
+      const snapshot = draftFromFields(fields);
+      openedWith.current = snapshot;
+      setDraft(snapshot);
+    }
+    setOpen(next);
+  }
+
+  function handleReset() {
+    setDraft(draftAtDefaults(fields));
+  }
+
+  function handleDiscard() {
+    setOpen(false);
+  }
+
+  function handleApply() {
+    commitDraft(fields, draft);
+    setOpen(false);
+  }
+
+  const dirty = !draftsEqual(draft, openedWith.current);
+  const atDefaults = draftsEqual(draft, draftAtDefaults(fields));
+  const draftedFields = withDraft(fields, draft, setDraft);
 
   const trigger = (
     <FilterTriggerButton label={labels.button} count={active} className={className} />
   );
-  const resetButton = active > 0 && (
-    <button
-      type="button"
-      onClick={() => clearFilters(fields)}
-      className="mt-3 cursor-pointer text-xs text-muted-foreground underline hover:text-foreground"
-    >
-      {labels.reset}
-    </button>
+
+  const footer = (
+    <div className="mt-4 flex items-center gap-2 border-t border-border pt-3">
+      <Button type="button" variant="ghost" size="sm" onClick={handleReset} disabled={atDefaults}>
+        {labels.reset}
+      </Button>
+      <div className="flex-1" />
+      <Button type="button" variant="outline" size="sm" onClick={handleDiscard} disabled={!dirty}>
+        {t("common.filterDialog.discard")}
+      </Button>
+      <Button type="button" size="sm" onClick={handleApply} disabled={!dirty}>
+        {t("common.filterDialog.apply")}
+      </Button>
+    </div>
   );
 
   if (isMobile) {
     return (
-      <Sheet>
+      <Sheet open={open} onOpenChange={handleOpenChange}>
         <SheetTrigger asChild>{trigger}</SheetTrigger>
         <SheetContent side="bottom" className="max-h-[85vh] overflow-y-auto rounded-t-xl">
           <SheetHeader>
             <SheetTitle>{labels.title}</SheetTitle>
           </SheetHeader>
           <div className="mt-4">
-            <FilterFields fields={fields} />
+            <FilterFields fields={draftedFields} />
             {mobileExtra && <div className="mt-4 border-t border-border pt-4">{mobileExtra}</div>}
-            {resetButton}
           </div>
+          {footer}
         </SheetContent>
       </Sheet>
     );
   }
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent align="end" className={contentClassName}>
-        <FilterFields fields={fields} />
-        {resetButton}
+        <FilterFields fields={draftedFields} />
+        {footer}
       </PopoverContent>
     </Popover>
   );

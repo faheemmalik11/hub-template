@@ -603,6 +603,7 @@ function NewPropertyDialog({
   const [vatStatus, setVatStatus] = useState("__none");
   const [ownership, setOwnership] = useState<NonNullable<PropertyData["ownership_type"]>>("own");
   const [error, setError] = useState<Record<string, string>>({});
+  const [linking, setLinking] = useState(false);
 
   const assignedCodes = useMemo(
     () => new Set((propertiesQ.data ?? []).map((o) => o.code.toLocaleLowerCase())),
@@ -652,11 +653,14 @@ function NewPropertyDialog({
           // The Hub's own relation is written after the row exists, because it needs the new id.
           // A failure here is reported and the dialog stays open: the property was created, so
           // closing on a silent error would leave it in the state this field exists to prevent.
+          setLinking(true);
           try {
             await config.createField?.save(created.id);
           } catch (e) {
             toast.error(t("properties.list.toast.createFailed", { error: errorText(e) }));
             return;
+          } finally {
+            setLinking(false);
           }
           toast.success(t("properties.list.toast.created"));
           reset();
@@ -771,8 +775,13 @@ function NewPropertyDialog({
           <Button variant="outline" onClick={() => setOpen(false)}>
             {t("properties.list.new.cancel")}
           </Button>
-          <Button onClick={submit} disabled={create.isPending || !!config.createField?.incomplete}>
-            {create.isPending ? t("properties.list.new.creating") : t("properties.list.new.create")}
+          <Button
+            onClick={submit}
+            disabled={create.isPending || linking || !!config.createField?.incomplete}
+          >
+            {create.isPending || linking
+              ? t("properties.list.new.creating")
+              : t("properties.list.new.create")}
           </Button>
         </DialogFooter>
       </DialogContent>

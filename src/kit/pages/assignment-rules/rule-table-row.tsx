@@ -113,7 +113,7 @@ export function RuleTableRow({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{labels.impact.cancel}</AlertDialogCancel>
-                <AlertDialogAction disabled={wouldChange === 0} onClick={onApply}>
+                <AlertDialogAction disabled={wouldChange === 0 || isApplying} onClick={onApply}>
                   {labels.impact.applyConfirm(wouldChange)}
                 </AlertDialogAction>
               </AlertDialogFooter>

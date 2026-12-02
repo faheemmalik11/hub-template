@@ -151,8 +151,11 @@ export function KnownSpellingsCard({
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>{t("aliases.confirm.cancel")}</AlertDialogCancel>
+                  <AlertDialogCancel disabled={deactivateAlias.isPending}>
+                    {t("aliases.confirm.cancel")}
+                  </AlertDialogCancel>
                   <AlertDialogAction
+                    disabled={deactivateAlias.isPending}
                     onClick={() =>
                       deactivateAlias.mutate(a.id, {
                         onSuccess: () =>

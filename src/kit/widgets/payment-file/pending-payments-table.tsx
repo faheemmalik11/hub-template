@@ -39,6 +39,7 @@ export function PendingPaymentsTable({ rows, adapter, labels }: PendingPaymentsT
             <TableCell>
               <MarkPaidButton
                 labels={labels}
+                pending={adapter.busy.confirmingPaid}
                 onConfirm={() => void adapter.confirmPaid(row.documentId)}
               />
             </TableCell>

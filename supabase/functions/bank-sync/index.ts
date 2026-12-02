@@ -8,15 +8,30 @@ import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { accountRow, connectionRow, transactionRow } from "../_shared/adapters/banksapi/mappers.ts";
 import { runMatching, type MatchDocument, type MatchTransaction } from "../_shared/matching.ts";
 import { classifyTransactionType, type TransactionType } from "../_shared/transaction-type.ts";
+import { callerEmailFromAuthHeader } from "../_shared/payment-auth.ts";
+import { requirePermission } from "../_shared/permission.ts";
 import { TABLE } from "../_shared/tables.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
 
-function authorized(req: Request): boolean {
+const BANK_PERMISSION = "page.bankverbindungen";
+
+function authorizedBySecret(req: Request): boolean {
   const secret = Deno.env.get("SYNC_SECRET");
   if (!secret) return true; // dev / mock: no gate configured
-  return req.headers.get("x-sync-secret") === secret || !!req.headers.get("Authorization");
+  return req.headers.get("x-sync-secret") === secret;
+}
+
+async function signedInWithBankPermission(req: Request, db: Db): Promise<boolean> {
+  const email = callerEmailFromAuthHeader(req);
+  if (!email) return false;
+  try {
+    await requirePermission(db, email, BANK_PERMISSION);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 // Supabase returns PostgrestError as a PLAIN OBJECT ({message, details, hint, code}), not
@@ -67,7 +82,6 @@ function minusDaysIso(isoDate: string, days: number): string {
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (!authorized(req)) return jsonResponse({ error: "unauthorized" }, 401);
 
   const runId = crypto.randomUUID();
   let db: Db;
@@ -80,6 +94,11 @@ Deno.serve(async (req) => {
     console.error("bank-sync: client init failed:", message);
     return jsonResponse({ error: message, run_id: runId }, 500);
   }
+
+  if (!authorizedBySecret(req) && !(await signedInWithBankPermission(req, db))) {
+    return jsonResponse({ error: "unauthorized" }, 401);
+  }
+
   const log = (
     event: string,
     counts: Record<string, number> = {},
@@ -580,7 +599,7 @@ Deno.serve(async (req) => {
       db
         .from(TABLE.vOpenItems)
         .select(
-          `id, amount_gross, tip_amount, document_date, due_date, invoice_number, customer_number, issuer, ${TABLE.suppliers}(iban)`,
+          `id, amount_gross, tip_amount, document_date, due_date, invoice_number, customer_number, issuer, currency, ${TABLE.suppliers}(iban)`,
         )
         .eq("is_open", true)
         .order("id")
@@ -591,7 +610,7 @@ Deno.serve(async (req) => {
       db
         .from(TABLE.bankTransactions)
         .select(
-          "id, amount, booking_date, payment_reference, counterparty_iban, counterparty_holder",
+          "id, amount, booking_date, payment_reference, counterparty_iban, counterparty_holder, currency",
         )
         .eq("matching_status", "open")
         .lt("amount", 0)
@@ -610,6 +629,7 @@ Deno.serve(async (req) => {
       issuer: (b.issuer as string | null) ?? null,
       supplier_iban:
         ((b.suppliers as { iban?: string | null } | null)?.iban as string | null) ?? null,
+      currency: (b.currency as string | null) ?? null,
     }));
     const transactions: MatchTransaction[] = txnRows;
 
@@ -654,7 +674,7 @@ Deno.serve(async (req) => {
       db
         .from(TABLE.outgoingInvoices)
         .select(
-          `id, amount_gross, invoice_date, due_date, invoice_number, ${TABLE.customers}(name, customer_number)`,
+          `id, amount_gross, invoice_date, due_date, invoice_number, currency, ${TABLE.customers}(name, customer_number)`,
         )
         .eq("status", "open")
         .order("id")
@@ -665,7 +685,7 @@ Deno.serve(async (req) => {
       db
         .from(TABLE.bankTransactions)
         .select(
-          "id, amount, booking_date, payment_reference, counterparty_iban, counterparty_holder",
+          "id, amount, booking_date, payment_reference, counterparty_iban, counterparty_holder, currency",
         )
         .eq("matching_status", "open")
         .gt("amount", 0)
@@ -684,6 +704,7 @@ Deno.serve(async (req) => {
           string | null) ?? null,
       issuer: ((o.customers as { name?: string | null } | null)?.name as string | null) ?? null,
       supplier_iban: null,
+      currency: (o.currency as string | null) ?? null,
     }));
     const creditTransactions: MatchTransaction[] = creditRows;
 

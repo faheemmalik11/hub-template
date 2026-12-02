@@ -84,6 +84,7 @@ export function ReviewTable({
                 {!item.skippedReason && file.status === "downloaded" && (
                   <MarkPaidButton
                     labels={labels}
+                    pending={adapter.busy.confirmingPaid}
                     onConfirm={() => void adapter.confirmPaid(item.documentId)}
                   />
                 )}
@@ -109,8 +110,10 @@ export function ReviewTable({
                 <AlertDialogDescription>{labels.review.discardConfirmBody}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{labels.review.discardConfirmCancel}</AlertDialogCancel>
-                <AlertDialogAction onClick={onDiscard}>
+                <AlertDialogCancel disabled={adapter.busy.discarding}>
+                  {labels.review.discardConfirmCancel}
+                </AlertDialogCancel>
+                <AlertDialogAction disabled={adapter.busy.discarding} onClick={onDiscard}>
                   {labels.review.discardConfirmConfirm}
                 </AlertDialogAction>
               </AlertDialogFooter>
@@ -124,15 +127,17 @@ export function ReviewTable({
 
 export function MarkPaidButton({
   labels,
+  pending,
   onConfirm,
 }: {
   labels: PaymentFileLabels;
+  pending?: boolean;
   onConfirm: () => void;
 }) {
   return (
     <AlertDialog>
       <AlertDialogTrigger asChild>
-        <Button size="sm" variant="outline" data-tour="payment-mark-paid">
+        <Button size="sm" variant="outline" data-tour="payment-mark-paid" disabled={pending}>
           {labels.markPaid}
         </Button>
       </AlertDialogTrigger>
@@ -142,8 +147,10 @@ export function MarkPaidButton({
           <AlertDialogDescription>{labels.markPaidConfirmBody}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{labels.markPaidConfirmCancel}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{labels.markPaidConfirmConfirm}</AlertDialogAction>
+          <AlertDialogCancel disabled={pending}>{labels.markPaidConfirmCancel}</AlertDialogCancel>
+          <AlertDialogAction disabled={pending} onClick={onConfirm}>
+            {labels.markPaidConfirmConfirm}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

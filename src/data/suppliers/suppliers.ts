@@ -8,28 +8,43 @@ import { compactIBAN, isPayableIBAN } from "@/lib/data/format";
 import type { Supplier } from "@/lib/data/types";
 
 /**
- * Every supplier.
+ * Every supplier, or every supplier matching `search`.
  *
  * Read as "the whole supplier table" all over the app — the list, the merge picker, the invoice
- * detail's issuer lookup — so it is paged through with fetchAllRows rather than left to the
- * platform's per-request row cap. At 117 rows that changes nothing today; at 1000+ a plain select
- * would silently return a prefix, and the symptom would be a supplier that exists but cannot be
- * found in a picker, which is very hard to recognise as truncation.
+ * detail's issuer lookup — so an empty/absent `search` keeps reading `suppliers` directly,
+ * unnarrowed, and is paged through with fetchAllRows rather than left to the platform's
+ * per-request row cap. At 117 rows that changes nothing today; at 1000+ a plain select would
+ * silently return a prefix, and the symptom would be a supplier that exists but cannot be found
+ * in a picker, which is very hard to recognise as truncation.
  *
- * The list screen still paginates and searches client-side over this result. That is a deliberate
- * limit rather than an oversight: moving it server-side means the duplicate panel, the totals join
- * and the sort all have to move with it, which is a larger change than this one.
+ * A non-empty `search` reads v_suppliers_search instead (migration 20261202100000).
  */
-export function useSuppliers(opts?: { includeDeleted?: boolean }) {
+export function useSuppliers(opts?: { includeDeleted?: boolean; search?: string }) {
   const includeDeleted = opts?.includeDeleted ?? false;
+  const search = (opts?.search ?? "").trim().toLowerCase();
   return useQuery({
-    queryKey: ["suppliers", { includeDeleted }],
+    queryKey: ["suppliers", { includeDeleted, search }],
     staleTime: STALE,
     queryFn: async (): Promise<Supplier[]> => {
+      if (!search) {
+        return fetchAllRows<Supplier>((from, to, withCount) => {
+          let query = sb
+            .from(TABLE.suppliers)
+            .select("*", withCount ? { count: "exact" } : undefined);
+          if (!includeDeleted) query = query.is("deleted_at", null);
+          return query.order("name", { ascending: true }).range(from, to) as unknown as Promise<{
+            data: Supplier[] | null;
+            error: unknown;
+            count?: number | null;
+          }>;
+        });
+      }
+      const escaped = search.replace(/\\/g, "\\\\").replace(/%/g, "\\%").replace(/_/g, "\\_");
       return fetchAllRows<Supplier>((from, to, withCount) => {
         let query = sb
-          .from(TABLE.suppliers)
-          .select("*", withCount ? { count: "exact" } : undefined);
+          .from(TABLE.vSuppliersSearch)
+          .select("*", withCount ? { count: "exact" } : undefined)
+          .like("search_text", `%${escaped}%`);
         if (!includeDeleted) query = query.is("deleted_at", null);
         return query.order("name", { ascending: true }).range(from, to) as unknown as Promise<{
           data: Supplier[] | null;

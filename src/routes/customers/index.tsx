@@ -40,6 +40,7 @@ import { SortableColumnHeader } from "@/components/data-table/sortable-column-he
 import { ListToolbar } from "@/components/records/list-toolbar";
 import { TablePagination } from "@/components/data-table/table-pagination";
 import { useTableView } from "@/lib/use-table-view";
+import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useTranslation } from "@/lib/i18n";
 import { pageTitle } from "@/config/brand";
 
@@ -61,6 +62,7 @@ function CustomersPage() {
   const [onlyOverdue, setOnlyOverdue] = useState(false);
   const [onlyWithoutEmail, setOnlyWithoutEmail] = useState(false);
 
+  const debouncedSearch = useDebouncedValue(search, 300);
   const customersQ = useCustomers();
   const totalsQ = useCustomerInvoiceTotals();
   const companiesQ = useCompanies();
@@ -68,6 +70,12 @@ function CustomersPage() {
     () => new Map((companiesQ.data ?? []).map((g) => [g.id, g])),
     [companiesQ.data],
   );
+  const companyIdByCode = useMemo(
+    () => new Map((companiesQ.data ?? []).map((g) => [g.code, g.id])),
+    [companiesQ.data],
+  );
+  const selectedCompanyId = company === ALL ? undefined : companyIdByCode.get(company);
+  const searchedQ = useCustomers({ companyId: selectedCompanyId, search: debouncedSearch });
 
   // Totals arrive pre-aggregated from Postgres (view v_customer_invoice_totals) instead of being
   // grouped in the browser out of every outgoing invoice. The view applies this screen's own two
@@ -78,26 +86,16 @@ function CustomersPage() {
   const totals =
     totalsQ.data ?? new Map<string, { total: number; count: number; overdue: number }>();
 
-  // Search covers every column the table actually shows. It used to match the name only, so a
-  // customer you could see by their e-mail address or their Gesellschaft code could not be found by
-  // either -- you had to already know the name you were looking for.
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (customersQ.data ?? []).filter((k) => {
-      if (company !== ALL && companyById.get(k.company_id)?.code !== company) {
-        return false;
-      }
+    return (searchedQ.data ?? []).filter((k) => {
       if (onlyWithoutEmail && k.email?.trim()) return false;
       // Overdue is a fact about the customer's invoices, so it comes from the totals view rather
       // than from the customer row. Until that query settles nothing is known to be overdue, and
       // filtering on an empty map would empty the list instead of narrowing it.
       if (onlyOverdue && (totals.get(k.id)?.overdue ?? 0) === 0) return false;
-      if (!q) return true;
-      return [k.name, k.email, companyById.get(k.company_id)?.code]
-        .filter(Boolean)
-        .some((field) => String(field).toLowerCase().includes(q));
+      return true;
     });
-  }, [customersQ.data, search, companyById, company, onlyWithoutEmail, onlyOverdue, totals]);
+  }, [searchedQ.data, onlyWithoutEmail, onlyOverdue, totals]);
 
   const view = useTableView(filtered, {
     initialSort: "name",
@@ -251,11 +249,11 @@ function CustomersPage() {
           this prevents. */}
       <FilterPills className="mt-3" fields={filterFields} />
 
-      {customersQ.isError ? (
+      {searchedQ.isError ? (
         <div className="mt-4">
-          <ErrorState error={customersQ.error} onRetry={() => customersQ.refetch()} />
+          <ErrorState error={searchedQ.error} onRetry={() => searchedQ.refetch()} />
         </div>
-      ) : customersQ.isLoading ? (
+      ) : searchedQ.isLoading ? (
         <div className="mt-4">
           <TableSkeleton rows={8} cols={5} />
         </div>
@@ -425,7 +423,7 @@ function CustomersPage() {
         </div>
       )}
 
-      {!customersQ.isError && !customersQ.isLoading && view.total > 0 && (
+      {!searchedQ.isError && !searchedQ.isLoading && view.total > 0 && (
         <TablePagination
           page={view.page}
           totalPages={view.totalPages}

@@ -74,7 +74,7 @@ export function PaymentAccountsDialog({
                   <div className="flex shrink-0 items-center gap-1">
                     <IconAction
                       label={labels.accounts.setDefault}
-                      disabled={account.isDefault}
+                      disabled={account.isDefault || adapter.busy.settingDefaultAccount}
                       onClick={() => void adapter.setDefaultAccount(account.id)}
                     >
                       <Star className={account.isDefault ? "size-4 fill-current" : "size-4"} />
@@ -99,10 +99,13 @@ export function PaymentAccountsDialog({
                           </AlertDialogDescription>
                         </AlertDialogHeader>
                         <AlertDialogFooter>
-                          <AlertDialogCancel>
+                          <AlertDialogCancel disabled={adapter.busy.deletingAccount}>
                             {labels.accounts.deleteConfirmCancel}
                           </AlertDialogCancel>
-                          <AlertDialogAction onClick={() => void adapter.deleteAccount(account.id)}>
+                          <AlertDialogAction
+                            disabled={adapter.busy.deletingAccount}
+                            onClick={() => void adapter.deleteAccount(account.id)}
+                          >
                             {labels.accounts.deleteConfirmConfirm}
                           </AlertDialogAction>
                         </AlertDialogFooter>

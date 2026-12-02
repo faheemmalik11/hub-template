@@ -685,9 +685,11 @@ function SupplierDetailPage() {
             placeholder={t("suppliers.detail.delete.reasonPlaceholder")}
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("suppliers.detail.delete.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteL.isPending}>
+              {t("suppliers.detail.delete.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
-              disabled={!deleteReason.trim()}
+              disabled={!deleteReason.trim() || deleteL.isPending}
               onClick={confirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
@@ -1042,10 +1044,11 @@ function SupplierDetailPage() {
                                         </AlertDialogDescription>
                                       </AlertDialogHeader>
                                       <AlertDialogFooter>
-                                        <AlertDialogCancel>
+                                        <AlertDialogCancel disabled={deleteBankAccount.isPending}>
                                           {t("suppliers.detail.bankAccounts.confirm.cancel")}
                                         </AlertDialogCancel>
                                         <AlertDialogAction
+                                          disabled={deleteBankAccount.isPending}
                                           onClick={() =>
                                             deleteBankAccount.mutate(
                                               { id: k.id },

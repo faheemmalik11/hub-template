@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { forwardRef, useMemo, useState } from "react";
+import { forwardRef, useEffect, useMemo, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -61,6 +61,7 @@ import {
   type DueBucket,
 } from "@/lib/data/format";
 import { PeriodPicker, type PeriodValue } from "@/components/home/period-picker";
+import { useFocus } from "@/lib/use-focus";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { TablePagination } from "@/components/data-table/table-pagination";
 import { MatchPanel, type MatchPanelTarget } from "@/components/bank/match-panel/match-panel";
@@ -93,8 +94,20 @@ const SOURCE_ICON: Record<string, typeof Landmark> = { banksapi: Landmark, pleo:
 const SOURCES = Object.keys(SOURCE_ICON);
 
 // Overdue is red, and so is "very old with no due date at all". Amber is the warning before it.
+const OPEN_ITEMS_RETURN_KEY = "openItems:returnFocus";
 const ALT_AB_DAYS = 30;
 const VERY_ALT_AB_DAYS = 90;
+
+const DOCUMENTS_SORT_VALUES = ["counterparty", "amount", "received", "invoiceDate", "due"] as const;
+const MISSING_SORT_VALUES = ["date", "contraAccount", "amount"] as const;
+const SORT_DIR_VALUES = ["asc", "desc"] as const;
+
+function sortParam<Value extends string>(
+  value: unknown,
+  allowed: readonly Value[],
+): Value | undefined {
+  return (allowed as readonly string[]).includes(value as string) ? (value as Value) : undefined;
+}
 
 export const Route = createFileRoute("/open-items/")({
   validateSearch: (
@@ -105,12 +118,22 @@ export const Route = createFileRoute("/open-items/")({
     type?: "incoming" | "outgoing";
     due?: DueBucket;
     cashDiscount?: "closing";
+    sortDocuments?: DocumentsSort;
+    dirDocuments?: SortDir;
+    sortMissing?: MissingSort;
+    dirMissing?: SortDir;
+    focus?: string;
   } => ({
     ...tabSearch(input),
     match: typeof input.match === "string" ? input.match : undefined,
     type: input.type === "incoming" || input.type === "outgoing" ? input.type : undefined,
     due: toDueBucket(input.due),
     cashDiscount: input.cashDiscount === "closing" ? ("closing" as const) : undefined,
+    sortDocuments: sortParam(input.sortDocuments, DOCUMENTS_SORT_VALUES),
+    dirDocuments: sortParam(input.dirDocuments, SORT_DIR_VALUES),
+    sortMissing: sortParam(input.sortMissing, MISSING_SORT_VALUES),
+    dirMissing: sortParam(input.dirMissing, SORT_DIR_VALUES),
+    focus: typeof input.focus === "string" ? input.focus : undefined,
   }),
   head: () => ({ meta: [{ title: pageTitle("Offene Posten") }] }),
   staticData: { titleKey: "openItems" },
@@ -235,7 +258,23 @@ function OpenItemPage() {
     cashDiscount: cashDiscountParam,
     type: typeParam,
     due: dueParam,
+    sortDocuments: sortDocumentsParam,
+    dirDocuments: dirDocumentsParam,
+    sortMissing: sortMissingParam,
+    dirMissing: dirMissingParam,
   } = Route.useSearch();
+  useFocus();
+  useEffect(() => {
+    const rememberedFocusRowKey = sessionStorage.getItem(OPEN_ITEMS_RETURN_KEY);
+    if (!rememberedFocusRowKey) return;
+    sessionStorage.removeItem(OPEN_ITEMS_RETURN_KEY);
+    void navigate({
+      to: ".",
+      search: (prev: Record<string, unknown>) => ({ ...prev, focus: rememberedFocusRowKey }),
+      replace: true,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [fDocumentsType, setFDocumentsType] = useState<ItemType>(typeParam ?? "all");
   const [fDue, setFDue] = useState<DueBucket | "all">(dueParam ?? "all");
   const [periodInvoices, setPeriodInvoices] = useState<PeriodValue>({ period: "alle" });
@@ -263,10 +302,12 @@ function OpenItemPage() {
 
   // Sorts by received date by default, not urgency: created_at is always present while
   // document_date is often missing. Urgency sort is one click away via the Fällig/Alter header.
-  const [sortDocuments, setSortDocuments] = useState<DocumentsSort>("received");
-  const [dirDocuments, setDirDocuments] = useState<SortDir>("desc");
-  const [sortMissing, setSortMissing] = useState<MissingSort>("date");
-  const [dirMissing, setDirMissing] = useState<SortDir>("desc");
+  const [sortDocuments, setSortDocuments] = useState<DocumentsSort>(
+    sortDocumentsParam ?? "received",
+  );
+  const [dirDocuments, setDirDocuments] = useState<SortDir>(dirDocumentsParam ?? "desc");
+  const [sortMissing, setSortMissing] = useState<MissingSort>(sortMissingParam ?? "date");
+  const [dirMissing, setDirMissing] = useState<SortDir>(dirMissingParam ?? "desc");
 
   const openQ = useOpenDocuments();
   const blockedQ = useNotMatchableDocuments();
@@ -576,26 +617,48 @@ function OpenItemPage() {
   const documentsPage = tab === "invoices" ? (pageRows as OpenInvoiceRow[]) : [];
   const missingPage = tab === "missing" ? (pageRows as BankTransaction[]) : [];
 
+  function writeSortParam(patch: Record<string, unknown>) {
+    void navigate({
+      to: ".",
+      search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }),
+      replace: true,
+    });
+  }
+
   function sortBy(column: DocumentsSort) {
     setPageDocuments(1);
     if (sortDocuments === column) {
-      setDirDocuments((d) => (d === "asc" ? "desc" : "asc"));
+      const nextDir = dirDocuments === "asc" ? "desc" : "asc";
+      setDirDocuments(nextDir);
+      writeSortParam({ dirDocuments: nextDir === "desc" ? undefined : nextDir });
       return;
     }
     setSortDocuments(column);
     // Each column opens on the direction somebody actually wants from it first: the biggest amount,
     // the newest date, the most urgent item, A first for a name.
-    setDirDocuments(column === "counterparty" || column === "due" ? "asc" : "desc");
+    const nextDir = column === "counterparty" || column === "due" ? "asc" : "desc";
+    setDirDocuments(nextDir);
+    writeSortParam({
+      sortDocuments: column === "received" ? undefined : column,
+      dirDocuments: nextDir === "desc" ? undefined : nextDir,
+    });
   }
 
   function sortMissingBy(column: MissingSort) {
     setPageMissing(1);
     if (sortMissing === column) {
-      setDirMissing((d) => (d === "asc" ? "desc" : "asc"));
+      const nextDir = dirMissing === "asc" ? "desc" : "asc";
+      setDirMissing(nextDir);
+      writeSortParam({ dirMissing: nextDir === "desc" ? undefined : nextDir });
       return;
     }
     setSortMissing(column);
-    setDirMissing(column === "contraAccount" ? "asc" : "desc");
+    const nextDir = column === "contraAccount" ? "asc" : "desc";
+    setDirMissing(nextDir);
+    writeSortParam({
+      sortMissing: column === "date" ? undefined : column,
+      dirMissing: nextDir === "desc" ? undefined : nextDir,
+    });
   }
 
   function documentsFilterReset() {
@@ -630,6 +693,7 @@ function OpenItemPage() {
   function openDocument(row: OpenInvoiceRow, e: React.MouseEvent) {
     if ((e.target as HTMLElement).closest("a")) return;
     if (row.type === "incoming") {
+      sessionStorage.setItem(OPEN_ITEMS_RETURN_KEY, `${row.type}-${row.id}`);
       navigate({ to: "/incoming-invoices/$nr", params: { nr: row.id } });
     } else {
       // An outgoing invoice has no detail page in this Hub at all (source is always 'upload',
@@ -1236,6 +1300,7 @@ function OpenItemPage() {
                     {documentsPage.map((row) => (
                       <TableRow
                         key={`${row.type}-${row.id}`}
+                        data-focus={`${row.type}-${row.id}`}
                         className="cursor-pointer"
                         onClick={(e) => openDocument(row, e)}
                       >
@@ -1293,6 +1358,7 @@ function OpenItemPage() {
                 {documentsPage.map((row) => (
                   <div
                     key={`${row.type}-${row.id}`}
+                    data-focus={`${row.type}-${row.id}`}
                     className="cursor-pointer rounded-xl border border-border bg-card p-4"
                     onClick={(e) => openDocument(row, e)}
                   >

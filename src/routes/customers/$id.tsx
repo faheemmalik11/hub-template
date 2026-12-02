@@ -216,9 +216,11 @@ function CustomerDetailPage() {
             placeholder={t("customers.detail.delete.reasonPlaceholder")}
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>{t("customers.detail.delete.cancel")}</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleteK.isPending}>
+              {t("customers.detail.delete.cancel")}
+            </AlertDialogCancel>
             <AlertDialogAction
-              disabled={!deleteReason.trim()}
+              disabled={!deleteReason.trim() || deleteK.isPending}
               onClick={confirmDelete}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >

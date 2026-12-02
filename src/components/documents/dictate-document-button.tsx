@@ -22,7 +22,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useVoiceRecorder, type RecordedAudio } from "./use-voice-recorder";
+import {
+  useVoiceRecorder,
+  type RecordedAudio,
+  type VoiceRecorderErrorReason,
+} from "./use-voice-recorder";
 import { VoiceOrb } from "./voice-orb";
 import { errorText } from "@/lib/data/format";
 
@@ -53,12 +57,20 @@ export function DictateDocumentButton({ onCreated }: { onCreated?: () => void })
   const [transcript, setTranscript] = useState("");
   const [recording, setRecording] = useState<(RecordedAudio & { filename: string }) | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [startErrorReason, setStartErrorReason] = useState<VoiceRecorderErrorReason | null>(null);
   const [saving, setSaving] = useState(false);
   const transcribe = useTranscribeDictatedDocument();
   const createUpload = useCreateUploadDocuments();
 
   function fail(message: string | null) {
+    setStartErrorReason(null);
     setErrorMessage(message);
+    setStep("error");
+  }
+
+  function failToStart(reason: VoiceRecorderErrorReason) {
+    setStartErrorReason(reason);
+    setErrorMessage(null);
     setStep("error");
   }
 
@@ -86,7 +98,7 @@ export function DictateDocumentButton({ onCreated }: { onCreated?: () => void })
   const recorder = useVoiceRecorder({
     maxDurationMs: VOICE_DICTATION_MAX_RECORDING_MS,
     onRecorded: (audio) => void handleRecorded(audio),
-    onError: () => fail(null),
+    onError: failToStart,
   });
 
   async function saveAsDocument() {
@@ -130,6 +142,7 @@ export function DictateDocumentButton({ onCreated }: { onCreated?: () => void })
     setTranscript("");
     setRecording(null);
     setErrorMessage(null);
+    setStartErrorReason(null);
     setStep("record");
     void recorder.start();
   }
@@ -207,9 +220,11 @@ export function DictateDocumentButton({ onCreated }: { onCreated?: () => void })
           {step === "error" && (
             <div className="py-4">
               <p className="text-sm text-destructive">
-                {errorMessage
-                  ? t("documents.upload.dictate.saveError", { error: errorMessage })
-                  : t("documents.upload.dictate.error")}
+                {startErrorReason
+                  ? t(`documents.upload.dictate.startError.${startErrorReason}`)
+                  : errorMessage
+                    ? t("documents.upload.dictate.saveError", { error: errorMessage })
+                    : t("documents.upload.dictate.error")}
               </p>
             </div>
           )}

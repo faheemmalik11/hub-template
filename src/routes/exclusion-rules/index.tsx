@@ -590,8 +590,11 @@ function DeleteRuleDialog({ rule }: { rule: Exclusion }) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{t("exclusionRules.delete.cancel")}</AlertDialogCancel>
+          <AlertDialogCancel disabled={del.isPending}>
+            {t("exclusionRules.delete.cancel")}
+          </AlertDialogCancel>
           <AlertDialogAction
+            disabled={del.isPending}
             onClick={confirmDelete}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >

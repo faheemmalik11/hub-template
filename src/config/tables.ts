@@ -111,6 +111,7 @@ export const TABLE = {
   vBankTransactionsList: "v_bank_transactions_list",
   vCompanyDocumentTotals: "v_company_document_totals",
   vCustomerInvoiceTotals: "v_customer_invoice_totals",
+  vCustomersSearch: "v_customers_search",
   vDealsWithUnmaintainedFields: "v_deals_with_unmaintained_fields",
   vDocumentsList: "v_documents_list",
   vDocumentsReview: "v_documents_review",
@@ -119,6 +120,7 @@ export const TABLE = {
   vPropertyDocumentTotals: "v_property_document_totals",
   vSupplierDocumentTotals: "v_supplier_document_totals",
   vSupplierDuplicates: "v_supplier_duplicates",
+  vSuppliersSearch: "v_suppliers_search",
   vTrash: "v_trash",
 } as const;
 
