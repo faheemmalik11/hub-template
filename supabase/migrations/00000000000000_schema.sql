@@ -7448,9 +7448,9 @@ revoke execute on function public.send_notification(uuid, text, text, text, text
 revoke execute on function public.send_notification(uuid, text, text, text, text) from anon;
 grant execute on function public.send_notification(uuid, text, text, text, text) to authenticated;
 
-revoke execute on function public.acknowledge_notification(bigint) from public;
-revoke execute on function public.acknowledge_notification(bigint) from anon;
-grant execute on function public.acknowledge_notification(bigint) to authenticated;
+revoke execute on function public.acknowledge_notification(uuid) from public;
+revoke execute on function public.acknowledge_notification(uuid) from anon;
+grant execute on function public.acknowledge_notification(uuid) to authenticated;
 
 revoke execute on function public.acknowledge_datev_batch(uuid, text) from public;
 revoke execute on function public.acknowledge_datev_batch(uuid, text) from anon;
