@@ -146,9 +146,9 @@
   --primary: var(--brand-hover);
   --primary-foreground: #ffffff;
   --secondary: var(--brand-wash);
-  --secondary-foreground: oklch(0.55 0.017 250);
+  --secondary-foreground: oklch(0.43 0.017 250);
   --muted: oklch(0.94 0.008 250);
-  --muted-foreground: oklch(0.55 0.017 250);
+  --muted-foreground: oklch(0.43 0.017 250);
   --accent: var(--brand-tint);
   --accent-foreground: oklch(0.25 0.012 250);
   --destructive: #c64b4b;

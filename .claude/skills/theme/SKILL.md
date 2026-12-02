@@ -42,7 +42,7 @@ clearer" — the flatness is the design.
 | Class | Value | Use for |
 | --- | --- | --- |
 | `text-foreground` | `#24211F` | Primary text |
-| `text-muted-foreground` | `#6F6964` | Secondary and helper text |
+| `text-muted-foreground` | `#57514C` | Secondary and helper text |
 | `text-placeholder` | `#A39C96` | Input placeholders only |
 | `text-brand-dark` | `#8F5E3A` | Links, active tab text, card-title icons |
 
