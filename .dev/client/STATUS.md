@@ -1,6 +1,6 @@
 # Status
 
-Last updated: 2026-12-02. Originally migrated from this worktree's own
+Last updated: 2026-12-03. Originally migrated from this worktree's own
 `planning/communication/sessions/` log on 2026-11-30; entries below that date reflect session
 state through 2026-11-30 and were not re-verified when later entries were appended. Verify
 against the actual code before relying on any line here.
@@ -340,3 +340,47 @@ fixture row `cost_category_source = 'catchall'` directly in the local database; 
 immediately narrowed to exactly that row. Reverted the fixture afterward, confirmed by a
 follow-up query. All three pieces of the original ask (manual correction, visible flag, finding
 them without opening each one) are now done. Moved to `.dev/client/OPEN-ITEMS-ARCHIVE.md`.
+
+## 2026-12-03, GetMyInvoices portal source wired into the Hub, real documents imported, two
+## pipeline bugs found and fixed
+
+Built on `dev` first (commit `010edf7`), merged into `van-oepen` clean: a `portal`-kind document
+source card in the incoming-invoices document-sources screen, the real GetMyInvoices logo,
+`ChannelKind` extended to include `"portal"`, and the sidebar label renamed from "Mailbox" to
+"Document sources" (`nav.documentSources`). Verified live on `vanoepen.vercel.app`.
+
+In `book-keeping` (not this repo): fixed a GetMyInvoices "Invalid user agent" rejection by adding
+the required `GETMYINVOICES_ACCOUNT_ID` credential and sending it in the `User-Agent` header
+(`src/adapters/inbound/getmyinvoices/client.py`, `channel.py`, both admin-ui and the real
+adapter). Then ran the real pipeline (`bookkeeping run --tenant vanopen --channel getmyinvoices`)
+end to end: all 35 real documents imported (0 remaining), visible live in incoming-invoices.
+
+Checking why most of them showed "no company", two separate book-keeping bugs turned up, both
+fixed on `book-keeping`'s `dev` and pushed (commits `c53c22c`, `26d3b64`, `faf5398`), full suite
+green each time (4,319 tests):
+
+1. `entity_aliases`-based company/property name matching was silently dead for every tenant on
+   the renamed English schema (`documents`/`receipt_documents`/`procurement`): the resolver's own
+   SQL still asked for `entity_type = 'gesellschaft'`/`'objekt'`, but the live constraint only
+   allows `'company'`/`'property'`/`'category'`. Fixed by adding those two words to
+   `schema_translation.py`'s `LEGACY_TO_ENGLISH` map, the same mechanism that already translates
+   every other legacy table/column name for this schema family.
+2. GetMyInvoices/Amazon marketplace receipts print their paid status as a bare word ("Bezahlt"),
+   not a phrase like "bereits bezahlt" — the only shape the existing marker list recognized. Found
+   that `Thresholds.paid_markers` has no tenant-config override path at all (it deliberately shares
+   its name with an unrelated step, by design, confirmed by
+   `TestAPerStepOverrideNeverReachesThePackThresholds`), so this had to be a global default change,
+   not a per-tenant one: added the bare `"bezahlt"` marker and switched
+   `paid_markers_ignore_negated` on by default so a real "noch nicht bezahlt" still correctly does
+   not match.
+
+Reprocessed all 35 real documents against both fixes (`bookkeeping reprocess --tenant vanopen
+--ids ...`), verified against the live database, not assumed:
+- Company resolved to `IVO · Immobilien van Oepen GbR` on 22 of 35. The other 13 are genuinely
+  addressed to "Lea van Oepen" or "Robin van Oepen" personally (Amazon/Canva/pharmacy purchases),
+  not the company — still needs a decision on whether those count as company expenses.
+- The spurious "no IBAN, but this invoice must be paid by transfer" review flag cleared on 24 of
+  35, everywhere the document's own OCR text actually says "Bezahlt". The remaining 11 (7 Canva
+  subscription invoices, one Altruan credit note, K+K Hygiene's own invoice, one personally-named
+  document, one with no payment wording of any kind) genuinely have no payment-status wording on
+  them at all — correctly left for manual "Fix →" review, not a bug.
