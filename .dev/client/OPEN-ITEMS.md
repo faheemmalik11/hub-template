@@ -33,17 +33,6 @@ Lexware). Not built, not assumed either way.
 Source: book-keeping/.dev/plans/features/vanopen-filename-convention-sync.md
 Status: open
 
-## 2026-12-03, QUESTION, GetMyInvoices document briefly misclassified as an outgoing invoice
-Found live-testing the GetMyInvoices fixes: the Apothekerei Dr. Grintz invoice (DE60F929NJRM3I)
-picked up a new, unrelated review reason -- "Document type: outgoing invoice (own company is the
-issuer), not this pipeline's job" -- after its third AI re-read today (one dry run, two real
-reprocess passes). Neither of today's two code fixes (company-name matching, the Bezahlt/IBAN
-marker) touches document-type/direction classification at all, so this looks like ordinary AI
-extraction variance between re-reads, not a regression from either fix. Worth a human glance on
-this one document; not investigated further since it is outside today's actual fix.
-Source: live check on vanoepen.vercel.app, 2026-12-03
-Status: open
-
 ---
 
 Entries below migrated 2026-11-30 from this worktree's own `planning/communication/sessions/`
