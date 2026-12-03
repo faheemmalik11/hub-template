@@ -23,6 +23,29 @@ Why deferred: <the reason, and what would make it relevant again>
 
 ---
 
+## 2026-12-03, QUESTION, rename already-stored documents to the corrected filename convention
+Found while fixing "file naming in bookkeeping" (now archived, done): the pipeline config fix
+only applies to documents stored from now on. Nothing in book-keeping renames an already-stored
+Supabase Storage object after the fact. Retroactively renaming everything already there would be
+new code, and needs Fabian's decision first: is it wanted at all, and what happens to anything
+that already references the old storage path (a link already sent, a copy already pushed to
+Lexware). Not built, not assumed either way.
+Source: book-keeping/.dev/plans/features/vanopen-filename-convention-sync.md
+Status: open
+
+## 2026-12-03, QUESTION, GetMyInvoices document briefly misclassified as an outgoing invoice
+Found live-testing the GetMyInvoices fixes: the Apothekerei Dr. Grintz invoice (DE60F929NJRM3I)
+picked up a new, unrelated review reason -- "Document type: outgoing invoice (own company is the
+issuer), not this pipeline's job" -- after its third AI re-read today (one dry run, two real
+reprocess passes). Neither of today's two code fixes (company-name matching, the Bezahlt/IBAN
+marker) touches document-type/direction classification at all, so this looks like ordinary AI
+extraction variance between re-reads, not a regression from either fix. Worth a human glance on
+this one document; not investigated further since it is outside today's actual fix.
+Source: live check on vanoepen.vercel.app, 2026-12-03
+Status: open
+
+---
+
 Entries below migrated 2026-11-30 from this worktree's own `planning/communication/sessions/`
 log, archived in full at `.dev/client/history/sessions/`.
 
@@ -437,13 +460,6 @@ range/account; check whether Fabian has since sent that follow-up.
 Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
 .dev/client/conversation/2026-12-01-1205-client.md
 Status: new, was blocked on the 1 Dec 15:00 tax-adviser call -- check for a follow-up message
-
-## 2026-11-26/2026-12-01, ASK, file naming in bookkeeping
-Fabian, 26 Nov: "File naming in bookkeeping: This is the last technical item before go-live."
-Still listed open in the 1 Dec message (section G).
-Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
-.dev/client/conversation/2026-12-01-1205-client.md
-Status: new
 
 ## 2026-11-26/2026-12-01, ASK, historical import matched by property address
 Fabian, 26 Nov: "Historical import: Matching the nine existing deals to the spreadsheet rows by
