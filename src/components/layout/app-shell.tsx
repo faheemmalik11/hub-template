@@ -143,7 +143,7 @@ const nav: NavEntry[] = [
         icon: Settings2,
         permission: PERMISSIONS.pageInvoiceSettings,
       },
-      { labelKey: "nav.mailbox", to: "/inbox", icon: Inbox },
+      { labelKey: "nav.documentSources", to: "/inbox", icon: Inbox },
     ],
   },
   {

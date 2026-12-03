@@ -859,7 +859,7 @@ const en = {
     customers: "Customers",
     companies: "Companies",
     properties: "Properties",
-    mailbox: "Mailbox",
+    documentSources: "Document sources",
     assignmentRules: "Assignment rules",
     vatRules: "VAT rules",
     approvalRules: "Approval rules",
@@ -3861,6 +3861,11 @@ const en = {
       name: "Upload",
       detail: "Upload documents manually",
       status: "Available directly in the hub",
+    },
+    portal: {
+      name: "GetMyInvoices",
+      detail: "Documents collected by GetMyInvoices",
+      active: "Collecting documents",
     },
     fields: {
       active: "Active",

@@ -81,7 +81,7 @@ export const ROUTES: RouteEntry[] = [
   },
   {
     path: "/inbox",
-    labelKey: "nav.mailbox",
+    labelKey: "nav.documentSources",
     key: PERMISSIONS.pageDocumentSources,
     module: PERMISSIONS.moduleInvoices,
   },

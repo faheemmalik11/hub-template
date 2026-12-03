@@ -1182,7 +1182,7 @@ export interface MailSettings {
 // nothing addresses a channel by a hardcoded key. `kind` is the stable word: mailbox, scan_folder,
 // upload.
 
-export type ChannelKind = "mailbox" | "scan_folder" | "upload";
+export type ChannelKind = "mailbox" | "scan_folder" | "upload" | "portal";
 
 /**
  * Where a folder sits in the flow. A channel has many `source` and at most one of the others.
