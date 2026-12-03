@@ -462,6 +462,48 @@ from, and not resolved by, the code-only precedent check already done 30 Novembe
 above, "realised price back to PropStack, the precedent question is resolved") -- that answered
 whether Living Immo's own code has a writeback pattern to copy (it does not), not whether the
 actual conversation with Nik has happened.
+
+## 2026-12-03, ASK, mandatory referrer-turnover question before every payout
+Fabian, relaying the tax adviser (section F.2): the only genuinely new business logic from the
+call. Before every referrer payout, someone at van Oepen must answer whether that referrer has
+other business turnover (over EUR 25,000/year, or they waived the section 19 exemption). If yes,
+a full compliant credit note is required: name and address of both parties, the referrer's own
+tax number (not van Oepen's), issue date and a sequential number from the existing range,
+quantity/type of service plus the service date, the amount broken down by tax rate, and the word
+"Gutschrift" per section 14 (4) no. 10 UStG. If no, the existing simple document stays as it is.
+Add this as a required field on the referrer, with the two document forms behind it -- the system
+enforces the question, the client answers it.
+Source: .dev/client/conversation/2026-12-03-1053-client-van-Oepen-03.12.2026.rtf
+Status: new
+
+## 2026-12-03, ASK, rename bonus_settings.notary_amount
+Fabian (section H.2): the column name still says notarisation while the bonus actually triggers
+once both invoices are paid, not at notarisation. Nothing broken, but it will mislead the next
+reader. Rename it in the template next time that area is touched -- a naming fix, not
+client-specific, so it belongs on dev/main per this repo's own rule 4, not only on this branch.
+Source: .dev/client/conversation/2026-12-03-1053-client-van-Oepen-03.12.2026.rtf
+Status: new
+
+
+## 2026-12-03, ASK, load Lexware posting categories and fill category_account_mapping
+Fabian (section M.3): `categories` holds 10 rows, 8 already carry a `lexware_category_id`; the two
+without are the outgoing commission ones, COMMISSION_BUYER and COMMISSION_SELLER.
+`category_account_mapping` is empty today, so nothing links a category to an account number yet.
+The posting categories come from the Lexware API through the edge function that already exists --
+`lexoffice-categories` calls `listPostingCategories` -- load them from there. The two attached
+chart-of-accounts PDFs are for reading account numbers against categories, not the source of the
+mapping itself. Do not assign account 6770 "Verkaufsprovisionen" until the tax adviser confirms
+which category lands on it (section F.3) -- that one account stays blocked, the rest of the
+mapping is not.
+Source: .dev/client/conversation/2026-12-03-1053-client-van-Oepen-03.12.2026.rtf
+Status: new
+
+## 2026-12-03, QUESTION, could KMAG's DATEV pull double-book anything the Hub sends
+Fabian (section F.4): the tax adviser confirmed on the call that KMAG pulls data out of Lexware
+actively through the DATEV interface, not by manual export as Ayla had assumed. Worth checking
+whether anything the Hub sends to Lexware could arrive twice on his side as a result.
+Source: .dev/client/conversation/2026-12-03-1053-client-van-Oepen-03.12.2026.rtf
+Status: open
 Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
 .dev/client/conversation/2026-12-01-1205-client.md
 Status: new
