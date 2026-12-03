@@ -51,6 +51,17 @@ export function DropboxIcon({ className }: { className?: string }) {
   );
 }
 
+export function GetMyInvoicesIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="589.55 0 88.64 88.64" className={className} aria-hidden="true">
+      <path
+        d="m633.87,0c-24.47,0-44.32,19.85-44.32,44.32s19.85,44.32,44.32,44.32,44.32-19.85,44.32-44.32S658.34,0,633.87,0Zm0,78.63c-18.93,0-34.31-15.39-34.31-34.31,0-17.2,12.71-31.48,29.24-33.94v40.36l-13.54-13.43v15.54l18.46,18.46,18.62-18.46v-15.69l-13.77,13.66V10.33c16.71,2.29,29.62,16.65,29.62,33.98,0,18.93-15.39,34.31-34.31,34.31h-.01Z"
+        fill="#44a4dc"
+      />
+    </svg>
+  );
+}
+
 export function GenericMailIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" className={className} aria-hidden="true">

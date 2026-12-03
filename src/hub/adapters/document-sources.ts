@@ -1,6 +1,12 @@
 import { Upload } from "lucide-react";
 
-import { DropboxIcon, GenericMailIcon, GmailIcon, MicrosoftIcon } from "@/kit/pages";
+import {
+  DropboxIcon,
+  GenericMailIcon,
+  GetMyInvoicesIcon,
+  GmailIcon,
+  MicrosoftIcon,
+} from "@/kit/pages";
 
 import type {
   DocumentSource,
@@ -59,6 +65,7 @@ const PIPELINE_CHANNEL = {
   mail: "mailbox",
   filing: "scan_folder",
   upload: "upload",
+  portal: "portal",
 } as const;
 
 type CardId = keyof typeof PIPELINE_CHANNEL;
@@ -370,6 +377,29 @@ function uploadSource(
   };
 }
 
+function portalSource(
+  view: SourceView,
+  runs: PipelineRun[],
+  actor: SourceActor | string | null,
+  runRequest: SourceRunRequest | undefined,
+  t: Translate,
+): DocumentSource {
+  const isGetMyInvoices = view.provider === "getmyinvoices";
+  return {
+    id: "portal",
+    kind: "portal",
+    name: isGetMyInvoices ? t("sources.portal.name") : view.provider,
+    detail: isGetMyInvoices ? t("sources.portal.detail") : "—",
+    icon: isGetMyInvoices ? GetMyInvoicesIcon : GenericMailIcon,
+    status: view.is_active ? "connected" : "not_configured",
+    statusDetail: view.is_active ? t("sources.portal.active") : t("sources.inactive"),
+    lastChangedBy: actor,
+    runs: sourceRuns(runs, PIPELINE_CHANNEL.portal, t),
+    runRequest,
+    fields: [],
+  };
+}
+
 export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -384,7 +414,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
   // recomputed only when the rows underneath actually change.
   const channelRows = channelsQuery.data;
   const folderRows = folderRowsQuery.data;
-  const { mailView, filingView, storedFolderNames } = useMemo(() => {
+  const { mailView, filingView, portalView, storedFolderNames } = useMemo(() => {
     const channels = channelRows ?? [];
     const folders = folderRows ?? [];
     return {
@@ -397,6 +427,13 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
         channels.find((c) => c.kind === "scan_folder"),
         folders,
         "folder",
+      ),
+      // Read-only at the provider (can_file_away=False), so it has no address or folder binding
+      // of its own — the "addressKey" below never matches a real settings key, which is fine.
+      portalView: viewOf(
+        channels.find((c) => c.kind === "portal"),
+        folders,
+        "account",
       ),
       storedFolderNames: namesOf(folders),
     };
@@ -440,7 +477,8 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
   const updateChannel = useUpdateChannel();
   const saveFolders = useSaveChannelFolders();
 
-  const changedByEmail = mailView?.updatedBy ?? filingView?.updatedBy ?? null;
+  const changedByEmail =
+    mailView?.updatedBy ?? filingView?.updatedBy ?? portalView?.updatedBy ?? null;
   const actorQuery = useActorDisplay(changedByEmail);
   const actorName = actorQuery.data?.name;
   const actorRole = actorQuery.data?.roleName;
@@ -509,11 +547,15 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
                 ]
               : []),
             uploadSource(runs, runRequestFor("upload", runRequests, t), t),
+            ...(portalView
+              ? [portalSource(portalView, runs, actor, runRequestFor("portal", runRequests, t), t)]
+              : []),
           ],
     [
       channelRows,
       mailView,
       filingView,
+      portalView,
       mailFolders,
       filingFolders,
       storedFolderNames,

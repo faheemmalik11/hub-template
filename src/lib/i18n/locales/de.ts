@@ -919,7 +919,7 @@ const de = {
     customers: "Kunden",
     companies: "Gesellschaften",
     properties: "Objekte",
-    mailbox: "Postfach",
+    documentSources: "Belegquellen",
     assignmentRules: "Zuordnungsregeln",
     vatRules: "USt-Regeln",
     approvalRules: "Freigabe-Regeln",
@@ -4002,6 +4002,11 @@ const de = {
       name: "Upload",
       detail: "Belege manuell hochladen",
       status: "Direkt im Hub verfügbar",
+    },
+    portal: {
+      name: "GetMyInvoices",
+      detail: "Belege, die GetMyInvoices gesammelt hat",
+      active: "Sammelt Belege",
     },
     fields: {
       active: "Aktiv",

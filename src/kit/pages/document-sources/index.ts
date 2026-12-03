@@ -7,6 +7,7 @@ export type { DocumentSourcesLabels } from "./labels";
 export {
   DropboxIcon,
   GenericMailIcon,
+  GetMyInvoicesIcon,
   GmailIcon,
   GoogleDriveIcon,
   MicrosoftIcon,
