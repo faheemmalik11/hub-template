@@ -65,15 +65,23 @@ porting a client branch's feature back into `dev`.
 
 ## Session start
 
-Read `.dev/client/STATUS.md`, `.dev/client/DECISIONS.md`, and the `new` or `open` items in `.dev/client/OPEN-ITEMS.md`
-before starting work. Verify claims against the actual code, do not trust these files blindly,
-they can go stale between sessions. `.dev/client/` is gitignored except those three files and their
-archives, same as the rest of this engagement's real specifics.
+Read `.dev/client/STATUS.md` in full, it is always short, the current snapshot only. Read
+`.dev/client/DECISIONS.md` in full, it is an index, one row per file in `.dev/client/decisions/`.
+Read the `new`/`open`/`deferred` rows in `.dev/client/OPEN-ITEMS.md`'s index, it is an index too,
+one row per file in `.dev/client/open-items/`. Open a specific decision's or item's own file only
+when its full detail is actually needed. Verify claims against the actual code, do not trust
+these files blindly, they can go stale between sessions. `.dev/client/` is gitignored except
+`STATUS.md`, `DECISIONS.md`, `OPEN-ITEMS.md`, `OPEN-ITEMS-ARCHIVE.md`, and the `decisions/`,
+`open-items/` and `status/` folders they index, same as the rest of this engagement's real
+specifics.
 
 ## Decisions
 
 Before making an architectural or product choice that is not obvious from the code, check
-`.dev/client/DECISIONS.md` first, it may already be settled. After making one, add an entry there.
+`.dev/client/DECISIONS.md`'s index first, it may already be settled. After making one, write a
+new file in `.dev/client/decisions/` (see `.dev/client/decisions/README.md` for the shape) and
+add its row to the index. Never edit an existing decision file, a changed decision supersedes it
+with a new one.
 
 ## Client messages
 
@@ -108,8 +116,11 @@ done in `.dev/client/STATUS.md` without that.
 
 ## End of session
 
-Update `.dev/client/STATUS.md` with what changed. Move anything resolved in `.dev/client/OPEN-ITEMS.md` to
-`.dev/client/OPEN-ITEMS-ARCHIVE.md`.
+Write what changed this session to `.dev/client/status/YYYY-MM-DD.md` (a second session the same
+day gets `-2`, `-3`, and so on), then overwrite `.dev/client/STATUS.md` with the new current
+snapshot, it is never appended to. Move the row of anything resolved in `.dev/client/OPEN-ITEMS.md`
+to `.dev/client/OPEN-ITEMS-ARCHIVE.md`, the item's own file stays in `.dev/client/open-items/`,
+only the row moves.
 
 ## This replaced `planning/communication/`
 
