@@ -265,6 +265,16 @@ function refuseAmountsLexwareCannotBook(doc: DocumentRow): void {
   }
 }
 
+// The same account/category can legitimately carry different rates (e.g. Bewirtung at 19% or
+// 7%), so a missing rate must stop here for a human to read it off the document — never fall
+// back to a tenant-wide default, which would silently book a guess as if it were read.
+function refuseMissingVatRate(doc: DocumentRow): void {
+  if (doc.vat_rate !== null) return;
+  throw new Error(
+    "This document has no VAT rate yet. Read it off the document and set it here, then try again.",
+  );
+}
+
 function refuseVatRateTheCategoryCannotCarry(doc: DocumentRow, allowed: number[]): void {
   if (doc.vat_rate === null) return;
   const rate = Number(doc.vat_rate);
@@ -363,7 +373,9 @@ async function buildVoucherPayload(
   const voucherItem: LexofficeVoucherItem = {
     amount: open ? amountNet : grossToSend,
     taxAmount,
-    taxRatePercent: doc.vat_rate ?? tax.defaultVatRate,
+    // Non-null: refuseMissingVatRate already ran before this was called, and only ever stops
+    // a null rate, never substitutes one, so there is nothing left to default here.
+    taxRatePercent: doc.vat_rate as number,
     categoryId: category.lexware_category_id as string,
   };
 
@@ -420,6 +432,7 @@ Deno.serve(async (req) => {
     }
 
     refuseAmountsLexwareCannotBook(doc);
+    refuseMissingVatRate(doc);
     refuseVatRateTheCategoryCannotCarry(doc, await activeVatRates(db));
 
     const apiKey = await lexofficeKey(db);

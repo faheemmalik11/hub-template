@@ -144,6 +144,12 @@ export interface Company {
   // Dropbox folder this company's documents are filed into (migration 20260831170000). NULL means
   // not configured; the pipeline files nothing on a guess.
   filing_folder: string | null;
+  // This company's own name and address, needed as the issuer's side of a compliant referrer
+  // credit note (0109_referrer_turnover_question.sql); nothing populated this before.
+  address_street: string | null;
+  address_zip: string | null;
+  address_city: string | null;
+  address_country_code: string | null;
   // Soft delete (archive). The columns have existed on `companies` for a long time; nothing read or
   // wrote them until the archive action was added. Never a hard delete: companies.code is referenced
   // by string from invoices.company_code and entity_aliases.entity_code.
@@ -1739,6 +1745,9 @@ export interface Customer {
   address_city: string | null;
   address_country_code: string;
   vat_id: string | null;
+  // Steuernummer, distinct from vat_id (Umsatzsteuer-ID): required on a referrer's compliant credit
+  // note when they are not VAT-exempt, §14(4) no. 2 UStG accepts either.
+  tax_number: string | null;
   customer_number: string | null;
   normalized_name: string | null;
   crm_external_id: string | null;
@@ -1760,6 +1769,9 @@ export interface OutgoingInvoiceLineItem {
   description: string;
   quantity: number;
   unit_name: string;
+  // When the billed service happened, §14(4) no. 6 UStG, which can differ from the invoice's own
+  // issue date. Only populated for a compliant referrer credit note so far.
+  service_date?: string | null;
   amount_net: number;
   vat_rate: number;
   amount_gross: number;

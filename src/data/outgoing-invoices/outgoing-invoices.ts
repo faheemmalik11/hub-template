@@ -133,6 +133,7 @@ export function useUpdateCustomer(customerId: string) {
       addressZip?: string | null;
       addressCity?: string | null;
       vatId?: string | null;
+      taxNumber?: string | null;
       customerNumber?: string | null;
     }) => {
       const { error } = await sb
@@ -147,6 +148,7 @@ export function useUpdateCustomer(customerId: string) {
           address_zip: args.addressZip ?? null,
           address_city: args.addressCity ?? null,
           vat_id: args.vatId ?? null,
+          tax_number: args.taxNumber ?? null,
           customer_number: args.customerNumber ?? null,
           updated_at: new Date().toISOString(),
         })

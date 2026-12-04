@@ -3595,6 +3595,7 @@ const en = {
         city: "City",
         customerNumber: "Customer number",
         vatId: "VAT ID",
+        taxNumber: "Tax number",
         phone: "Phone",
         email: "E-mail",
       },
@@ -3729,6 +3730,12 @@ const en = {
         folderPlaceholder: "No folder chosen",
         folderHint:
           "Documents for this company are filed here. Without a folder, nothing is filed.",
+        addressStreet: "Street",
+        addressZip: "ZIP",
+        addressCity: "City",
+        addressCountryCode: "Country",
+        addressHint:
+          "This company's own name and address, needed for a legally compliant credit note to a referrer.",
         created: "Created",
         updated: "Updated",
       },
@@ -5347,6 +5354,12 @@ const en = {
       markedAwaitingBankDetails: "Marked as sent, now waiting on their bank details",
       markPaid: "Mark as paid",
       markedPaid: "Marked as paid",
+      turnoverQuestion: "Does this referrer have business turnover of their own?",
+      turnoverQuestionHint:
+        "This means turnover of their own above EUR 25,000 a year, or having waived the small-business exemption (§19 UStG). The answer decides which document this payout needs.",
+      turnoverQuestionNo: "No",
+      turnoverQuestionYes: "Yes",
+      turnoverQuestionRequired: "Please answer the referrer's turnover question first.",
       payoutStageNotReached: {
         notarised: "Can only be paid once the deal is notarised.",
         invoiced: "Can only be paid once the invoice to buyer and seller is sent.",
