@@ -1,5 +1,45 @@
 {
   "enabledPlugins": {
     "supabase@claude-plugins-official": true
+  },
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc *)",
+      "Bash(npx vitest run*)",
+      "Bash(npx prettier --check *)",
+      "Bash(npm run lint)",
+      "Bash(npm run test)",
+      "Bash(bun run test)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run check)",
+      "Bash(npm run check-types)",
+      "Bash(npm run format:check)",
+      "Bash(npm run check-translations)",
+      "Bash(npm run db:check-schema)",
+      "Bash(bun run lint)",
+      "Bash(bun run typecheck)",
+      "Bash(supabase migration list*)",
+      "Bash(supabase db dump*)",
+      "Bash(supabase status*)",
+      "Bash(supabase functions list*)",
+      "Bash(supabase secrets list*)",
+      "Bash(supabase projects list*)",
+      "Bash(npx supabase migration list*)",
+      "Bash(npx supabase db dump*)",
+      "Bash(npx supabase status*)",
+      "Bash(npx supabase functions list*)",
+      "Bash(npx supabase secrets list*)",
+      "Bash(npx supabase projects list*)",
+      "Bash(source .env)",
+      "Bash(set -a; source .env; set +a)",
+      "mcp__claude-in-chrome__tabs_context_mcp",
+      "mcp__claude-in-chrome__read_network_requests",
+      "mcp__claude-in-chrome__read_console_messages",
+      "mcp__claude-in-chrome__get_page_text",
+      "mcp__claude-in-chrome__read_page",
+      "mcp__claude-in-chrome__find",
+      "mcp__claude-in-chrome__list_connected_browsers",
+      "mcp__BugHerd__get_task_details"
+    ]
   }
 }
