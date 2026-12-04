@@ -366,9 +366,6 @@ function DealEditor({ deal }: { deal: Deal }) {
       form.seller.rate !== saved.seller.rate
     );
   }, [form, savedForm]);
-  // Blocks createInvoices below the same way a missing fee does — a NULL due date reached a real invoice (RE202611-0188) before this existed.
-  const dueDateMissing =
-    !!deal.property && !deal.property.payment_due_date && !deal.property.payment_due_date_note;
   const reviewLines = useMemo<ReviewLine[]>(() => {
     const lines: ReviewLine[] = [];
     for (const side of SIDES) {
@@ -387,7 +384,7 @@ function DealEditor({ deal }: { deal: Deal }) {
         });
       }
     }
-    if (dueDateMissing) {
+    if (deal.property && !deal.property.payment_due_date && !deal.property.payment_due_date_note) {
       lines.push({
         field: "payment_due_date",
         text: t("commissionDeals.review.missingDueDate"),
@@ -619,8 +616,7 @@ function DealEditor({ deal }: { deal: Deal }) {
     deal.status !== "approved" &&
     deal.status !== "invoiced" &&
     deal.status !== "settled";
-  const showCreateInvoices =
-    mayApprove && deal.status === "approved" && result.ok && !dueDateMissing;
+  const showCreateInvoices = mayApprove && deal.status === "approved" && result.ok;
   const saveDisabled = isSaving || !unsaved;
   const discardDisabled = isSaving || createCustomer.isPending;
   const approveDisabled = isSaving || approve.isPending || unsaved || deal.status !== "ready";
