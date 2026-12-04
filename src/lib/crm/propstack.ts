@@ -19,6 +19,10 @@ export const PROPSTACK_COMMISSION_SHARE_USER_FIELD = "interne_provisionsbeteilig
 export const PROPSTACK_COMMISSION_SHARE_MODEL_FIELD = "interne_provisionsbeteiligung_modell";
 export const PROPSTACK_HANDOVER_BONUS_USER_FIELD = "ubergabebonus_empfanger";
 
+// The day of first contact with the referred customer, in the same "Provisionsbeteiligung"
+// custom-field group as the fields above. Key fixed once created there, 3 December 2026.
+export const PROPSTACK_REFERRAL_FIRST_CONTACT_FIELD = "tippgeberbonus_erstkontakt";
+
 // referrer_contact has no dedicated contact-picker custom-field type in PropStack -- confirmed
 // live 30 November 2026, not a custom field at all. It is PropStack's existing relationships
 // mechanism ("Verknüpfte Kontakte"), the same one `parties` below already reads: a `partner`
@@ -114,6 +118,7 @@ export interface SyncedProperty {
   commission_share_user_external_id: string | null;
   commission_share_model: "ten_percent_no_cost_deduction" | "fifty_percent_after_costs" | null;
   handover_bonus_user_external_id: string | null;
+  referral_first_contact_on: string | null;
   broker_external_id: string | null;
   broker_name: string | null;
   broker_email: string | null;
@@ -185,6 +190,10 @@ function referrerContactExternalId(unit: PropstackUnit): string | null {
   return match?.client_id ? String(match.client_id) : null;
 }
 
+function referralFirstContactOn(unit: PropstackUnit): string | null {
+  return customField(unit, PROPSTACK_REFERRAL_FIRST_CONTACT_FIELD)?.slice(0, 10) ?? null;
+}
+
 function brokerName(unit: PropstackUnit): string | null {
   const broker = unit.broker;
   if (!broker) return null;
@@ -219,6 +228,7 @@ export function toSyncedProperty(unit: PropstackUnit): SyncedProperty {
     commission_share_user_external_id: customField(unit, PROPSTACK_COMMISSION_SHARE_USER_FIELD),
     commission_share_model: commissionShareModel(unit),
     handover_bonus_user_external_id: customField(unit, PROPSTACK_HANDOVER_BONUS_USER_FIELD),
+    referral_first_contact_on: referralFirstContactOn(unit),
     broker_external_id: unit.broker_id ? String(unit.broker_id) : null,
     broker_name: brokerName(unit),
     broker_email: text(unit.broker?.email),
