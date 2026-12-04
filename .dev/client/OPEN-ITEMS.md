@@ -381,6 +381,26 @@ when Lexware rejects the combination, surface the rejection rather than guessing
 Source: .dev/client/conversation/2026-12-01-1205-client.md
 Status: new
 
+## 2026-12-03, ASK, build the filing end to end (SharePoint folder structure)
+Fabian (section D), the top priority on his own ordered list (section K #1): root folder
+`Immobilien van Oepen_ADMIN_BUCHHALTUNG`, two branches by document direction
+(`01_RECHNUNGEN_EINNAHMEN`/`02_RECHNUNGEN_AUSGABEN`), year then `MM_YYYY` month folders below
+each, missing folders created automatically. Filing date is the document date, never the payment
+or processing date. Direction derived from the document type, never from who created it (the
+referrer credit note is the one exception: incoming despite the Hub creating it).
+
+Investigated 2026-12-03: the year/month folder-building mechanism already exists in book-keeping
+(`channel_root_by_year_and_month` in `adapters/outbound/filing_targets.py`), already matches the
+`MM_YYYY` shape, and the admin-ui already has a complete "file a copy into Microsoft 365" flow
+with its own filing-only credentials, tested live and working. What's missing: a 4th folder level
+for the direction branch (today's mechanism only does root -> year -> month), the
+direction-from-document-type logic (nothing derives this today; the AI's own `richtung` field is
+unreliable -- caught it misfiring on 5 real documents during this same session), and the actual
+SharePoint site/folder, which is blocked -- see the "run the SharePoint site listing" entry below,
+confirmed today as reaching only a personal OneDrive, no site.
+Source: .dev/client/conversation/2026-12-03-1053-client-van-Oepen-03.12.2026.rtf
+Status: open, blocked on the SharePoint site/grant below
+
 ## 2026-12-01, ASK, run the SharePoint site listing once Microsoft credentials land
 Robin created the app registration; the three credential values are coming via 1Password (not
 Slack). Fabian's follow-up removes the earlier "folder path" blocker: no path is needed from
@@ -391,10 +411,19 @@ that list. Two things to watch, per Fabian: the picker skips personal OneDrive
 (`site.webUrl?.includes("/personal/")`), so if the client actually means Robin's personal
 OneDrive rather than a SharePoint site, the list comes back empty and needs a conversation, not a
 fix; and the app is registered `Sites.Selected`, so an empty or very short list may mean sites
-haven't been granted to the app yet, not a bug. Blocked on the credentials arriving; nothing to
-run yet.
-Source: .dev/client/conversation/2026-12-01-1209-client.md
-Status: new
+haven't been granted to the app yet, not a bug.
+
+Run 2026-12-03, live in book-keeping's own admin-ui (tenants/vanopen/sources/email_imap, not the
+Hub's own unrelated/legacy folder picker -- that one is hardcoded to Dropbox and not the real
+mechanism). Credentials are valid: "Microsoft accepted the app." But the only folder reachable is
+"Attachments" inside buchhaltung@immobilien-vanoepen.de's own PERSONAL OneDrive -- no SharePoint
+site is listed at all. Both of Fabian's flagged risks are real at once: it's a personal OneDrive,
+and no site has been granted to the app yet either way. Per his own instruction, this is the one
+case to stop and wait on, not work around: the folder needs to move into a real SharePoint team
+library, and the app needs to be granted access to it, both on his/Robin's side.
+Source: .dev/client/conversation/2026-12-01-1209-client.md,
+.dev/client/conversation/2026-12-03-1053-client-van-Oepen-03.12.2026.rtf
+Status: open, waiting on Fabian/Robin to move the folder into a SharePoint site and grant access
 
 ## 2026-12-01, QUESTION, name the due-date case Fabian should decide
 Fabian: "You wrote that there is still no decision. From my side, E1 is decided, and
@@ -467,6 +496,9 @@ from, and not resolved by, the code-only precedent check already done 30 Novembe
 above, "realised price back to PropStack, the precedent question is resolved") -- that answered
 whether Living Immo's own code has a writeback pattern to copy (it does not), not whether the
 actual conversation with Nik has happened.
+Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
+.dev/client/conversation/2026-12-01-1205-client.md
+Status: new
 
 ## 2026-12-03, ASK, mandatory referrer-turnover question before every payout
 Fabian, relaying the tax adviser (section F.2): the only genuinely new business logic from the
@@ -509,6 +541,3 @@ actively through the DATEV interface, not by manual export as Ayla had assumed. 
 whether anything the Hub sends to Lexware could arrive twice on his side as a result.
 Source: .dev/client/conversation/2026-12-03-1053-client-van-Oepen-03.12.2026.rtf
 Status: open
-Source: .dev/client/conversation/2026-11-26-client/files/message-fabian-to-faheem-26nov2026.md,
-.dev/client/conversation/2026-12-01-1205-client.md
-Status: new

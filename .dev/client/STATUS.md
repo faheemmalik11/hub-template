@@ -384,3 +384,40 @@ Reprocessed all 35 real documents against both fixes (`bookkeeping reprocess --t
   subscription invoices, one Altruan credit note, K+K Hygiene's own invoice, one personally-named
   document, one with no payment wording of any kind) genuinely have no payment-status wording on
   them at all — correctly left for manual "Fix →" review, not a bug.
+
+## 2026-12-03, Fabian's go-live priority list read in full, filing (section D) investigated and blocked
+
+Read his 3 Dec message (section K) in full for the first time, not just the OPEN-ITEMS summary --
+it gives an explicit, ordered priority list for everything before go-live, which now supersedes
+the file-naming item as the actual top priority: filing end to end, the referral-date field, the
+referrer-turnover question, wiring the three CRM fields to payout, the
+`referrer_reduces_broker_basis` worked example, the Lexware category mapping, the open-items
+screen check, and the `notary_amount` rename, in that order. Also read both attached chart-of-
+accounts PDFs in full and confirmed directly against the real data: account 6770
+"Verkaufsprovisionen" genuinely does not exist in van Oepen's live Lexware chart (the 67xx range
+is exactly 6700/6710/6760), confirming Fabian's own finding.
+
+Investigated item 1, filing (section D), without writing any code yet. Found three genuinely
+separate filing mechanisms in book-keeping that look related but aren't: `inbox_renamer.py`
+(renames in the source drive), `EntityFolderRouter`/`drive_folder_id` (routes a move within the
+source drive into an entity subfolder), and `publishing.py`/`filing_targets.py`/`filing_binding`
+(writes a separate copy to an external destination -- this is the one Fabian means). The
+year/month folder-building logic for that third mechanism already exists
+(`channel_root_by_year_and_month`), and book-keeping's admin-ui already has a complete, working
+"file a copy into Microsoft 365" flow with its own filing-only credentials.
+
+Tested it live in that admin-ui (tenants/vanopen/sources/email_imap): the stored credentials are
+valid -- Microsoft accepts the app -- but the only folder reachable is "Attachments" inside
+buchhaltung@immobilien-vanoepen.de's own personal OneDrive. No SharePoint site is listed at all.
+This is exactly the one condition Fabian said to stop and wait on, not work around: the real
+folder needs to move into a SharePoint team library and the app needs to be granted access to it,
+both his/Robin's to arrange. Did not save any change in the admin-ui; left the source exactly as
+found (filing still off). Full detail and the exact file/function references in
+`.dev/client/OPEN-ITEMS.md`'s "build the filing end to end" and "run the SharePoint site listing"
+entries.
+
+Not yet built, waiting on that: the 4th folder level (the direction branch, on top of the
+existing year/month logic) and the direction-from-document-type logic (nothing derives this
+today; the AI's own `richtung` field is unreliable, confirmed by catching it misfiring on 5 real
+documents during this same session, fixed by re-reading those 5 documents, not reported to the
+client).
