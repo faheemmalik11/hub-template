@@ -12,6 +12,10 @@ export const PROPSTACK_PAYMENT_DUE_DATE_NOTE_FIELD = "zahlungsziel_hinweis";
 // realised price is pushed into this custom field instead. Key fixed once created there.
 export const PROPSTACK_REALISED_PRICE_FIELD = "realisierter_verkaufspreis";
 
+// The day of first contact with the referred customer, in the "Provisionsbeteiligung" custom-field
+// group alongside the tier field. Key fixed once created there, 3 December 2026.
+export const PROPSTACK_REFERRAL_FIRST_CONTACT_FIELD = "tippgeberbonus_erstkontakt";
+
 // PropStack's own web app, not the REST API: confirmed live by opening a real unit there and
 // reading the address bar.
 export function propstackUnitUrl(externalId: string): string {
@@ -80,6 +84,7 @@ export interface SyncedProperty {
   commission_note: string | null;
   payment_due_date: string | null;
   payment_due_date_note: string | null;
+  referral_first_contact_on: string | null;
   broker_external_id: string | null;
   broker_name: string | null;
   broker_email: string | null;
@@ -124,6 +129,10 @@ function customField(unit: PropstackUnit, key: string): string | null {
   return text(typeof value === "number" ? String(value) : value);
 }
 
+function referralFirstContactOn(unit: PropstackUnit): string | null {
+  return customField(unit, PROPSTACK_REFERRAL_FIRST_CONTACT_FIELD)?.slice(0, 10) ?? null;
+}
+
 function brokerName(unit: PropstackUnit): string | null {
   const broker = unit.broker;
   if (!broker) return null;
@@ -153,6 +162,7 @@ export function toSyncedProperty(unit: PropstackUnit): SyncedProperty {
     commission_note: text(unit.courtage?.value),
     payment_due_date: customField(unit, PROPSTACK_PAYMENT_DUE_DATE_FIELD)?.slice(0, 10) ?? null,
     payment_due_date_note: customField(unit, PROPSTACK_PAYMENT_DUE_DATE_NOTE_FIELD),
+    referral_first_contact_on: referralFirstContactOn(unit),
     broker_external_id: unit.broker_id ? String(unit.broker_id) : null,
     broker_name: brokerName(unit),
     broker_email: text(unit.broker?.email),

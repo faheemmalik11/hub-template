@@ -127,4 +127,18 @@ describe("property", () => {
     assert.doesNotThrow(() => toSyncedProperty(unit));
     assert.equal(toSyncedProperty(unit).payment_due_date, "20261201");
   });
+
+  test("reads the referral first-contact date from its own custom field", () => {
+    const unit: PropstackUnit = {
+      id: 47,
+      custom_fields: {
+        tippgeberbonus_erstkontakt: { value: "2027-02-14T00:00:00.000+01:00" },
+      },
+    };
+    assert.equal(toSyncedProperty(unit).referral_first_contact_on, "2027-02-14");
+  });
+
+  test("a property with no referral first-contact date maps to null", () => {
+    assert.equal(toSyncedProperty({ id: 48 }).referral_first_contact_on, null);
+  });
 });
