@@ -28,3 +28,6 @@ The file itself stays in `open-items/`, only the row moved.
 | [2026-12-01](open-items/2026-12-01-catch-all-category-6300-manual-correction-visible-flag.md) | ASK | Catch-all category 6300, with manual correction and a visible flag | done |
 | [2026-11-11](open-items/2026-11-11-rebuild-referrer-settings-as-stage-based-choice.md) | ASK | Rebuild referrer settings as a stage-based choice | done |
 | [2026-11-26/2026-12-01](open-items/2026-11-26-file-naming-in-bookkeeping.md) | ASK | File naming in bookkeeping | done |
+| [2026-12-01](open-items/2026-12-01-read-tax-rate-from-document-never-derive-from-category.md) | ASK | Read the tax rate from the document, never derive it from the category | done |
+| [2026-12-01](open-items/2026-12-01-name-the-due-date-case-fabian-should-decide.md) | QUESTION | Name the due-date case Fabian should decide | done |
+| [2026-12-03](open-items/2026-12-03-mandatory-referrer-turnover-question-before-payout.md) | ASK | Mandatory referrer-turnover question before every payout | done |

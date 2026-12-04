@@ -10,4 +10,21 @@ quantity/type of service plus the service date, the amount broken down by tax ra
 Add this as a required field on the referrer, with the two document forms behind it -- the system
 enforces the question, the client answers it.
 Source: .dev/client/conversation/2026-12-03-1053-client-van-Oepen-03.12.2026.rtf
-Status: new
+Status: done
+
+Built on `dev` and merged here: the turnover question is now a required per-bonus answer
+(`deal_referrer_bonuses.has_other_business_turnover`), enforced server-side in
+`mark_referrer_bonus_paid` so a payout cannot be marked paid while it is unanswered, surfaced in
+the UI as a blocking yes/no prompt (`DealReferrerBonusCard`). The "no" document is unchanged.
+The "yes" document is a real compliant credit note: both parties' name/address, the referrer's
+own tax number (`customers.tax_number`, new), a sequential number, the service date, and a
+tax-rate breakdown, with the word "Gutschrift" in it. See
+`.dev/plans/features/referrer-turnover-question.md` (shared, since the underlying rule is
+generic to the referrer-bonus system, not van-Oepen-specific) for the full detail and its
+`Testing` section.
+
+Three implementation details could not be settled without guessing at tax law or at van Oepen's
+own business intent, and were made as clearly-labelled, conservative placeholder choices rather
+than invented -- see the new open item
+`.dev/client/open-items/2026-12-04-confirm-three-judgment-calls-on-the-compliant-referrer-credit-note.md`
+for what needs Fabian's/the tax adviser's confirmation before the "yes" path is switched on.
