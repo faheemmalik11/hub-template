@@ -42,10 +42,12 @@ dozens of route errors on a fresh worktree. Start `npm run dev` once; the errors
 ## 2. Scaffold this branch's own tracking
 
 See the **client-branches** skill for the exact shape: `.dev/client/` holds this engagement's own
-`STATUS.md`, `DECISIONS.md`, `OPEN-ITEMS.md` and their archives (tracked), plus `conversation/`,
-`plans/features/`, `daily-reports/`, `history/` (gitignored by the rule already on `dev`, nothing to add
-per client). Copy the shape from `/home/faheemmalik/projects/claude-guide/.dev/` or from
-van-oepen's own `.dev/client/`, with empty/placeholder content, not another client's real entries.
+`STATUS.md`, `DECISIONS.md`, `OPEN-ITEMS.md` and `OPEN-ITEMS-ARCHIVE.md` plus the `decisions/`,
+`open-items/` and `status/` folders they index (all tracked, one file per decision/item/session),
+plus `conversation/`, `plans/features/`, `daily-reports/`, `history/` (gitignored by the rule
+already on `dev`, nothing to add per client). Copy the shape from
+`/home/faheemmalik/projects/claude-guide/.dev/` or from van-oepen's own `.dev/client/`, with
+empty/placeholder content, not another client's real entries.
 
 If the client is being moved from an existing cloned repo and brings real planning material with
 them (credentials, supplier data, call notes), file it into `.dev/client/conversation/` or
