@@ -254,16 +254,21 @@ above, not repeated here.
 
 ## Session start
 
-Read `.dev/STATUS.md`, `.dev/DECISIONS.md`, and the `new` or `open` items in `.dev/OPEN-ITEMS.md`
-before starting work on the shared checkout. On a client branch, read the equivalent files under
-`.dev/client/` instead, see **client-branches**. Verify claims against the actual code, do not
-trust these files blindly, they can go stale between sessions.
+Read `.dev/STATUS.md` in full, it is always short, the current snapshot only. Read
+`.dev/DECISIONS.md` in full, it is an index, one row per file in `.dev/decisions/`. Read the
+`new`/`open`/`deferred` rows in `.dev/OPEN-ITEMS.md`'s index, it is an index too, one row per
+file in `.dev/open-items/`. Open a specific decision's or item's own file only when its full
+detail is actually needed. On a client branch, read the equivalent files under `.dev/client/`
+instead, see **client-branches**. Verify claims against the actual code, do not trust these
+files blindly, they can go stale between sessions.
 
 ## Decisions
 
 Before making an architectural or product choice that is not obvious from the code, check
-`.dev/DECISIONS.md` first (or `.dev/client/DECISIONS.md` on a client branch), it may already be
-settled. After making one, add an entry there.
+`.dev/DECISIONS.md`'s index first (or `.dev/client/DECISIONS.md` on a client branch), it may
+already be settled. After making one, write a new file in `.dev/decisions/` (see
+`.dev/decisions/README.md` for the shape) and add its row to the index. Never edit an existing
+decision file, a changed decision supersedes it with a new one.
 
 ## New features (IMPORTANT)
 
@@ -312,9 +317,12 @@ just made concrete per area instead of left general.
 
 ## End of session
 
-Update `.dev/STATUS.md` with what changed (or `.dev/client/STATUS.md` on a client branch). For
-anything just finished, confirm its plan file has `Testing` filled in before marking it done.
-Move anything resolved in `OPEN-ITEMS.md` to `OPEN-ITEMS-ARCHIVE.md`.
+Write what changed this session to `.dev/status/YYYY-MM-DD.md` (or `.dev/client/status/` on a
+client branch; a second session the same day gets `-2`, `-3`, and so on), then overwrite
+`.dev/STATUS.md` with the new current snapshot, it is never appended to. For anything just
+finished, confirm its plan file has `Testing` filled in before marking it done. Move the row of
+anything resolved in `OPEN-ITEMS.md` to `OPEN-ITEMS-ARCHIVE.md`, the item's own file stays in
+`.dev/open-items/`, only the row moves.
 
 ## Data layer
 
