@@ -114,6 +114,10 @@ type GForm = {
   filingFolder: string;
   /** The overhead cost centre as typed. A string so an empty field means "no number". */
   overhead: string;
+  addressStreet: string;
+  addressZip: string;
+  addressCity: string;
+  addressCountryCode: string;
 };
 
 function gFormFrom(g: Company): GForm {
@@ -126,6 +130,10 @@ function gFormFrom(g: Company): GForm {
     bookingBasis: g.booking_basis ?? "payment_date",
     filingFolder: g.filing_folder ?? "",
     overhead: g.overhead_cost_centre != null ? String(g.overhead_cost_centre) : "",
+    addressStreet: g.address_street ?? "",
+    addressZip: g.address_zip ?? "",
+    addressCity: g.address_city ?? "",
+    addressCountryCode: g.address_country_code ?? "",
   };
 }
 
@@ -371,6 +379,14 @@ function CompanyDetailPage() {
           : t("companies.detail.field.overheadCentreMissing"),
     },
     { label: t("companies.detail.field.folder"), value: filingPath, wide: true },
+    {
+      label: t("companies.detail.field.addressStreet"),
+      value:
+        g.address_street && g.address_zip && g.address_city
+          ? `${g.address_street}, ${g.address_zip} ${g.address_city}`
+          : null,
+      wide: true,
+    },
     { label: t("companies.detail.field.created"), value: formatDate(g.created_at) },
     {
       label: t("companies.detail.field.updated"),
@@ -407,6 +423,16 @@ function CompanyDetailPage() {
     const overheadNumber = overhead === "" ? null : Number(overhead);
     if (overheadNumber !== (g.overhead_cost_centre ?? null)) {
       changes.overhead_cost_centre = overheadNumber;
+    }
+    const addressStreet = f.addressStreet.trim() || null;
+    if (addressStreet !== (g.address_street ?? null)) changes.address_street = addressStreet;
+    const addressZip = f.addressZip.trim() || null;
+    if (addressZip !== (g.address_zip ?? null)) changes.address_zip = addressZip;
+    const addressCity = f.addressCity.trim() || null;
+    if (addressCity !== (g.address_city ?? null)) changes.address_city = addressCity;
+    const addressCountryCode = f.addressCountryCode.trim() || null;
+    if (addressCountryCode !== (g.address_country_code ?? null)) {
+      changes.address_country_code = addressCountryCode;
     }
     // Same shared schema as the create dialog, so both ask for exactly the same thing and both
     // can point at the offending field instead of firing one toast that names every problem.
@@ -1065,6 +1091,44 @@ function CompanyDetailPage() {
               />
               <p className="text-xs text-muted-foreground">
                 {t("companies.detail.field.folderHint")}
+              </p>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">
+                {t("companies.detail.field.addressStreet")}
+              </Label>
+              <Input
+                value={f.addressStreet}
+                onChange={(e) => setF("addressStreet", e.target.value)}
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">
+                  {t("companies.detail.field.addressZip")}
+                </Label>
+                <Input value={f.addressZip} onChange={(e) => setF("addressZip", e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">
+                  {t("companies.detail.field.addressCity")}
+                </Label>
+                <Input
+                  value={f.addressCity}
+                  onChange={(e) => setF("addressCity", e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">
+                {t("companies.detail.field.addressCountryCode")}
+              </Label>
+              <Input
+                value={f.addressCountryCode}
+                onChange={(e) => setF("addressCountryCode", e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("companies.detail.field.addressHint")}
               </p>
             </div>
           </div>

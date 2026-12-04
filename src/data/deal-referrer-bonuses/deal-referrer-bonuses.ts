@@ -16,10 +16,14 @@ export interface DealReferrerBonus {
   status: ReferrerBonusStatus;
   cancel_reason: string | null;
   paid_at: string | null;
+  // Whether the referrer had other business turnover of their own this year, §19 UStG. Null until
+  // answered; a payout must not be marked paid while this is still null.
+  has_other_business_turnover: boolean | null;
 }
 
 const REFERRER_BONUS_SELECT =
-  "id, deal_id, referrer_customer_id, tier, amount, earned_on, status, cancel_reason, paid_at";
+  "id, deal_id, referrer_customer_id, tier, amount, earned_on, status, cancel_reason, paid_at, " +
+  "has_other_business_turnover";
 
 export function useDealReferrerBonus(dealId: string, enabled = true) {
   return useQuery({
@@ -88,6 +92,21 @@ export function useMarkReferrerBonusAwaitingBankDetails(dealId: string) {
     mutationFn: async (id: string) => {
       const { error } = await sb.rpc("mark_referrer_bonus_awaiting_bank_details", {
         p_bonus_id: id,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () =>
+      qc.invalidateQueries({ queryKey: queryKeys.dealReferrerBonuses.forDeal(dealId) }),
+  });
+}
+
+export function useSetReferrerBonusTurnoverAnswer(dealId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { id: string; hasOtherBusinessTurnover: boolean }) => {
+      const { error } = await sb.rpc("set_referrer_bonus_turnover_answer", {
+        p_bonus_id: input.id,
+        p_has_other_business_turnover: input.hasOtherBusinessTurnover,
       });
       if (error) throw error;
     },

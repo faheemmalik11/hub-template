@@ -52,6 +52,7 @@ export function EditCustomerDialog({
   const [zip, setZip] = useState(customer.address_zip ?? "");
   const [city, setCity] = useState(customer.address_city ?? "");
   const [vatId, setVatId] = useState(customer.vat_id ?? "");
+  const [taxNumber, setTaxNumber] = useState(customer.tax_number ?? "");
   const [customerNumber, setCustomerNumber] = useState(customer.customer_number ?? "");
   const [nameError, setNameError] = useState("");
 
@@ -69,6 +70,7 @@ export function EditCustomerDialog({
     setZip(customer.address_zip ?? "");
     setCity(customer.address_city ?? "");
     setVatId(customer.vat_id ?? "");
+    setTaxNumber(customer.tax_number ?? "");
     setCustomerNumber(customer.customer_number ?? "");
     setNameError("");
   }
@@ -90,6 +92,7 @@ export function EditCustomerDialog({
         addressZip: zip.trim() || null,
         addressCity: city.trim() || null,
         vatId: vatId.trim() || null,
+        taxNumber: taxNumber.trim() || null,
         customerNumber: customerNumber.trim() || null,
       },
       {
@@ -188,11 +191,19 @@ export function EditCustomerDialog({
               <Input value={email} onChange={(e) => setEmail(e.target.value)} />
             </div>
           </div>
-          <div className="space-y-1">
-            <Label className="text-xs text-muted-foreground">
-              {t("customers.detail.field.vatId")}
-            </Label>
-            <Input value={vatId} onChange={(e) => setVatId(e.target.value)} />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">
+                {t("customers.detail.field.vatId")}
+              </Label>
+              <Input value={vatId} onChange={(e) => setVatId(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">
+                {t("customers.detail.field.taxNumber")}
+              </Label>
+              <Input value={taxNumber} onChange={(e) => setTaxNumber(e.target.value)} />
+            </div>
           </div>
         </div>
 

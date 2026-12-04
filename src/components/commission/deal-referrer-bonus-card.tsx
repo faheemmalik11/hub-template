@@ -16,6 +16,7 @@ import {
   useMarkReferrerBonusPaid,
   useOutgoingInvoices,
   useReferrerBonusTier,
+  useSetReferrerBonusTurnoverAnswer,
   useSuggestReferrerBonus,
 } from "@/data";
 import type { BonusSettings, Deal, DealStage } from "@/data";
@@ -50,6 +51,9 @@ function dealStageReached(deal: Deal, invoices: OutgoingInvoice[], stage: DealSt
   );
 }
 
+// The "yes" branch now builds a fully compliant document (line items, tax breakdown, the referrer's
+// own tax number, a sequential number), but nothing renders it as a document a referrer could
+// actually be handed -- stays off until that exists.
 const CREDIT_NOTE_CREATION_ENABLED = false;
 
 export function DealReferrerBonusCard({
@@ -69,6 +73,7 @@ export function DealReferrerBonusCard({
   const suggest = useSuggestReferrerBonus(deal.id);
   const markAwaitingBankDetails = useMarkReferrerBonusAwaitingBankDetails(deal.id);
   const markPaid = useMarkReferrerBonusPaid(deal.id);
+  const setTurnoverAnswer = useSetReferrerBonusTurnoverAnswer(deal.id);
   const cancel = useCancelReferrerBonus(deal.id);
   const invoicesQ = useOutgoingInvoices({ dealId: deal.id });
   const createCreditNote = useCreateReferrerCreditNote(deal.id);
@@ -90,6 +95,12 @@ export function DealReferrerBonusCard({
     invoicesQ.data ?? [],
     settingsQ.data.referrer_payout_timing,
   );
+  const turnoverQuestionAnswered = bonus?.has_other_business_turnover !== null;
+  const markPaidDisabledReason = !turnoverQuestionAnswered
+    ? "turnoverQuestionUnanswered"
+    : !payoutStageReached
+      ? settingsQ.data.referrer_payout_timing
+      : null;
 
   const create = () => {
     const parsedAmount = Number((amount || String(suggestedAmount)).replace(",", "."));
@@ -184,6 +195,54 @@ export function DealReferrerBonusCard({
               </Button>
             </div>
           )}
+          {bonus.status === "awaiting_bank_details" && !cancelling && !turnoverQuestionAnswered && (
+            <div className="mt-3 space-y-2 rounded-lg border border-border bg-muted/40 p-3">
+              <p className="text-sm font-medium text-foreground">
+                {t("commissionDeals.referrerBonus.turnoverQuestion")}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {t("commissionDeals.referrerBonus.turnoverQuestionHint")}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={setTurnoverAnswer.isPending}
+                  onClick={() =>
+                    setTurnoverAnswer.mutate(
+                      { id: bonus.id, hasOtherBusinessTurnover: false },
+                      {
+                        onError: (error) =>
+                          toast.error(t("commissionDeals.referrerBonus.failed"), {
+                            description: errorText(error),
+                          }),
+                      },
+                    )
+                  }
+                >
+                  {t("commissionDeals.referrerBonus.turnoverQuestionNo")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={setTurnoverAnswer.isPending}
+                  onClick={() =>
+                    setTurnoverAnswer.mutate(
+                      { id: bonus.id, hasOtherBusinessTurnover: true },
+                      {
+                        onError: (error) =>
+                          toast.error(t("commissionDeals.referrerBonus.failed"), {
+                            description: errorText(error),
+                          }),
+                      },
+                    )
+                  }
+                >
+                  {t("commissionDeals.referrerBonus.turnoverQuestionYes")}
+                </Button>
+              </div>
+            </div>
+          )}
           {bonus.status === "awaiting_bank_details" && !cancelling && (
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <Tooltip>
@@ -191,7 +250,7 @@ export function DealReferrerBonusCard({
                   <span>
                     <Button
                       size="sm"
-                      disabled={markPaid.isPending || !payoutStageReached}
+                      disabled={markPaid.isPending || !!markPaidDisabledReason}
                       onClick={() =>
                         markPaid.mutate(bonus.id, {
                           onSuccess: () =>
@@ -207,11 +266,13 @@ export function DealReferrerBonusCard({
                     </Button>
                   </span>
                 </TooltipTrigger>
-                {!payoutStageReached && (
+                {markPaidDisabledReason && (
                   <TooltipContent>
-                    {t(
-                      `commissionDeals.referrerBonus.payoutStageNotReached.${settingsQ.data.referrer_payout_timing}`,
-                    )}
+                    {markPaidDisabledReason === "turnoverQuestionUnanswered"
+                      ? t("commissionDeals.referrerBonus.turnoverQuestionRequired")
+                      : t(
+                          `commissionDeals.referrerBonus.payoutStageNotReached.${markPaidDisabledReason}`,
+                        )}
                   </TooltipContent>
                 )}
               </Tooltip>

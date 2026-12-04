@@ -3726,6 +3726,7 @@ const de = {
         city: "Ort",
         customerNumber: "Kundennummer",
         vatId: "USt-IdNr",
+        taxNumber: "Steuernummer",
         phone: "Telefon",
         email: "E-Mail",
       },
@@ -3868,6 +3869,12 @@ const de = {
         folderPlaceholder: "Kein Ordner gewählt",
         folderHint:
           "Belege dieser Gesellschaft werden hier abgelegt. Ohne Ordner wird nichts abgelegt.",
+        addressStreet: "Straße",
+        addressZip: "PLZ",
+        addressCity: "Ort",
+        addressCountryCode: "Land",
+        addressHint:
+          "Name und Anschrift dieser Gesellschaft, nötig für eine rechtskonforme Gutschrift an einen Tippgeber.",
         created: "Erstellt",
         updated: "Aktualisiert",
       },
@@ -5539,6 +5546,13 @@ const de = {
       markedAwaitingBankDetails: "Als verschickt markiert, wartet jetzt auf die Bankdaten",
       markPaid: "Als ausgezahlt markieren",
       markedPaid: "Als ausgezahlt markiert",
+      turnoverQuestion: "Hat dieser Tippgeber eigene geschäftliche Umsätze?",
+      turnoverQuestionHint:
+        "Gemeint sind eigene Umsätze über 25.000 € im Jahr oder ein Verzicht auf die Kleinunternehmerregelung (§19 UStG). Die Antwort entscheidet, welches Dokument für diese Auszahlung nötig ist.",
+      turnoverQuestionNo: "Nein",
+      turnoverQuestionYes: "Ja",
+      turnoverQuestionRequired:
+        "Bitte zuerst die Frage zu den Umsätzen des Tippgebers beantworten.",
       payoutStageNotReached: {
         notarised: "Kann erst ausgezahlt werden, sobald der Notarvertrag unterschrieben ist.",
         invoiced:
