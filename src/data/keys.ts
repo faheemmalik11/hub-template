@@ -36,6 +36,7 @@ export const queryKeys = {
     forDeal: (dealId: string) => ["deal-referrer-bonuses", "deal", dealId] as const,
     tier: (customerId: string, earnedOn: string) =>
       ["deal-referrer-bonuses", "tier", customerId, earnedOn] as const,
+    missingAddress: ["deal-referrer-bonuses", "missing-address"] as const,
   },
   invoiceMailTemplates: {
     all: ["invoice-mail-templates"] as const,

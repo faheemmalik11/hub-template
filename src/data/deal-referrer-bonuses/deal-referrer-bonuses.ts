@@ -145,6 +145,55 @@ export function useCancelReferrerBonus(dealId: string) {
   });
 }
 
+export interface ReferrerWithMissingAddress {
+  id: string;
+  name: string;
+}
+
+/**
+ * Referrers with a real (non-cancelled) bonus who have no address on file -- the Hub-side half of
+ * "take the addresses off the Lexware vouchers, and where one genuinely is not there, surface it
+ * in the Hub so Ayla fills it in while she works" (Fabian, 3 Dec, section M.2). A cancelled bonus
+ * is never paid, so its referrer is never chased here.
+ */
+export function useReferrersWithMissingAddress() {
+  return useQuery({
+    queryKey: queryKeys.dealReferrerBonuses.missingAddress,
+    staleTime: STALE,
+    queryFn: async (): Promise<ReferrerWithMissingAddress[]> => {
+      const { data: bonuses, error: bonusError } = await sb
+        .from(TABLE.dealReferrerBonuses)
+        .select("referrer_customer_id")
+        .neq("status", "cancelled");
+      if (bonusError) throw bonusError;
+      const referrerIds = [
+        ...new Set(
+          ((bonuses ?? []) as { referrer_customer_id: string }[]).map(
+            (b) => b.referrer_customer_id,
+          ),
+        ),
+      ];
+      if (referrerIds.length === 0) return [];
+
+      const { data: customers, error: customerError } = await sb
+        .from(TABLE.customers)
+        .select("id, name, address_street, address_zip, address_city")
+        .in("id", referrerIds);
+      if (customerError) throw customerError;
+      type CustomerAddressRow = {
+        id: string;
+        name: string;
+        address_street: string | null;
+        address_zip: string | null;
+        address_city: string | null;
+      };
+      return ((customers ?? []) as CustomerAddressRow[])
+        .filter((c) => !c.address_street || !c.address_zip || !c.address_city)
+        .map((c) => ({ id: c.id, name: c.name }));
+    },
+  });
+}
+
 export function useCreateReferrerCreditNote(dealId: string) {
   const qc = useQueryClient();
   return useMutation({

@@ -286,7 +286,10 @@ const DIGEST_EVENTS = ["faellig", "zuPruefen", "suggestions", "fehler", "persone
 
 const BELL_GROUPS = [
   { key: "zugewiesen", events: ["assigned", "query", "rejected", "ping"] },
-  { key: "dokumente", events: ["neu", "zuPruefen", "faellig", "suggestions", "fehler"] },
+  {
+    key: "dokumente",
+    events: ["neu", "zuPruefen", "faellig", "suggestions", "fehler", "referrerAddress"],
+  },
 ] as const;
 
 const SLACK_EVENTS = ["assigned", "query", "rejected", "ping"] as const;

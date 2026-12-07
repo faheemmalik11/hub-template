@@ -1048,6 +1048,7 @@ const de = {
       fehler: "Fehler in der Verarbeitung",
       ping: "Direkte Erinnerungen an mich",
       personen: "Offene Punkte je Person",
+      referrerAddress: "Tippgeber ohne Adresse",
     },
   },
 
@@ -1069,6 +1070,7 @@ const de = {
       processing: "Dokumentverarbeitung",
       assignment: "Zuweisung",
       setup: "Einrichtung",
+      referrerBonuses: "Tippgeber-Prämien",
     },
     action: {
       view: "Ansehen",
@@ -1099,6 +1101,8 @@ const de = {
     msg: {
       noNumber: "ohne Nummer",
       assignedOne: "Rechnung {{doc}} wurde Ihnen zugewiesen. Bitte kümmern Sie sich darum.",
+      referrerAddressMissing:
+        "Für {{name}} fehlt die Adresse. Sie wird für die Tippgeber-Gutschrift gebraucht. Bitte ergänzen.",
       new_one: "{{count}} neue Rechnung ist eingegangen. Sie kann bearbeitet werden.",
       new_other: "{{count}} neue Rechnungen sind eingegangen. Sie können bearbeitet werden.",
       query_one:
@@ -6261,7 +6265,8 @@ const de = {
     title: "Bankabgleich",
     subtitle: "Rechnungen mit Bankzahlungen abgleichen.",
     titleExternal: "Offene Posten",
-    subtitleExternal: "Was noch offen ist. Der Zahlungsstatus wird automatisch aus Lexware übernommen.",
+    subtitleExternal:
+      "Was noch offen ist. Der Zahlungsstatus wird automatisch aus Lexware übernommen.",
     subtitleMissing: "Banktransaktionen den passenden Rechnungen zuordnen.",
     noCompany: "Ohne Gesellschaft",
     filterReset: "Filter zurücksetzen",

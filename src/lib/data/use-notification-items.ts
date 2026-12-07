@@ -13,6 +13,7 @@ import {
   useNotificationSettings,
   usePingsForMe,
   usePipelineHealth,
+  useReferrersWithMissingAddress,
   useSentPings,
 } from "@/data";
 import { formatDateTimeShort, formatRelativeTime } from "@/lib/data/format";
@@ -26,6 +27,8 @@ const PING_HISTORY = 5;
 // One key per assigned receipt, so the bell can link each to its own document. All of them share
 // the single "assigned" toggle on /benachrichtigungen.
 const ASSIGNED_KEY_PREFIX = "zuweisung:id:";
+// One key per referrer, same reasoning as assigned receipts above: each links to its own customer.
+const REFERRER_ADDRESS_KEY_PREFIX = "tippgeber-adresse:id:";
 
 /**
  * The one source for "what needs attention right now". The bell, the dashboard alert strip and
@@ -50,6 +53,7 @@ export function useNotificationItems(): {
   const settingsQ = useNotificationSettings(appUserId ?? null);
   const pingsQ = usePingsForMe(appUserId ?? null);
   const sentPingsQ = useSentPings(appUserId ?? null);
+  const referrerAddressQ = useReferrersWithMissingAddress();
 
   const counts = countsQ.data;
   const returned = returnedQ.data?.length ?? 0;
@@ -75,6 +79,10 @@ export function useNotificationItems(): {
   const sentPings = useMemo(
     () => (sentPingsQ.data ?? []).slice(0, PING_HISTORY),
     [sentPingsQ.data],
+  );
+  const referrersWithMissingAddress = useMemo(
+    () => referrerAddressQ.data ?? [],
+    [referrerAddressQ.data],
   );
 
   const items = useMemo<NotificationItem[]>(() => {
@@ -151,6 +159,17 @@ export function useNotificationItems(): {
         link: { to: `/incoming-invoices/${doc.id}` },
       });
     }
+    for (const referrer of referrersWithMissingAddress) {
+      all.push({
+        key: `${REFERRER_ADDRESS_KEY_PREFIX}${referrer.id}`,
+        label: t("settings.event.referrerAddress"),
+        message: t("notifications.msg.referrerAddressMissing", { name: referrer.name }),
+        count: 1,
+        tone: "warn",
+        highlight: referrer.name,
+        link: { to: `/customers/${referrer.id}` },
+      });
+    }
     for (const ping of recentPings) {
       const sender = ping.payload.from_name?.trim();
       const note = ping.payload.note?.trim();
@@ -213,9 +232,11 @@ export function useNotificationItems(): {
     return all.filter((i) => {
       const toggle = i.key.startsWith(ASSIGNED_KEY_PREFIX)
         ? "assigned"
-        : i.key.startsWith(PING_KEY_PREFIX) || i.key.startsWith(PING_SENT_PREFIX)
-          ? "ping"
-          : i.key;
+        : i.key.startsWith(REFERRER_ADDRESS_KEY_PREFIX)
+          ? "referrerAddress"
+          : i.key.startsWith(PING_KEY_PREFIX) || i.key.startsWith(PING_SENT_PREFIX)
+            ? "ping"
+            : i.key;
       return i.count > 0 && bellEvents[toggle] !== false;
     });
   }, [
@@ -226,6 +247,7 @@ export function useNotificationItems(): {
     bankQ.data,
     error,
     assigned,
+    referrersWithMissingAddress,
     recentPings,
     sentPings,
     bellEvents,
@@ -267,6 +289,11 @@ export function useNotificationItems(): {
           source: t("notifications.source.assignment"),
           action: t("notifications.action.open"),
         };
+      if (key.startsWith(REFERRER_ADDRESS_KEY_PREFIX))
+        return {
+          source: t("notifications.source.referrerBonuses"),
+          action: t("notifications.action.open"),
+        };
       if (key.startsWith(PING_SENT_PREFIX)) return { category: "info" };
       return {};
     };
@@ -282,6 +309,7 @@ export function useNotificationItems(): {
       rejectedQ.isLoading ||
       bankQ.isLoading ||
       assignedQ.isLoading ||
-      healthQ.isLoading,
+      healthQ.isLoading ||
+      referrerAddressQ.isLoading,
   };
 }
