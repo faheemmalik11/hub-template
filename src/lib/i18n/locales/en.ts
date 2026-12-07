@@ -667,11 +667,11 @@ const en = {
     count_one: "{{count}} variant",
     count_other: "{{count}} variants",
     note: {
-      gesellschaft:
+      company:
         "Name variants this company appears under on documents. The pipeline uses them to assign documents automatically.",
-      objekt:
+      property:
         "Name variants this property appears under on documents. The pipeline uses them to assign documents automatically.",
-      lieferant:
+      supplier:
         "Name variants this supplier appears under. Added automatically when two suppliers are merged.",
     },
     placeholder: "New variant …",

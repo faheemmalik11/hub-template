@@ -670,11 +670,11 @@ const de = {
     count_one: "{{count}} Variante",
     count_other: "{{count}} Varianten",
     note: {
-      gesellschaft:
+      company:
         "Namensvarianten, unter denen diese Gesellschaft auf Belegen auftaucht. Die Pipeline ordnet Belege darüber automatisch zu.",
-      objekt:
+      property:
         "Namensvarianten, unter denen dieses Objekt auf Belegen auftaucht. Die Pipeline ordnet Belege darüber automatisch zu.",
-      lieferant:
+      supplier:
         "Namensvarianten, unter denen dieser Lieferant auftritt. Wird beim Zusammenführen zweier Lieferanten automatisch ergänzt.",
     },
     placeholder: "Neue Variante …",
