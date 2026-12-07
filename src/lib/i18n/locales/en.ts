@@ -1177,6 +1177,16 @@ const en = {
         problem_other: "{{count}} companies have no DATEV address for incoming invoices yet.",
         done: "Every company can hand over to DATEV.",
       },
+      filing: {
+        title: "Invoice filing",
+        action: "Set up",
+        open: "No company is set up yet. Without a company, no filing folder for outgoing invoices can be set.",
+        problem_one:
+          "{{count}} company has no filing folder for outgoing invoices yet. Invoices will not file automatically until then, please file them by hand.",
+        problem_other:
+          "{{count}} companies have no filing folder for outgoing invoices yet. Invoices will not file automatically until then, please file them by hand.",
+        done: "Every company has a filing folder for outgoing invoices.",
+      },
     },
   },
   onboarding: {

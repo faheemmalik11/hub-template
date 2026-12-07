@@ -1242,6 +1242,16 @@ const de = {
           "{{count}} Gesellschaften haben noch keine DATEV-Adresse für Eingangsrechnungen.",
         done: "Alle Gesellschaften können an DATEV übergeben.",
       },
+      filing: {
+        title: "Rechnungsablage",
+        action: "Einrichten",
+        open: "Noch keine Gesellschaft angelegt. Ohne Gesellschaften kann kein Ablageordner für Ausgangsrechnungen hinterlegt werden.",
+        problem_one:
+          "{{count}} Gesellschaft hat noch keinen Ablageordner für Ausgangsrechnungen. Rechnungen werden so lange nicht automatisch abgelegt, bitte manuell ablegen.",
+        problem_other:
+          "{{count}} Gesellschaften haben noch keinen Ablageordner für Ausgangsrechnungen. Rechnungen werden so lange nicht automatisch abgelegt, bitte manuell ablegen.",
+        done: "Alle Gesellschaften haben einen Ablageordner für Ausgangsrechnungen.",
+      },
     },
   },
   onboarding: {
