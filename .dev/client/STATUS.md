@@ -258,6 +258,35 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   under "Provision" on a real property (Richard-Wagner-Straße 4 / CRM-5609605). Only the
   human data-entry path changed; the sync/API side was already correct and is untouched. See
   `.dev/client/open-items/2026-12-07-propstack-commission-fields-not-visible-on-property-form.md`.
+- K.4 checked properly, not assumed: 3 of the 4 fields it names were already wired into the
+  payout before today (`commissionShareUserId`/`handoverBonusUserId` already override the
+  recipient, `referrer_tier_from_crm` already overrides the Hub's own tier count and feeds the
+  actual bonus amount, all three confirmed live in the code). Only `commission_share_model` was
+  genuinely unwired. Built narrowly scoped to that one field (not the larger
+  `commission_share_source`/CRM-change-detection architecture `propstack-seven-fields.md` section
+  4 originally proposed, which stays documented there as deferred): it now picks which of the two
+  existing payout formulas applies, falling back to the exact prior `ownLead`-based derivation
+  when unset, so no existing deal's suggestion changes. A real bug was found and fixed during
+  independent review before shipping, not after: the company-lead recipient fell back to
+  `acquiredBy` only, never `handledBy`, which the CRM override newly made reachable with
+  `acquiredBy` empty -- fixed with a regression test. Tested three ways: 23 unit tests, lint and
+  typecheck clean, and live in the browser against a real deal with a temporary test value
+  (reverted immediately after, same for the briefly-enabled `bonuses.suggest` flag used to see
+  it render). Committed on `dev` (`3069afd`), merged here (`2d79077`).
+- K.4's deferred follow-up built the same day, not left for later: an empty
+  `commission_share_user` now suppresses the share bonus entirely once a property is CRM-driven
+  (`commissionShareModel` set), instead of falling back to deriving a recipient from
+  `handledBy`/`acquiredBy` -- exactly Fabian's own 23 Nov answer, "An empty field means no share;
+  the Betreuer does not step in". A deal with no CRM signal at all (`commissionShareModel` still
+  null) is unaffected, same backward-compatible pattern as the rest of this field. The `notary`
+  (handover) bonus stays unaffected too, confirmed by a dedicated test -- it's a separate CRM
+  field for a separate bonus type. 4 new tests (27 total in `bonuses.test.ts`), lint/typecheck
+  clean, and verified live in the browser on the same real deal (property CRM-5609605,
+  `commission_share_model: "ten_percent_no_cost_deduction"`, `commission_share_user_external_id:
+  null`): "Bonuses for this sale" showed exactly 1 bonus (Handover, €500.00, Joana Rose), no Share
+  bonus. Test value and the `bonuses.suggest` flag reverted immediately after. Committed on `dev`
+  (`5c5c97e`), merged here (`476542b`). See
+  `.dev/client/open-items/2026-12-07-wire-commission-share-model-into-payout.md`.
 
 ## In progress
 
@@ -265,16 +294,28 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   -- PropStack has no field for this anywhere, confirmed live across all six custom-field
   categories, not just Objekte.
 - The Hub-side outgoing-invoice filing path, Phase 1 (visibility, not the real upload) is now
-  live and verified for van Oepen -- see `.dev/plans/features/outgoing-invoice-filing.md`. Phase 2
-  (the actual SharePoint upload) still not started, blocked on the same Microsoft grant as the
-  book-keeping half.
-- The 50-document dry-run verifying `check_own_company_as_issuer`'s real effect -- not confirmed
-  finished as of this write-up.
-- Remaining K-list items genuinely blocked, not just slow: wiring the other 4 PropStack fields to
-  payout (field definitions don't exist in PropStack yet, nobody named responsible); the live
-  SharePoint filing move itself (blocked on Robin/IT adding the Microsoft permission above); the 3
-  referrer-credit-note judgment calls (need Fabian/adviser sign-off); two referrers on one
-  property (explicitly after go-live, not before).
+  live and verified for van Oepen -- see `.dev/plans/features/outgoing-invoice-filing.md`. Built
+  properly: the picker was first attempted as a plain text field, corrected after a client contact
+  pointed at a working reference already live in a sibling client's repo (`mayestate2`) and that
+  pattern was ported instead (site Combobox, then a folder tree picker inside that site's
+  document library). Two real bugs found and fixed after that: the view-mode row and the picker
+  rendered for every client regardless of the feature flag (now gated on
+  `can(PERMISSIONS.outgoingInvoicesSharepointFiling)`, same as the dashboard warning already was),
+  and the SharePoint site list's error text said only "Loading failed." (now plain language:
+  access usually isn't set up yet, an administrator needs to grant it). The company edit dialog's
+  header/footer were also fixed to stay fixed while only the body scrolls, instead of the whole
+  dialog including the Save button scrolling off screen. Committed on `dev` (`a8d6f28`), merged
+  here, pushed to origin and to the client's own deployed repo (`vanopen@9518200`). Live feature
+  flag currently `true` for van Oepen. Phase 2 (the actual SharePoint upload) still not started,
+  blocked on the same Microsoft grant as the book-keeping half.
+- The 50-document dry-run verifying `check_own_company_as_issuer`'s real effect: finished and
+  confirmed correct. 36/36 re-read, 0 failed; 4 documents carried `relevance verdict: review
+  (outgoing invoice (own company is the issuer) -- not this pipeline's job)`, exactly the
+  richtung-correction behaviour intended.
+- Remaining K-list items genuinely blocked, not just slow: the live SharePoint filing move itself
+  (blocked on Robin/IT adding the Microsoft permission above); the 3 referrer-credit-note judgment
+  calls (need Fabian/adviser sign-off); two referrers on one property (explicitly after go-live,
+  not before). K.4's field-wiring is no longer in this list, see Implemented above.
 
 ## Known issues
 
