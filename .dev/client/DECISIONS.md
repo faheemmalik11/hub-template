@@ -20,3 +20,4 @@ in sync when adding or superseding one, don't let it drift.
 | [D-012](decisions/D-012-hard-block-invoice-creation-on-a-missing-seller-due-date.md) | Hard-block invoice creation on a missing seller due date | superseded by D-013 | 2026-12-04 | Commission deals |
 | [D-013](decisions/D-013-do-not-block-invoice-creation-on-a-missing-seller-due-date.md) | Do not block invoice creation on a missing seller due date | active | 2026-12-04 | Commission deals |
 | [D-014](decisions/D-014-referrer-turnover-schema-missing-from-production-after-deploy.md) | Referrer-turnover schema was missing from production after the code deployed (found and fixed same day) | active | 2026-12-04 | Deploy process |
+| [D-015](decisions/D-015-migration-tracked-as-applied-but-ddl-never-ran-outgoing-invoice-filing-folder-id.md) | Migration tracked as applied but its DDL never ran -- outgoing_invoice_filing_folder_id (found and fixed same day) | active | 2026-12-07 | Deploy process |

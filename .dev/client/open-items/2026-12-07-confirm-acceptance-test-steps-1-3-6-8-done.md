@@ -5,4 +5,9 @@ acceptance walkthrough (incoming invoices/filing/payment numbered 1-5; sales/com
 numbered 1-3; bonuses/referrer payouts numbered 1) are already done, and asked to be told if he
 has that wrong. No file has confirmed or corrected this against the current code/data yet.
 Source: .dev/client/conversation/2026-12-03-1053-client-van-Oepen-03.12.2026.rtf
-Status: new
+
+Fabian, 7 Dec 2026 (see `.dev/client/conversation/2026-12-07-1942-client.md`): do not spend time
+on this one, he will check most of it against the database himself and name the step if anything
+comes back wrong.
+
+Status: deferred (owned by Fabian, not us)

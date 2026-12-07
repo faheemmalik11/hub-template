@@ -190,10 +190,19 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
 - Lexware push refuses a missing VAT rate instead of defaulting it (D-011); the due-date gate was
   briefly hard-blocked then correctly reverted the same day once the client's own 3 Dec decision
   was read (D-012 superseded by D-013: an invoice with no due date goes out, not blocked).
-- `bonus_settings.referrer_reduces_broker_basis` switched on live. Calculation already built and
-  unit/synthetic-tested; no real deal yet qualifies for the live worked example Fabian asked for
-  (none of the 12 real referrer deals has both an active referral and a percentage share at once)
-  -- still owed, needs his call: synthetic example or wait for a real one.
+- `bonus_settings.referrer_reduces_broker_basis` switched on live. Worked example delivered 7 Dec,
+  per Fabian's own instruction that day ("build it with sample numbers, today, don't wait for a
+  real deal"): built live on the real Hub's own sanctioned practice/demo mode (isolates demo rows
+  from real bookkeeping), a referrer on tier 2 (€1,500) and an agent on the 50% model. Written up
+  in Fabian's own wording from his 7 Dec ask ("Gross commission, Referrer fee deducted, Costs and
+  the 1,500 personnel flat rate deducted, Agent's share") using the €9,000.00 net-of-VAT figure
+  the deduction chain actually runs on (the Hub's own card calls this line "Net commission";
+  gross incl. 19% VAT is €10,710.00, which does not reconcile): Gross commission €9,000.00,
+  Referrer fee deducted -€1,500.00, Costs and the 1,500 personnel flat rate deducted -€1,500.00,
+  Agent's share (Joana Rose) €3,000.00 -- matches (9000-1500-1500)*50%=3000 exactly. All test state
+  (practice deal, referrer bonus row, `bonuses.suggest` flag, practice mode) reverted immediately
+  after. Not yet sent to Fabian -- going out as part of the end-of-day report. See
+  `.dev/client/open-items/2026-12-01-build-referrer-reduces-broker-basis-end-to-end.md`.
 - `feature_settings` `page.open_items` switched on, confirmed resolving through `live_features()`.
   Tested end to end live: both tabs render real data correctly (`v_open_items` reads
   `documents.paid_at` from Lexware's own sync, correct independent of bank sync). The screen's own
@@ -287,6 +296,24 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   bonus. Test value and the `bonuses.suggest` flag reverted immediately after. Committed on `dev`
   (`5c5c97e`), merged here (`476542b`). See
   `.dev/client/open-items/2026-12-07-wire-commission-share-model-into-payout.md`.
+- Referrer addresses on Lexware vouchers (M.2) checked properly, not assumed: live data showed 13
+  paid referrer bonuses, 12 distinct referrers, 11 with a complete address and 1 (Lukas Schneider)
+  without. Split the ask in two: the 11 existing Lexware vouchers can't be fixed from the Hub at
+  all (every referrer has `accounting_external_id = null`, no link to any Lexware voucher exists,
+  since Ayla entered them by hand) -- the handoff list of names+addresses is in
+  `.dev/client/plans/features/referrer-addresses-on-lexware-vouchers.md`. The missing one was built
+  as a real, general Hub feature: a new per-referrer notification item
+  (`useReferrersWithMissingAddress()` in `src/data/deal-referrer-bonuses/deal-referrer-bonuses.ts`,
+  wired into `useNotificationItems()`), following the bell's existing conventions exactly (same
+  per-record pattern as assigned receipts, same toggle/settings-page wiring, no new dismiss
+  mechanism since it self-clears). Tested live against real production data (Lukas Schneider's
+  real, still-empty address, no test writes needed): the notification appeared on `/notifications`
+  and linked correctly to his real customer page. Typecheck, lint, `npm run build` all clean.
+  Committed on `dev` (`63485f8`), merged into `van-oepen`, pushed to `origin/van-oepen` and
+  mirrored to the client's own deployed repo (`van-oepen-repo/main`), `9518200..01cece3`.
+  Re-verified after deploy, directly on `vanoepen.vercel.app` (not just localhost): the
+  notification, the bell dropdown, the link to Lukas Schneider's real customer page, and the new
+  "Referrer missing an address" settings toggle all confirmed live.
 
 ## In progress
 
@@ -358,3 +385,21 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   Fabian's own list: `RE202611-0188` is the already-voided TEST Seller invoice, not a new bug;
   `payment_term_label_buyer`/`_seller` are both filled live, not empty. Full write-up with every
   code excerpt: `.dev/client/history/deliverables/weekend-answers-verified.html`/`.pdf`.
+- Reconciled `.dev/client` against Fabian's 7 Dec 19:42 message and a concurrent session's own
+  commits, 7 Dec 2026 evening: several open items were stale because a session had committed
+  filing work (7 commits, 16:01-19:15) without updating tracking in the same pass -- the real
+  production company already has a SharePoint site/folder connected (not blocked on Microsoft
+  anymore), contradicting what the filing open item still said. Fixed what was still actually
+  open from his message: referrer credit note built and applied live as net-not-gross
+  (`20261207130000_referrer_credit_note_amount_is_net.sql`), company-address fields confirmed
+  editable (nothing to build), mailbox ingestion confirmed read-only (checked `book-keeping`
+  directly -- `mark_read()` never called, `on_outcome` is a deliberate no-op), the duplicate
+  "Buchhaltung" role label traced to live `public.roles` data (not a code bug -- the i18n keys
+  were already distinct) and fixed directly. Found and fixed a second recurrence of D-014's
+  pattern (migration tracked as applied but its DDL never ran): `outgoing_invoice_filing_folder_id`
+  showed "up to date" in `supabase db push --dry-run` but the column didn't exist live; recovered
+  with `migration repair --status reverted` + `db push --include-all`, now live -- see
+  [D-015](decisions/D-015-migration-tracked-as-applied-but-ddl-never-ran-outgoing-invoice-filing-folder-id.md).
+  Still open: the credit-note sequence number (owed by Fabian), commission-category mapping
+  (4560 vs 4400, waiting on the bookkeeper), the Hub's own commission-invoice filing path (not
+  built), and confirming the SharePoint connection survives `Files.ReadWrite.All` removal.

@@ -28,3 +28,11 @@ own business intent, and were made as clearly-labelled, conservative placeholder
 than invented -- see the new open item
 `.dev/client/open-items/2026-12-04-confirm-three-judgment-calls-on-the-compliant-referrer-credit-note.md`
 for what needs Fabian's/the tax adviser's confirmation before the "yes" path is switched on.
+
+Redesign decided, 7 Dec 2026, for after go-live only (see
+`.dev/client/conversation/2026-12-07-1942-client.md` point 7): the client wants the simpler flow
+of asking the turnover question once, not at every payout. Move it to the referrer: asked once
+when the referrer is created, stored on the contact, pre-filled at every payout so the bookkeeper
+only confirms. The confirmed answer still gets written per-bonus, together with its year and the
+person who confirmed it -- Fabian confirmed our per-bonus storage reasoning was right and stays,
+this only changes where the default answer comes from. Not built -- after go-live, not now.

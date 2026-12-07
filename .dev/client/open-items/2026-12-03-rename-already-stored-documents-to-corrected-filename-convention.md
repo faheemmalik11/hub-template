@@ -7,4 +7,10 @@ new code, and needs Fabian's decision first: is it wanted at all, and what happe
 that already references the old storage path (a link already sent, a copy already pushed to
 Lexware). Not built, not assumed either way.
 Source: book-keeping/.dev/plans/features/vanopen-filename-convention-sync.md
-Status: open
+
+Decided against by Fabian, 7 Dec 2026 (see `.dev/client/conversation/2026-12-07-1942-client.md`):
+not before go-live, most likely not at all. Anything already pushed to Lexware or already linked
+would point at a path that no longer exists, and the gain is cosmetic -- the Hub finds documents
+by their metadata, not their filename. The convention matters from here forward only.
+
+Status: done (decided against)

@@ -38,3 +38,15 @@ The file itself stays in `open-items/`, only the row moved.
 | [2026-12-03](open-items/2026-12-03-rename-bonus-settings-notary-amount.md) | ASK | Rename bonus_settings.notary_amount | done |
 | [2026-12-01](open-items/2026-12-01-cost-tier-year-anchor-change-referral-date-not-notary-date.md) | ASK | Cost the tier-year anchor change (referral date, not notary date) | done |
 | [2026-11-11](open-items/2026-11-11-due-date-gate-policy.md) | QUESTION | Due-date gate policy | done |
+| [2026-12-03](open-items/2026-12-03-load-lexware-posting-categories-category-account-mapping.md) | ASK | Load Lexware posting categories and fill category_account_mapping | done |
+| [2026-12-07](open-items/2026-12-07-report-microsoft-app-permissions-roles-claim.md) | ASK | Report Microsoft app permissions (roles claim) | done |
+| [2026-12-07](open-items/2026-12-07-propstack-commission-fields-not-visible-on-property-form.md) | ASK | PropStack commission fields not visible on the property form | done |
+| [2026-12-07](open-items/2026-12-07-switch-on-open-items-screen-if-nothing-missing.md) | QUESTION | Switch on the open-items screen if nothing is missing | done |
+| [2026-12-07](open-items/2026-12-07-37-of-38-documents-stuck-at-received.md) | QUESTION | 37 of 38 documents stuck at received, never moved | answered |
+| [2026-12-07](open-items/2026-12-07-wire-commission-share-model-into-payout.md) | ASK | Wire commission_share_model into the payout calculation | done |
+| [2026-12-07](open-items/2026-12-07-referrer-addresses-missing-from-lexware-vouchers.md) | ASK | Referrer addresses missing from Lexware vouchers | done |
+| [2026-12-01](open-items/2026-12-01-build-referrer-reduces-broker-basis-end-to-end.md) | ASK | Build referrer_reduces_broker_basis end to end | done |
+| [2026-12-04](open-items/2026-12-04-confirm-three-judgment-calls-on-the-compliant-referrer-credit-note.md) | QUESTION | Confirm three judgment calls on the compliant referrer credit note | answered |
+| [2026-12-03](open-items/2026-12-03-rename-already-stored-documents-to-corrected-filename-convention.md) | QUESTION | Rename already-stored documents to the corrected filename convention | done |
+| [2026-12-07](open-items/2026-12-07-missing-company-address-blocks-referrer-credit-note.md) | ASK | Missing company address blocks the referrer credit note | answered |
+| [2026-12-07](open-items/2026-12-07-role-dropdown-shows-buchhaltung-twice.md) | ASK | Role dropdown shows "Buchhaltung" twice | done |

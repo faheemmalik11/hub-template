@@ -26,4 +26,32 @@ be built and tested; all three need Fabian's or the tax adviser's explicit confi
 
 Source: this session's own build, see `.dev/plans/features/referrer-turnover-question.md`'s "Open
 questions" section for the full reasoning behind each.
-Status: new
+
+Answered by Fabian, 7 Dec 2026 (see `.dev/client/conversation/2026-12-07-1942-client.md`):
+
+1. **Sequential number.** No separate range -- the bookkeeper's existing credit-note range
+   continues without gaps. Start `referrer_credit_note_number_seq` at her next number, not 1, and
+   keep her existing format. Fabian will pull her last issued number from Lexware himself and
+   send it; do not ask the client. Implementation blocked on that number only.
+2. **Net or gross.** Build it net, not gross -- this client has full input-tax deduction, so the
+   cost to them is identical either way, and treating the tier as gross would silently cut 19%
+   off a VAT-registered referrer's payout versus a private one at the same tier. Confirmed-pending:
+   Fabian is putting it to the tax adviser, build it net now.
+3. **VAT rate.** 19% from `invoice_settings.default_vat_rate` is correct and stays -- this path
+   only applies to domestic-individual referrers, not small-business.
+
+Net/gross built and applied live, 7 Dec 2026: new migration
+`20261207130000_referrer_credit_note_amount_is_net.sql` /
+`supabase/schema/0114_referrer_credit_note_amount_is_net.sql`, `create_referrer_credit_note`
+now treats the configured `bonus_settings` tier amount as net and adds VAT on top for the gross
+total (`v_amount_net := v_bonus.amount; v_amount_gross := round(v_amount_net * (1 +
+v_vat_rate/100), 2)`), matching the same net->gross convention as
+`grossFromNetCents` in `src/kit/lib/commission/calculate.ts`. Built on `dev`, merged into
+`van-oepen`, applied to production (`supabase db push`, confirmed via the push's own success
+output). No real financial records were affected by the old math -- the only existing
+`referral_credit` rows in production are Nov-10 test/seed data (`GS-2026-PROD-TEST`), predating
+this feature. Flat "no other business turnover" document branch and all validation untouched.
+
+Status: answered and built. Only remaining blocker: the bookkeeper's next sequence number, still
+owed by Fabian (he's pulling it from Lexware himself) before
+`referrer_credit_note_number_seq` can be set to start there instead of 1.

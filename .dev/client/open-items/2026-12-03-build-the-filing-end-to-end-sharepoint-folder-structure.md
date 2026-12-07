@@ -43,6 +43,40 @@ Built since, 7 Dec 2026, checked against the real code and the live database, no
 - Not possible yet, blocked on Microsoft, not on anything left to build here: actually picking a
   real site and folder, since `/sites?search=*` still returns `403` for this app.
 Status: open
-Note: Hub-side picker is built, merged and deployed; still blocked end to end on the SharePoint
-site/grant (see the "run the SharePoint site listing" item), and on building a second filing path
-for the Hub's own commission invoices, which book-keeping's half cannot reach.
+
+Moved further, 7 Dec 2026 evening, by a concurrent session committing directly to `dev` (7 commits,
+16:01-19:15, none of which updated this file -- the exact tracking drift the task-discipline rule
+exists to catch). Checked against the real commit history and the live database just now, not
+assumed:
+- `0c67c89`: the site picker now auto-detects the one site `Sites.Selected` can actually reach
+  (root resolves the tenant's default site even though `/sites?search=*` is still `403` on this
+  permission) and offers it as a one-click suggestion instead of requiring manual typing.
+- `fc2582b`: fixed a real bug where a connect failure's error code never reached the client
+  (`createServerFn` strips a thrown `Error` to its message), so every failure showed the same
+  generic hint regardless of cause.
+- `1b73cb2`, `8aab451`, `5448b6a`, `2a7b6cf`, `82befe5`: Dropbox folder gated behind its own
+  permission, the detail card now shows the connected site name/URL as a link, loading-state and
+  copy polish.
+- **Confirmed live on production just now**: the real company (`Immobilien van Oepen GbR`,
+  `c788fe5d-0427-4527-9282-12601c4d7884`) already has a site and folder picked --
+  `outgoing_invoice_filing_site_id` set, `outgoing_invoice_filing_site_name: "Kommunikationswebsite"`,
+  `outgoing_invoice_filing_site_url: https://immobilienvanoepengbr995.sharepoint.com`,
+  `outgoing_invoice_filing_path: "Ausgangsrechnungen"`. The "all three columns null" line above is
+  now stale -- a site and folder are actually connected.
+- `outgoing_invoice_filing_folder_id` (migration 0111, committed 7 Dec 09:00): found NOT applied
+  to production despite `supabase migration list`/`db push --dry-run` both reporting it as already
+  applied -- same root cause as [[D-014-referrer-turnover-schema-missing-from-production-after-deploy]],
+  see the new [[D-015-migration-tracked-as-applied-but-ddl-never-ran-outgoing-invoice-filing-folder-id]].
+  Matches exactly what Fabian flagged in his 7 Dec 19:42 message (point 8). **Fixed and confirmed
+  live, 7 Dec 2026**: `migration repair --status reverted` then `db push --include-all`, column now
+  exists on production (confirmed by direct query, `null` on both companies as expected).
+- Still not built: the second filing path for the Hub's own commission invoices (book-keeping's
+  half only covers documents arriving through its own channels).
+- Not yet confirmed either way: whether the site connection above used the still-granted
+  `Files.ReadWrite.All`, or whether the `Sites.Selected`-only auto-detect path actually succeeded on
+  its own -- matters directly for Fabian's permission-rollback order (pick folder first, then
+  remove the broad grant, then confirm `Sites.Selected` alone still works against the stored ID).
+Status: open
+Note: filing folder for the real company is now actually connected (big step past "blocked on
+Microsoft"), and migration 0111 is now live too. Remaining: build the Hub-side commission-invoice
+filing path, and confirm the connection survives `Files.ReadWrite.All` being removed.
