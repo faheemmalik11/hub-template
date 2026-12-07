@@ -142,7 +142,7 @@ export const CHECKLIST_STEPS: ChecklistStepConfig[] = [
     key: "filing",
     visible: (d) => d.can(PERMISSIONS.outgoingInvoicesSharepointFiling) && !d.errors.filing,
     evaluate: (d) => {
-      const missing = d.companies.filter((g) => !g.outgoing_invoice_filing_folder_id).length;
+      const missing = d.companies.filter((g) => !g.outgoing_invoice_filing_binding).length;
       return {
         state: d.companies.length === 0 ? "open" : missing > 0 ? "problem" : "done",
         problemCount: missing,

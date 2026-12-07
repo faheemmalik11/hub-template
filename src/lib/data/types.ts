@@ -144,9 +144,14 @@ export interface Company {
   // Dropbox folder this company's documents are filed into (migration 20260831170000). NULL means
   // not configured; the pipeline files nothing on a guess.
   filing_folder: string | null;
-  // Where this company's own OUTGOING invoices file to, separate provider and root from
-  // filing_folder above. No picker writes this yet (20261207090000).
-  outgoing_invoice_filing_folder_id: string | null;
+  // Where this company's own OUTGOING invoices file to, in SharePoint, separate provider and
+  // root from filing_folder above (Dropbox). driveId!itemId binding, not a typed path, so a
+  // rename in SharePoint doesn't break it; the site is stored alongside since the folder list
+  // can't be reloaded without it, and the path is stored so the screen can show it without
+  // resolving the id (20261207103000).
+  outgoing_invoice_filing_site_id: string | null;
+  outgoing_invoice_filing_binding: string | null;
+  outgoing_invoice_filing_path: string | null;
   // This company's own name and address, needed as the issuer's side of a compliant referrer
   // credit note (0109_referrer_turnover_question.sql); nothing populated this before.
   address_street: string | null;
