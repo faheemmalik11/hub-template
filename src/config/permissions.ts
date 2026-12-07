@@ -98,6 +98,7 @@ export const PERMISSIONS = {
   pageDocumentTypes: "page.document_types",
   pageDocumentIntakeLog: "page.document_intake_log",
   sourcesSharepoint: "sources.sharepoint",
+  sourcesDropbox: "sources.dropbox",
   documentsVoiceDictation: "documents.voice_dictation",
   documentsVoiceSearch: "documents.voice_search",
   pageInvoiceSettings: "page.invoice_settings",
