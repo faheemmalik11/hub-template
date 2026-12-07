@@ -3893,12 +3893,19 @@ const de = {
           "Belege dieser Gesellschaft werden hier abgelegt. Ohne Ordner wird nichts abgelegt.",
         filingSite: "SharePoint-Site",
         filingRefresh: "Aktualisieren",
-        filingNoSite: "Keine Site",
-        filingSitePlaceholder: "Site wählen",
         filingLoading: "Lädt …",
         filingLoadFailed:
           "Konnte nicht geladen werden. Meist ist der Zugang zu SharePoint noch nicht eingerichtet, das muss ein Administrator freigeben.",
         filingSiteHint: "Legt fest, aus welcher Dokumentbibliothek die Ordner unten kommen.",
+        filingSiteAddressPlaceholder:
+          "Adresse der Site einfügen, zum Beispiel firma.sharepoint.com/sites/Finanzen",
+        filingConnect: "Verbinden",
+        filingChangeSite: "Site wechseln",
+        filingSiteNotFound:
+          "Unter dieser Adresse wurde keine SharePoint-Site gefunden. Bitte prüfen und erneut versuchen.",
+        filingSiteAccessDenied:
+          "Dieser Hub hat noch keinen Zugang zu dieser Site. Ein Administrator muss den Zugang zuerst freigeben.",
+        filingSiteNetworkError: "SharePoint konnte nicht erreicht werden. Bitte erneut versuchen.",
         outgoingInvoiceFilingFolder: "Ablageordner für Ausgangsrechnungen (SharePoint)",
         outgoingInvoiceFilingFolderPlaceholder: "Ordner wählen",
         outgoingInvoiceFilingFolderHint:

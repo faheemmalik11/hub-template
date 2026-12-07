@@ -3754,12 +3754,19 @@ const en = {
           "Documents for this company are filed here. Without a folder, nothing is filed.",
         filingSite: "SharePoint site",
         filingRefresh: "Refresh",
-        filingNoSite: "No site",
-        filingSitePlaceholder: "Choose a site",
         filingLoading: "Loading …",
         filingLoadFailed:
           "Could not load. Access to SharePoint is usually not set up yet, an administrator needs to grant it.",
         filingSiteHint: "Decides which document library the folders below come from.",
+        filingSiteAddressPlaceholder:
+          "Paste the site address, for example company.sharepoint.com/sites/Finance",
+        filingConnect: "Connect",
+        filingChangeSite: "Change site",
+        filingSiteNotFound:
+          "No SharePoint site was found at this address. Please check it and try again.",
+        filingSiteAccessDenied:
+          "This Hub has no access to that site yet. An administrator needs to grant access first.",
+        filingSiteNetworkError: "Could not reach SharePoint. Please try again.",
         outgoingInvoiceFilingFolder: "Outgoing-invoice filing folder (SharePoint)",
         outgoingInvoiceFilingFolderPlaceholder: "Choose a folder",
         outgoingInvoiceFilingFolderHint:

@@ -13,10 +13,6 @@ interface GraphSite {
   name?: string;
   webUrl?: string;
 }
-interface GraphSitesPage {
-  value: GraphSite[];
-  "@odata.nextLink"?: string;
-}
 interface GraphDriveItem {
   id: string;
   name: string;
@@ -26,7 +22,12 @@ interface GraphDriveItemsPage {
   value: GraphDriveItem[];
   "@odata.nextLink"?: string;
 }
+interface GraphSitesPage {
+  value: GraphSite[];
+  "@odata.nextLink"?: string;
+}
 
+// Used by the inbox's SharePoint search panel, which needs Sites.Read.All/ReadWrite.All to return anything.
 export async function listSharePointSites(): Promise<SharePointSite[]> {
   const token = await getGraphAccessToken();
   const out: SharePointSite[] = [];
@@ -46,6 +47,43 @@ export async function listSharePointSites(): Promise<SharePointSite[]> {
     url = page["@odata.nextLink"];
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Sites.Selected cannot search sites, confirmed live (403 on /sites?search=*); it can only resolve one already-known address.
+export async function resolveSharePointSite(address: string): Promise<SharePointSite> {
+  const trimmed = address.trim();
+  if (!trimmed) throw new Error("site-address-empty");
+
+  const withoutScheme = trimmed.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  const slash = withoutScheme.indexOf("/");
+  const hostname = slash === -1 ? withoutScheme : withoutScheme.slice(0, slash);
+  const serverRelativePath = slash === -1 ? "" : withoutScheme.slice(slash + 1);
+  const encodedPath = serverRelativePath
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+
+  const url = encodedPath
+    ? `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(hostname)}:/${encodedPath}`
+    : `https://graph.microsoft.com/v1.0/sites/${encodeURIComponent(hostname)}`;
+
+  const token = await getGraphAccessToken();
+  let response: Response;
+  try {
+    response = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
+  } catch {
+    throw new Error("site-network-error");
+  }
+  if (response.status === 404) throw new Error("site-not-found");
+  if (response.status === 403) throw new Error("site-access-denied");
+  if (!response.ok) throw new Error("site-resolve-failed");
+
+  const site = (await response.json()) as GraphSite;
+  return {
+    id: site.id,
+    name: site.displayName || site.name || site.webUrl || site.id,
+    url: site.webUrl ?? "",
+  };
 }
 
 interface GraphDrivesPage {

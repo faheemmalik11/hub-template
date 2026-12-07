@@ -1,6 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 
 import {
+  findSharePointSite,
   getSharePointFolders,
   getSharePointSites,
   searchSharePointDocuments,
@@ -8,12 +9,28 @@ import {
 
 const SHAREPOINT_STALE = 5 * 60_000;
 
+// Used by the inbox's SharePoint search panel, which needs Sites.Read.All/ReadWrite.All to return anything.
 export function useSharePointSites(enabled = true) {
   return useQuery({
     queryKey: ["sharepoint_sites"],
     staleTime: SHAREPOINT_STALE,
     enabled,
     queryFn: () => getSharePointSites(),
+  });
+}
+
+export function useFindSharePointSite() {
+  return useMutation({
+    mutationFn: (address: string) => findSharePointSite({ data: address }),
+  });
+}
+
+export function useSharePointSiteById(siteId: string | null) {
+  return useQuery({
+    queryKey: ["sharepoint_site", siteId],
+    staleTime: SHAREPOINT_STALE,
+    enabled: !!siteId,
+    queryFn: () => findSharePointSite({ data: siteId as string }),
   });
 }
 
