@@ -1025,6 +1025,7 @@ const en = {
       companies: "Companies",
       properties: "Properties",
       incomplete: "Setup",
+      filing: "Invoice filing",
     },
     markAllRead: "Mark all as read",
     markRead: "Mark as read",
@@ -1555,6 +1556,13 @@ const en = {
         label: "DATEV",
         message_one: "{{count}} company has no DATEV address for incoming invoices yet.",
         message_other: "{{count}} companies have no DATEV address for incoming invoices yet.",
+      },
+      filing: {
+        label: "Invoice filing",
+        message_one:
+          "{{count}} company has no filing folder yet. Invoices will not file automatically until then, please file them by hand.",
+        message_other:
+          "{{count}} companies have no filing folder yet. Invoices will not file automatically until then, please file them by hand.",
       },
     },
     periodShort: {

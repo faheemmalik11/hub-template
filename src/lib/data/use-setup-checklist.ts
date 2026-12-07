@@ -77,6 +77,7 @@ export function useSetupChecklist(): SetupChecklist {
         companies: companiesQ.isError,
         properties: propertiesQ.isError,
         datev: datevQ.isError,
+        filing: companiesQ.isError,
       },
       can,
     };

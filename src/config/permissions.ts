@@ -86,6 +86,7 @@ export const PERMISSIONS = {
   lexofficeInvoiceFileFetch: "lexoffice.invoice_file_fetch",
   outgoingInvoicesUpload: "outgoing_invoices.upload",
   outgoingInvoicesAccountingCheck: "outgoing_invoices.accounting_check",
+  outgoingInvoicesSharepointFiling: "outgoing_invoices.sharepoint_filing",
   propstackPaymentDueDateSync: "propstack.payment_due_date_sync",
   propstackDealValuesSync: "propstack.deal_values_sync",
   propstackUnmaintainedFields: "propstack.unmaintained_fields",
