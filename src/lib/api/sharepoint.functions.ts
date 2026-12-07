@@ -34,9 +34,10 @@ export const findSharePointSite = createServerFn({ method: "GET" })
     try {
       return await resolveSharePointSite(address);
     } catch (e) {
+      // createServerFn only ships an Error's `message` to the client (its ShallowErrorPlugin
+      // drops every other property), so the code itself has to travel as the message.
       const marker = e instanceof Error ? e.message : "";
-      const code = SITE_RESOLVE_CODES[marker] ?? "GRAPH_API_ERROR";
-      throw new AppError(errorText(e), 502, code);
+      throw new Error(SITE_RESOLVE_CODES[marker] ?? "GRAPH_API_ERROR");
     }
   });
 

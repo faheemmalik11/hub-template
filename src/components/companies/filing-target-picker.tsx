@@ -66,10 +66,16 @@ export function FilingTargetPicker({
     onBindingChange("", null);
   }
 
+  // createServerFn ships only an Error's message to the client, so the server encodes the
+  // error code as the message itself rather than a sentence (see sharepoint.functions.ts).
   const siteErrorCode = connect.isError
-    ? ((connect.error as { code?: string } | null)?.code ?? undefined)
+    ? connect.error instanceof Error
+      ? connect.error.message
+      : undefined
     : connected.isError
-      ? ((connected.error as { code?: string } | null)?.code ?? undefined)
+      ? connected.error instanceof Error
+        ? connected.error.message
+        : undefined
       : undefined;
 
   return (
