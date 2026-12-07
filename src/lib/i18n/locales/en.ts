@@ -3758,6 +3758,8 @@ const en = {
         filingLoadFailed:
           "Could not load. Access to SharePoint is usually not set up yet, an administrator needs to grant it.",
         filingSiteHint: "Decides which document library the folders below come from.",
+        filingSiteDetectedLabel: "A site already shared with this app",
+        filingUseThisSite: "Use this site",
         filingSiteAddressPlaceholder:
           "Paste the site address, for example company.sharepoint.com/sites/Finance",
         filingConnect: "Connect",
