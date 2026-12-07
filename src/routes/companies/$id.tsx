@@ -1023,7 +1023,7 @@ function CompanyDetailPage() {
           </SheetHeader>
           <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">
+              <Label>
                 {t("companies.detail.field.code")} <RequiredStern />
               </Label>
               <Input
@@ -1034,7 +1034,7 @@ function CompanyDetailPage() {
               <FieldErrorText text={error.code} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">
+              <Label>
                 {t("companies.detail.field.name")} <RequiredStern />
               </Label>
               <Input
@@ -1045,9 +1045,7 @@ function CompanyDetailPage() {
               <FieldErrorText text={error.name} />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">
-                {t("companies.detail.field.area")}
-              </Label>
+              <Label>{t("companies.detail.field.area")}</Label>
               <Select value={f.area} onValueChange={(v) => setF("area", v)}>
                 <SelectTrigger>
                   <SelectValue />
@@ -1063,9 +1061,7 @@ function CompanyDetailPage() {
                 (use-bwa-scope.ts). It has been read since migration 0041 and could until now only
                 be changed in SQL, so every company silently ran on the payment-date fallback. */}
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">
-                {t("companies.detail.field.bookingBasis")}
-              </Label>
+              <Label>{t("companies.detail.field.bookingBasis")}</Label>
               <Select
                 value={f.bookingBasis}
                 onValueChange={(v) => setF("bookingBasis", v as GForm["bookingBasis"])}
@@ -1090,9 +1086,7 @@ function CompanyDetailPage() {
                 this company. Seeded from the tax adviser's workbook and until now only changeable in
                 SQL. Updating a company is admin-only, so this field is too. */}
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">
-                {t("companies.detail.field.overheadCentre")}
-              </Label>
+              <Label>{t("companies.detail.field.overheadCentre")}</Label>
               <Input
                 inputMode="numeric"
                 value={f.overhead}
@@ -1106,9 +1100,7 @@ function CompanyDetailPage() {
               </p>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">
-                {t("companies.detail.field.folder")}
-              </Label>
+              <Label>{t("companies.detail.field.folder")}</Label>
               <FolderTreePicker
                 folders={filingFoldersQ.data}
                 value={f.filingFolder ? [f.filingFolder] : []}
@@ -1143,9 +1135,7 @@ function CompanyDetailPage() {
               </div>
             ) : null}
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">
-                {t("companies.detail.field.addressStreet")}
-              </Label>
+              <Label>{t("companies.detail.field.addressStreet")}</Label>
               <Input
                 value={f.addressStreet}
                 onChange={(e) => setF("addressStreet", e.target.value)}
@@ -1153,15 +1143,11 @@ function CompanyDetailPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">
-                  {t("companies.detail.field.addressZip")}
-                </Label>
+                <Label>{t("companies.detail.field.addressZip")}</Label>
                 <Input value={f.addressZip} onChange={(e) => setF("addressZip", e.target.value)} />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">
-                  {t("companies.detail.field.addressCity")}
-                </Label>
+                <Label>{t("companies.detail.field.addressCity")}</Label>
                 <Input
                   value={f.addressCity}
                   onChange={(e) => setF("addressCity", e.target.value)}
@@ -1169,9 +1155,7 @@ function CompanyDetailPage() {
               </div>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs text-muted-foreground">
-                {t("companies.detail.field.addressCountryCode")}
-              </Label>
+              <Label>{t("companies.detail.field.addressCountryCode")}</Label>
               <Input
                 value={f.addressCountryCode}
                 onChange={(e) => setF("addressCountryCode", e.target.value)}

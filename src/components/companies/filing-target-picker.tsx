@@ -4,7 +4,6 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { FolderTreePicker } from "@/components/inbox/folder-tree-picker";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   useFindSharePointSite,
   useSharePointFolders,
@@ -75,11 +74,11 @@ export function FilingTargetPicker({
 
   return (
     <div className={stacked ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
-      <div className="space-y-2 rounded-lg border border-border p-3">
+      <div className="space-y-2 rounded-xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-2">
-          <Label className="text-sm font-semibold text-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             {t("companies.detail.field.filingSite")}
-          </Label>
+          </h3>
           {siteId ? (
             <button
               type="button"
@@ -145,11 +144,11 @@ export function FilingTargetPicker({
         )}
       </div>
 
-      <div className="space-y-2 rounded-lg border border-border p-3">
+      <div className="space-y-2 rounded-xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-2">
-          <Label className="text-sm font-semibold text-foreground">
+          <h3 className="text-sm font-semibold text-foreground">
             {t("companies.detail.field.outgoingInvoiceFilingFolder")}
-          </Label>
+          </h3>
           <button
             type="button"
             onClick={() => folders.refetch()}
