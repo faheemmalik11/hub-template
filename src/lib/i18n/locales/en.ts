@@ -1560,9 +1560,9 @@ const en = {
       filing: {
         label: "Invoice filing",
         message_one:
-          "{{count}} company has no filing folder yet. Invoices will not file automatically until then, please file them by hand.",
+          "{{count}} company has no filing folder for outgoing invoices yet. Invoices will not file automatically until then, please file them by hand.",
         message_other:
-          "{{count}} companies have no filing folder yet. Invoices will not file automatically until then, please file them by hand.",
+          "{{count}} companies have no filing folder for outgoing invoices yet. Invoices will not file automatically until then, please file them by hand.",
       },
     },
     periodShort: {

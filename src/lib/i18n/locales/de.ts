@@ -1646,9 +1646,9 @@ const de = {
       filing: {
         label: "Rechnungsablage",
         message_one:
-          "{{count}} Gesellschaft hat noch keinen Ablageordner. Rechnungen werden so lange nicht automatisch abgelegt, bitte manuell ablegen.",
+          "{{count}} Gesellschaft hat noch keinen Ablageordner für Ausgangsrechnungen. Rechnungen werden so lange nicht automatisch abgelegt, bitte manuell ablegen.",
         message_other:
-          "{{count}} Gesellschaften haben noch keinen Ablageordner. Rechnungen werden so lange nicht automatisch abgelegt, bitte manuell ablegen.",
+          "{{count}} Gesellschaften haben noch keinen Ablageordner für Ausgangsrechnungen. Rechnungen werden so lange nicht automatisch abgelegt, bitte manuell ablegen.",
       },
     },
     periodShort: {
