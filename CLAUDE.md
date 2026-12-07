@@ -318,6 +318,13 @@ which no longer exists on disk — its content was read in full and migrated int
   `.dev/STATUS.md` without that.
 - The audience for these plans is a future Claude Code session picking up the work cold, not
   (only) the human client, write them concrete and verifiable, not just narrative.
+- Track it the moment work starts, not after: mark the task `in_progress` (the session's own task
+  list, not just `.dev/`) as soon as you begin, not retroactively when it's already done. On
+  completion, update every tracking file in the same pass, not "later": the task list, the plan's
+  `Testing` section, the item's own file in `.dev/open-items/` (or `.dev/client/open-items/` on a
+  client branch), its row moving to the archive index, and `STATUS.md`. A task sitting `pending`
+  while you're actively working it, or marked done with the tracking files still stale, is the
+  exact drift this whole convention exists to prevent.
 
 See `.dev/plans/README.md` for the full shape of each kind.
 
