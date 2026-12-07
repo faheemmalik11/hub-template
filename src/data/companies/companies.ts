@@ -79,7 +79,7 @@ export function useRestoreCompany(companyId: string) {
 
 export function useCompany(id: string) {
   return useQuery({
-    queryKey: ["gesellschaft", id],
+    queryKey: ["company", id],
     enabled: !!id,
     staleTime: STALE,
     queryFn: async (): Promise<Company | null> => {

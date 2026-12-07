@@ -149,10 +149,11 @@ function CompanyDetailPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { user, can } = useAuth();
   const companyQ = useCompany(id);
   const companyCode = companyQ.data?.code;
   const propertiesQ = useProperties();
-  const filingFoldersQ = useFilingFolders();
+  const filingFoldersQ = useFilingFolders(can(PERMISSIONS.sourcesDropbox));
   const propertyCompaniesQ = usePropertyCompanies();
   const allCompaniesQ = useCompanies();
   const updateG = useUpdateCompany(id);
@@ -161,7 +162,6 @@ function CompanyDetailPage() {
 
   const [archiveReason, setArchiveReason] = useState("");
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const { user, can } = useAuth();
   const removeProperty = useRemovePropertyCompanyLink();
   // The assignment modal, shared with the property page: add a property, or edit one row.
   const [assignmentDialog, setAssignmentDialog] = useState<{ link: PropertyCompany | null } | null>(
@@ -388,7 +388,9 @@ function CompanyDetailPage() {
           ? String(g.overhead_cost_centre)
           : t("companies.detail.field.overheadCentreMissing"),
     },
-    { label: t("companies.detail.field.folder"), value: filingPath, wide: true },
+    ...(can(PERMISSIONS.sourcesDropbox)
+      ? [{ label: t("companies.detail.field.folder"), value: filingPath, wide: true }]
+      : []),
     ...(can(PERMISSIONS.outgoingInvoicesSharepointFiling)
       ? [
           {
@@ -1099,23 +1101,25 @@ function CompanyDetailPage() {
                 {t("companies.detail.field.overheadCentreHint")}
               </p>
             </div>
-            <div className="space-y-1">
-              <Label>{t("companies.detail.field.folder")}</Label>
-              <FolderTreePicker
-                folders={filingFoldersQ.data}
-                value={f.filingFolder ? [f.filingFolder] : []}
-                onChange={(ids) => setF("filingFolder", ids[0] ?? "")}
-                multi={false}
-                placeholder={
-                  filingFoldersQ.isLoading
-                    ? t("documentSources.folder.loading")
-                    : t("companies.detail.field.folderPlaceholder")
-                }
-              />
-              <p className="text-xs text-muted-foreground">
-                {t("companies.detail.field.folderHint")}
-              </p>
-            </div>
+            {can(PERMISSIONS.sourcesDropbox) ? (
+              <div className="space-y-1">
+                <Label>{t("companies.detail.field.folder")}</Label>
+                <FolderTreePicker
+                  folders={filingFoldersQ.data}
+                  value={f.filingFolder ? [f.filingFolder] : []}
+                  onChange={(ids) => setF("filingFolder", ids[0] ?? "")}
+                  multi={false}
+                  placeholder={
+                    filingFoldersQ.isLoading
+                      ? t("documentSources.folder.loading")
+                      : t("companies.detail.field.folderPlaceholder")
+                  }
+                />
+                <p className="text-xs text-muted-foreground">
+                  {t("companies.detail.field.folderHint")}
+                </p>
+              </div>
+            ) : null}
             {can(PERMISSIONS.outgoingInvoicesSharepointFiling) ? (
               <div className="space-y-1">
                 <FilingTargetPicker
