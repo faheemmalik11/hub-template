@@ -146,7 +146,7 @@ export function SideCard({
     }
   };
 
-  const heading = (key: string) => (stepLabelSuffix ? `${t(key)} — ${stepLabelSuffix}` : t(key));
+  const heading = (key: string) => (stepLabelSuffix ? `${t(key)} (${stepLabelSuffix})` : t(key));
   const totalSharePercent =
     value.parties.length <= 1
       ? 100

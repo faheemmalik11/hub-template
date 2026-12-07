@@ -4435,6 +4435,7 @@ const de = {
       lexwareCategory: "Lexware-Kategorie",
       lexwareCategoryNone: "Keine Lexware-Kategorie ausgewählt",
       lexwareCategoryError: "Die Kategorien von Lexware konnten nicht geladen werden.",
+      lexwareCategoryRefresh: "Lexware-Kategorien aktualisieren",
     },
     block: {
       einnahmen: "Einnahmen",
@@ -4462,6 +4463,8 @@ const de = {
       created: "Kategorie angelegt.",
       saved: "Kategorie gespeichert.",
       deleted: "Kategorie gelöscht.",
+      lexwareCategoriesRefreshed: "Lexware-Kategorien aktualisiert.",
+      lexwareCategoriesRefreshFailed: "Die Lexware-Kategorien konnten nicht aktualisiert werden.",
     },
   },
   chartOfAccounts: {

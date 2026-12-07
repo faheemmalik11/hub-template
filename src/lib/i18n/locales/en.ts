@@ -4274,6 +4274,7 @@ const en = {
       lexwareCategory: "Lexware category",
       lexwareCategoryNone: "No Lexware category selected",
       lexwareCategoryError: "Could not load the categories from Lexware.",
+      lexwareCategoryRefresh: "Refresh Lexware categories",
     },
     block: {
       einnahmen: "Income",
@@ -4301,6 +4302,8 @@ const en = {
       created: "Category created.",
       saved: "Category saved.",
       deleted: "Category deleted.",
+      lexwareCategoriesRefreshed: "Lexware categories refreshed.",
+      lexwareCategoriesRefreshFailed: "Could not refresh the Lexware categories.",
     },
   },
   chartOfAccounts: {

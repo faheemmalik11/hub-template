@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Fragment, useMemo, useState } from "react";
-import { Loader2, Plus, Search, Trash2 } from "lucide-react";
+import { Loader2, Plus, RefreshCw, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -82,6 +82,7 @@ function CategoriesTab() {
   const categoriesQ = useCostAnalysisCategories();
   const categories = useMemo(() => categoriesQ.data ?? [], [categoriesQ.data]);
   const lexofficeDocumentSyncOn = useFeature(PERMISSIONS.lexofficeDocumentSync);
+  const lexofficeCategoriesQ = useLexofficeCategories(lexofficeDocumentSyncOn);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const coarse = useMemo(
@@ -147,7 +148,31 @@ function CategoriesTab() {
             className="pl-9"
           />
         </div>
-        <NewCategoryDialog categories={categories} />
+        <div className="flex items-center gap-2">
+          {lexofficeDocumentSyncOn && (
+            <Button
+              type="button"
+              variant="outline"
+              disabled={lexofficeCategoriesQ.isFetching}
+              onClick={async () => {
+                const result = await lexofficeCategoriesQ.refetch();
+                if (result.error) {
+                  toast.error(t("categories.toast.lexwareCategoriesRefreshFailed"), {
+                    description: errorText(result.error),
+                  });
+                } else {
+                  toast.success(t("categories.toast.lexwareCategoriesRefreshed"));
+                }
+              }}
+            >
+              <RefreshCw
+                className={cn("size-4", lexofficeCategoriesQ.isFetching && "animate-spin")}
+              />
+              {t("categories.field.lexwareCategoryRefresh")}
+            </Button>
+          )}
+          <NewCategoryDialog categories={categories} />
+        </div>
       </div>
 
       {categoriesQ.isError ? (
