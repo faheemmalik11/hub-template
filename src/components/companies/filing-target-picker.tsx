@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { FolderTreePicker } from "@/components/inbox/folder-tree-picker";
@@ -52,7 +52,7 @@ export function FilingTargetPicker({
   const trimmedDraft = addressDraft.trim();
 
   function tryConnect() {
-    if (!trimmedDraft || disabled) return;
+    if (!trimmedDraft || disabled || connect.isPending) return;
     connect.mutate(trimmedDraft, {
       onSuccess: (site) => {
         onSiteChange(site.id);
@@ -75,9 +75,11 @@ export function FilingTargetPicker({
 
   return (
     <div className={stacked ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
-      <div className="space-y-1.5">
+      <div className="space-y-2 rounded-lg border border-border p-3">
         <div className="flex items-center justify-between gap-2">
-          <Label>{t("companies.detail.field.filingSite")}</Label>
+          <Label className="text-sm font-semibold text-foreground">
+            {t("companies.detail.field.filingSite")}
+          </Label>
           {siteId ? (
             <button
               type="button"
@@ -93,7 +95,7 @@ export function FilingTargetPicker({
 
         {siteId && connectedName ? (
           <div className="space-y-1.5">
-            <p className="truncate rounded-md border border-border bg-muted/50 px-3 py-2 text-sm">
+            <p className="truncate rounded-md border border-border bg-muted/50 px-3 py-2 text-sm font-medium">
               {connectedName}
             </p>
             <Button
@@ -118,7 +120,7 @@ export function FilingTargetPicker({
                 }
               }}
               placeholder={t("companies.detail.field.filingSiteAddressPlaceholder")}
-              disabled={disabled}
+              disabled={disabled || connect.isPending}
             />
             <Button
               type="button"
@@ -126,6 +128,7 @@ export function FilingTargetPicker({
               disabled={disabled || !trimmedDraft || connect.isPending}
               onClick={tryConnect}
             >
+              {connect.isPending && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
               {connect.isPending
                 ? t("companies.detail.field.filingLoading")
                 : t("companies.detail.field.filingConnect")}
@@ -142,9 +145,11 @@ export function FilingTargetPicker({
         )}
       </div>
 
-      <div className="space-y-1.5">
+      <div className="space-y-2 rounded-lg border border-border p-3">
         <div className="flex items-center justify-between gap-2">
-          <Label>{t("companies.detail.field.outgoingInvoiceFilingFolder")}</Label>
+          <Label className="text-sm font-semibold text-foreground">
+            {t("companies.detail.field.outgoingInvoiceFilingFolder")}
+          </Label>
           <button
             type="button"
             onClick={() => folders.refetch()}
@@ -165,7 +170,7 @@ export function FilingTargetPicker({
           }}
           placeholder={
             !siteId
-              ? t("companies.detail.field.filingSiteAddressPlaceholder")
+              ? t("companies.detail.field.outgoingInvoiceFilingFolderNoSite")
               : folders.isLoading
                 ? t("companies.detail.field.filingLoading")
                 : t("companies.detail.field.outgoingInvoiceFilingFolderPlaceholder")

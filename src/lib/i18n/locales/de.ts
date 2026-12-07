@@ -3908,6 +3908,7 @@ const de = {
         filingSiteNetworkError: "SharePoint konnte nicht erreicht werden. Bitte erneut versuchen.",
         outgoingInvoiceFilingFolder: "Ablageordner für Ausgangsrechnungen (SharePoint)",
         outgoingInvoiceFilingFolderPlaceholder: "Ordner wählen",
+        outgoingInvoiceFilingFolderNoSite: "Erst eine SharePoint-Site verbinden",
         outgoingInvoiceFilingFolderHint:
           "Ausgangsrechnungen werden hier abgelegt, getrennt vom Dropbox-Ordner oben. Ohne Ordner werden sie nicht automatisch abgelegt, bitte von Hand ablegen.",
         addressStreet: "Straße",
