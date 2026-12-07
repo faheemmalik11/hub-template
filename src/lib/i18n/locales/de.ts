@@ -1088,6 +1088,7 @@ const de = {
       companies: "Gesellschaften",
       properties: "Objekte",
       incomplete: "Einrichtung",
+      filing: "Rechnungsablage",
     },
     markAllRead: "Alle als gelesen markieren",
     markRead: "Als gelesen markieren",
@@ -1641,6 +1642,13 @@ const de = {
         message_one: "{{count}} Gesellschaft hat noch keine DATEV-Adresse für Eingangsrechnungen.",
         message_other:
           "{{count}} Gesellschaften haben noch keine DATEV-Adresse für Eingangsrechnungen.",
+      },
+      filing: {
+        label: "Rechnungsablage",
+        message_one:
+          "{{count}} Gesellschaft hat noch keinen Ablageordner. Rechnungen werden so lange nicht automatisch abgelegt, bitte manuell ablegen.",
+        message_other:
+          "{{count}} Gesellschaften haben noch keinen Ablageordner. Rechnungen werden so lange nicht automatisch abgelegt, bitte manuell ablegen.",
       },
     },
     periodShort: {

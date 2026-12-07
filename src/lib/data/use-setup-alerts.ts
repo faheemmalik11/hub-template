@@ -48,6 +48,12 @@ export function useSetupAlerts(): { items: NotificationItem[]; dismiss: () => vo
           count: step.problemCount,
           link: { to: "/datev-handover" },
         });
+      } else if (step.key === "filing") {
+        result.push({
+          key: "filing",
+          count: step.problemCount,
+          link: { to: "/companies" },
+        });
       }
     }
     if (checklist.openCount > 0) {

@@ -2,7 +2,7 @@ import type { BankConnection, DatevRoute, Company, Property } from "@/lib/data/t
 import type { SourceView } from "@/lib/data/channel-sources";
 import { PERMISSIONS, type PermissionKey } from "@/config/permissions";
 
-export type SetupStepKey = "mailbox" | "bank" | "companies" | "properties" | "datev";
+export type SetupStepKey = "mailbox" | "bank" | "companies" | "properties" | "datev" | "filing";
 export type SetupStepState = "done" | "open" | "problem";
 
 export interface ChecklistStepResult {
@@ -137,6 +137,19 @@ export const CHECKLIST_STEPS: ChecklistStepConfig[] = [
       };
     },
     link: () => ({ to: "/datev-handover", search: { focus: "list" } }),
+  },
+  {
+    key: "filing",
+    visible: (d) => d.can(PERMISSIONS.outgoingInvoicesSharepointFiling) && !d.errors.filing,
+    evaluate: (d) => {
+      const missing = d.companies.filter((g) => !g.filing_folder).length;
+      return {
+        state: d.companies.length === 0 ? "open" : missing > 0 ? "problem" : "done",
+        problemCount: missing,
+        problemKinds: missing > 0 ? ["folder"] : [],
+      };
+    },
+    link: () => ({ to: "/companies", search: { focus: "list" } }),
   },
 ];
 
