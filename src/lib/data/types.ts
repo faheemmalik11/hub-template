@@ -152,6 +152,8 @@ export interface Company {
   outgoing_invoice_filing_site_id: string | null;
   outgoing_invoice_filing_binding: string | null;
   outgoing_invoice_filing_path: string | null;
+  outgoing_invoice_filing_site_name: string | null;
+  outgoing_invoice_filing_site_url: string | null;
   // This company's own name and address, needed as the issuer's side of a compliant referrer
   // credit note (0109_referrer_turnover_question.sql); nothing populated this before.
   address_street: string | null;
