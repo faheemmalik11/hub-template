@@ -3748,6 +3748,17 @@ const en = {
         folderPlaceholder: "No folder chosen",
         folderHint:
           "Documents for this company are filed here. Without a folder, nothing is filed.",
+        filingSite: "SharePoint site",
+        filingRefresh: "Refresh",
+        filingNoSite: "No site",
+        filingSitePlaceholder: "Choose a site",
+        filingLoading: "Loading …",
+        filingLoadFailed: "Loading failed.",
+        filingSiteHint: "Decides which document library the folders below come from.",
+        outgoingInvoiceFilingFolder: "Outgoing-invoice filing folder (SharePoint)",
+        outgoingInvoiceFilingFolderPlaceholder: "Choose a folder",
+        outgoingInvoiceFilingFolderHint:
+          "Outgoing invoices file here, separate from the Dropbox folder above. Without it, they do not file automatically, please file them by hand.",
         addressStreet: "Street",
         addressZip: "ZIP",
         addressCity: "City",

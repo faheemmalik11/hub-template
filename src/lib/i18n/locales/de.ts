@@ -3887,6 +3887,17 @@ const de = {
         folderPlaceholder: "Kein Ordner gewählt",
         folderHint:
           "Belege dieser Gesellschaft werden hier abgelegt. Ohne Ordner wird nichts abgelegt.",
+        filingSite: "SharePoint-Site",
+        filingRefresh: "Aktualisieren",
+        filingNoSite: "Keine Site",
+        filingSitePlaceholder: "Site wählen",
+        filingLoading: "Lädt …",
+        filingLoadFailed: "Laden fehlgeschlagen.",
+        filingSiteHint: "Legt fest, aus welcher Dokumentbibliothek die Ordner unten kommen.",
+        outgoingInvoiceFilingFolder: "Ablageordner für Ausgangsrechnungen (SharePoint)",
+        outgoingInvoiceFilingFolderPlaceholder: "Ordner wählen",
+        outgoingInvoiceFilingFolderHint:
+          "Ausgangsrechnungen werden hier abgelegt, getrennt vom Dropbox-Ordner oben. Ohne Ordner werden sie nicht automatisch abgelegt, bitte von Hand ablegen.",
         addressStreet: "Straße",
         addressZip: "PLZ",
         addressCity: "Ort",

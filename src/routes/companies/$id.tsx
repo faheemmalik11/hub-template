@@ -93,6 +93,7 @@ import { useTranslation } from "@/lib/i18n";
 import type { Company, PropertyCompany } from "@/lib/data/types";
 import { pageTitle } from "@/config/brand";
 import { FolderTreePicker } from "@/components/inbox/folder-tree-picker";
+import { FilingTargetPicker } from "@/components/companies/filing-target-picker";
 
 export const Route = createFileRoute("/companies/$id")({
   head: () => ({ meta: [{ title: pageTitle("Gesellschaft") }] }),
@@ -112,6 +113,9 @@ type GForm = {
   area: string;
   bookingBasis: NonNullable<Company["booking_basis"]>;
   filingFolder: string;
+  outgoingInvoiceFilingSiteId: string;
+  outgoingInvoiceFilingBinding: string;
+  outgoingInvoiceFilingPath: string;
   /** The overhead cost centre as typed. A string so an empty field means "no number". */
   overhead: string;
   addressStreet: string;
@@ -129,6 +133,9 @@ function gFormFrom(g: Company): GForm {
     // the form opens showing the rule that is actually in force rather than an empty control.
     bookingBasis: g.booking_basis ?? "payment_date",
     filingFolder: g.filing_folder ?? "",
+    outgoingInvoiceFilingSiteId: g.outgoing_invoice_filing_site_id ?? "",
+    outgoingInvoiceFilingBinding: g.outgoing_invoice_filing_binding ?? "",
+    outgoingInvoiceFilingPath: g.outgoing_invoice_filing_path ?? "",
     overhead: g.overhead_cost_centre != null ? String(g.overhead_cost_centre) : "",
     addressStreet: g.address_street ?? "",
     addressZip: g.address_zip ?? "",
@@ -380,6 +387,11 @@ function CompanyDetailPage() {
     },
     { label: t("companies.detail.field.folder"), value: filingPath, wide: true },
     {
+      label: t("companies.detail.field.outgoingInvoiceFilingFolder"),
+      value: g.outgoing_invoice_filing_path,
+      wide: true,
+    },
+    {
       label: t("companies.detail.field.addressStreet"),
       value:
         g.address_street && g.address_zip && g.address_city
@@ -415,6 +427,15 @@ function CompanyDetailPage() {
       changes.booking_basis = f.bookingBasis;
     const folder = f.filingFolder.trim() || null;
     if (folder !== (g.filing_folder ?? null)) changes.filing_folder = folder;
+    const outgoingSiteId = f.outgoingInvoiceFilingSiteId.trim() || null;
+    if (outgoingSiteId !== (g.outgoing_invoice_filing_site_id ?? null))
+      changes.outgoing_invoice_filing_site_id = outgoingSiteId;
+    const outgoingBinding = f.outgoingInvoiceFilingBinding.trim() || null;
+    if (outgoingBinding !== (g.outgoing_invoice_filing_binding ?? null))
+      changes.outgoing_invoice_filing_binding = outgoingBinding;
+    const outgoingPath = f.outgoingInvoiceFilingPath.trim() || null;
+    if (outgoingPath !== (g.outgoing_invoice_filing_path ?? null))
+      changes.outgoing_invoice_filing_path = outgoingPath;
     const overhead = f.overhead.trim();
     if (overhead !== "" && !/^[1-9]\d{0,8}$/.test(overhead)) {
       setError({ overhead: t("companies.detail.field.overheadCentreInvalid") });
@@ -1092,6 +1113,22 @@ function CompanyDetailPage() {
               <p className="text-xs text-muted-foreground">
                 {t("companies.detail.field.folderHint")}
               </p>
+            </div>
+            <div className="space-y-1">
+              <FilingTargetPicker
+                siteId={f.outgoingInvoiceFilingSiteId}
+                onSiteChange={(next) => {
+                  setF("outgoingInvoiceFilingSiteId", next);
+                  setF("outgoingInvoiceFilingBinding", "");
+                  setF("outgoingInvoiceFilingPath", "");
+                }}
+                binding={f.outgoingInvoiceFilingBinding}
+                onBindingChange={(next, name) => {
+                  setF("outgoingInvoiceFilingBinding", next);
+                  setF("outgoingInvoiceFilingPath", name ?? "");
+                }}
+                stacked
+              />
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
