@@ -985,6 +985,7 @@ const en = {
       fehler: "Processing errors",
       ping: "Direct reminders to me",
       personen: "Open items for each person",
+      referrerAddress: "Referrer missing an address",
     },
   },
 
@@ -1006,6 +1007,7 @@ const en = {
       processing: "Document processing",
       assignment: "Assignment",
       setup: "Setup",
+      referrerBonuses: "Referrer bonuses",
     },
     action: {
       view: "View",
@@ -1036,6 +1038,8 @@ const en = {
     msg: {
       noNumber: "with no number",
       assignedOne: "Invoice {{doc}} was assigned to you. Please take care of it.",
+      referrerAddressMissing:
+        "{{name}} has no address on file. It is needed for the referrer credit note. Please add it.",
       new_one: "{{count}} new invoice has arrived. It is ready to be worked on.",
       new_other: "{{count}} new invoices have arrived. They are ready to be worked on.",
       query_one:
