@@ -3892,7 +3892,8 @@ const de = {
         filingNoSite: "Keine Site",
         filingSitePlaceholder: "Site wählen",
         filingLoading: "Lädt …",
-        filingLoadFailed: "Laden fehlgeschlagen.",
+        filingLoadFailed:
+          "Konnte nicht geladen werden. Meist ist der Zugang zu SharePoint noch nicht eingerichtet, das muss ein Administrator freigeben.",
         filingSiteHint: "Legt fest, aus welcher Dokumentbibliothek die Ordner unten kommen.",
         outgoingInvoiceFilingFolder: "Ablageordner für Ausgangsrechnungen (SharePoint)",
         outgoingInvoiceFilingFolderPlaceholder: "Ordner wählen",

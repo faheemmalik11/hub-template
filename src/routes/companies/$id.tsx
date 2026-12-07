@@ -92,6 +92,7 @@ import { useFetchNextSentinel } from "@/lib/use-fetch-next-sentinel";
 import { useTranslation } from "@/lib/i18n";
 import type { Company, PropertyCompany } from "@/lib/data/types";
 import { pageTitle } from "@/config/brand";
+import { PERMISSIONS } from "@/config/permissions";
 import { FolderTreePicker } from "@/components/inbox/folder-tree-picker";
 import { FilingTargetPicker } from "@/components/companies/filing-target-picker";
 
@@ -160,7 +161,7 @@ function CompanyDetailPage() {
 
   const [archiveReason, setArchiveReason] = useState("");
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const { user } = useAuth();
+  const { user, can } = useAuth();
   const removeProperty = useRemovePropertyCompanyLink();
   // The assignment modal, shared with the property page: add a property, or edit one row.
   const [assignmentDialog, setAssignmentDialog] = useState<{ link: PropertyCompany | null } | null>(
@@ -386,11 +387,15 @@ function CompanyDetailPage() {
           : t("companies.detail.field.overheadCentreMissing"),
     },
     { label: t("companies.detail.field.folder"), value: filingPath, wide: true },
-    {
-      label: t("companies.detail.field.outgoingInvoiceFilingFolder"),
-      value: g.outgoing_invoice_filing_path,
-      wide: true,
-    },
+    ...(can(PERMISSIONS.outgoingInvoicesSharepointFiling)
+      ? [
+          {
+            label: t("companies.detail.field.outgoingInvoiceFilingFolder"),
+            value: g.outgoing_invoice_filing_path,
+            wide: true,
+          },
+        ]
+      : []),
     {
       label: t("companies.detail.field.addressStreet"),
       value:
@@ -1006,12 +1011,12 @@ function CompanyDetailPage() {
       </div>
 
       <Dialog open={edit} onOpenChange={(o) => (o ? undefined : cancel())}>
-        <DialogContent>
-          <DialogHeader>
+        <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden">
+          <DialogHeader className="shrink-0">
             <DialogTitle>{t("companies.detail.editTitle")}</DialogTitle>
             <DialogDescription>{t("companies.detail.editDesc")}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-3">
+          <div className="grid min-h-0 gap-3 overflow-y-auto">
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
                 {t("companies.detail.field.code")} <RequiredStern />
@@ -1114,22 +1119,24 @@ function CompanyDetailPage() {
                 {t("companies.detail.field.folderHint")}
               </p>
             </div>
-            <div className="space-y-1">
-              <FilingTargetPicker
-                siteId={f.outgoingInvoiceFilingSiteId}
-                onSiteChange={(next) => {
-                  setF("outgoingInvoiceFilingSiteId", next);
-                  setF("outgoingInvoiceFilingBinding", "");
-                  setF("outgoingInvoiceFilingPath", "");
-                }}
-                binding={f.outgoingInvoiceFilingBinding}
-                onBindingChange={(next, name) => {
-                  setF("outgoingInvoiceFilingBinding", next);
-                  setF("outgoingInvoiceFilingPath", name ?? "");
-                }}
-                stacked
-              />
-            </div>
+            {can(PERMISSIONS.outgoingInvoicesSharepointFiling) ? (
+              <div className="space-y-1">
+                <FilingTargetPicker
+                  siteId={f.outgoingInvoiceFilingSiteId}
+                  onSiteChange={(next) => {
+                    setF("outgoingInvoiceFilingSiteId", next);
+                    setF("outgoingInvoiceFilingBinding", "");
+                    setF("outgoingInvoiceFilingPath", "");
+                  }}
+                  binding={f.outgoingInvoiceFilingBinding}
+                  onBindingChange={(next, name) => {
+                    setF("outgoingInvoiceFilingBinding", next);
+                    setF("outgoingInvoiceFilingPath", name ?? "");
+                  }}
+                  stacked
+                />
+              </div>
+            ) : null}
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
                 {t("companies.detail.field.addressStreet")}
@@ -1169,7 +1176,7 @@ function CompanyDetailPage() {
               </p>
             </div>
           </div>
-          <DialogFooter>
+          <DialogFooter className="shrink-0">
             <Button variant="outline" onClick={cancel}>
               {t("companies.detail.action.cancel")}
             </Button>
