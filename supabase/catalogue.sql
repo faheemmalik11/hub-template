@@ -105,7 +105,8 @@ on conflict (key) do update
 -- screen it never asked for just because the template moved forward. Its own insert, since
 -- default_enabled is not a column the block above sets for anything else.
 insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
-  ('page.payment_file', 'page', 'module.payments', 'menu', 'Zahlungsdatei', 'Payment file', false, 360)
+  ('page.payment_file', 'page', 'module.payments', 'menu', 'Zahlungsdatei', 'Payment file', false, 360),
+  ('page.account_mapping', 'page', 'module.master_data', 'menu', 'Kontenzuordnung', 'Account mapping', false, 455)
 on conflict (key) do update
    set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
        label_de = excluded.label_de, label_en = excluded.label_en,
@@ -484,6 +485,7 @@ insert into public.feature_requirements (feature_key, requires_key) values
   ('page.handover',          'page.incoming_invoices'),
   ('page.manual_bookings',   'page.categories'),
   ('page.assignment_rules',  'page.categories'),
+  ('page.account_mapping',   'page.categories'),
   ('documents.write',        'documents.read'),
   ('master_data.write',      'master_data.read'),
   ('invoices.approve_final', 'invoices.approve'),

@@ -5,8 +5,7 @@ import { AlertTriangle, FileText, Loader2, Sparkles, UploadCloud } from "lucide-
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
-import { MultiCombobox } from "@/components/ui/multi-combobox";
+import { Combobox } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -35,12 +34,6 @@ import { errorText } from "@/lib/data/format";
 
 const MAX_BYTES = 15 * 1024 * 1024;
 const ALLOWED = [".pdf", ".jpg", ".jpeg", ".png", ".csv", ".xlsx", ".xls"];
-
-// Deliberately not importing the route's private FISCAL_YEAR_OPTIONS: this dialog is reusable outside that route.
-const FISCAL_YEAR_OPTIONS: ComboboxOption[] = Array.from({ length: 2099 - 1999 + 1 }, (_, i) => {
-  const year = 1999 + i;
-  return { value: String(year), label: String(year) };
-});
 
 type Phase = "drop" | "analyzing" | "preview" | "error";
 
@@ -80,12 +73,10 @@ export function AiImportChartOfAccountsDialog({
   companies,
   categories,
   defaultCompanyId,
-  defaultYear,
 }: {
   companies: Company[];
   categories: CostAnalysisCategory[];
   defaultCompanyId?: string | null;
-  defaultYear?: number;
 }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -96,7 +87,6 @@ export function AiImportChartOfAccountsDialog({
   const [filename, setFilename] = useState<string | null>(null);
   const [rows, setRows] = useState<PreviewRow[]>([]);
   const [companyId, setCompanyId] = useState<string | null>(defaultCompanyId ?? null);
-  const [years, setYears] = useState<string[]>([String(defaultYear ?? new Date().getFullYear())]);
   const [saving, setSaving] = useState(false);
 
   const extract = useExtractChartOfAccounts();
@@ -180,44 +170,27 @@ export function AiImportChartOfAccountsDialog({
     if (picked) void onFilePicked(picked);
   }
 
+  const categoryById = new Map(categories.map((c) => [c.id, c]));
   const recognized = rows.filter((r) => r.categoryId);
-  const canUpload = !!companyId && years.length > 0;
+  const canUpload = !!companyId;
 
   async function save() {
-    if (!companyId || years.length === 0) return;
+    if (!companyId) return;
     const payload: CostAnalysisAccountMappingRow[] = recognized.map((r) => ({
-      account: r.account,
+      account_number: r.account,
       category_id: r.categoryId!,
+      direction: categoryById.get(r.categoryId!)!.direction,
       note: r.description ?? null,
     }));
 
     setSaving(true);
-    // Sequential, not Promise.all: a partial failure must name exactly which year broke.
-    let currentYear: string | null = null;
     try {
-      for (const yearStr of years) {
-        currentYear = yearStr;
-        await importMutation.mutateAsync({
-          fiscalYear: Number(yearStr),
-          companyId,
-          rows: payload,
-        });
-      }
-      toast.success(
-        t("chartOfAccounts.aiImport.toast.imported", {
-          count: payload.length,
-          years: years.join(", "),
-        }),
-      );
+      await importMutation.mutateAsync({ companyId, rows: payload });
+      toast.success(t("chartOfAccounts.aiImport.toast.imported", { count: payload.length }));
       setOpen(false);
       reset();
     } catch (e) {
-      toast.error(
-        t("chartOfAccounts.aiImport.toast.yearFailed", {
-          year: currentYear,
-          error: errorText(e),
-        }),
-      );
+      toast.error(t("chartOfAccounts.aiImport.toast.importFailed", { error: errorText(e) }));
     } finally {
       setSaving(false);
     }
@@ -231,7 +204,6 @@ export function AiImportChartOfAccountsDialog({
         if (o) {
           // Re-seeds on every open: the dialog doesn't remount, so a stale value would otherwise carry over.
           setCompanyId(defaultCompanyId ?? null);
-          setYears([String(defaultYear ?? new Date().getFullYear())]);
         } else {
           reset();
         }
@@ -248,23 +220,17 @@ export function AiImportChartOfAccountsDialog({
           <DialogDescription>{t("chartOfAccounts.aiImport.desc")}</DialogDescription>
         </DialogHeader>
 
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label>{t("chartOfAccounts.company")}</Label>
-            <Combobox
-              value={companyId}
-              onValueChange={setCompanyId}
-              options={companies.map((g) => ({
-                value: g.id,
-                label: `${g.code} · ${g.name}`,
-                keywords: g.name,
-              }))}
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("chartOfAccounts.aiImport.fiscalYears")}</Label>
-            <MultiCombobox values={years} onValuesChange={setYears} options={FISCAL_YEAR_OPTIONS} />
-          </div>
+        <div className="space-y-1.5">
+          <Label>{t("chartOfAccounts.company")}</Label>
+          <Combobox
+            value={companyId}
+            onValueChange={setCompanyId}
+            options={companies.map((g) => ({
+              value: g.id,
+              label: `${g.code} · ${g.name}`,
+              keywords: g.name,
+            }))}
+          />
         </div>
 
         {phase === "drop" && (
@@ -411,10 +377,7 @@ export function AiImportChartOfAccountsDialog({
             <Button onClick={save} disabled={recognized.length === 0 || saving || !canUpload}>
               {saving
                 ? t("chartOfAccounts.aiImport.saving")
-                : t("chartOfAccounts.aiImport.saveConfirm", {
-                    count: recognized.length,
-                    years: years.length,
-                  })}
+                : t("chartOfAccounts.aiImport.saveConfirm", { count: recognized.length })}
             </Button>
           </DialogFooter>
         )}

@@ -872,21 +872,23 @@ export interface CostAnalysisCategoryAlias {
   created_at: string;
 }
 
-// (fiscal_year, account) -> category_id (table bwa_account_mapping). Year-keyed because DATEV
-// rebuilds the chart of accounts every year. Seeded empty; populated via the Kontenrahmen import.
+// account_number -> category_id, per company and direction (table category_account_mapping, one
+// active row per company+category+direction, enforced by its own unique index). Not year-scoped:
+// unlike DATEV's own chart of accounts, this table tracks one ongoing mapping, not a snapshot per
+// fiscal year. Seeded empty; populated via the Kontenrahmen import.
 export interface CostAnalysisAccountMapping {
   id: string;
-  fiscal_year: number;
-  account: string;
-  company_id: string;
   category_id: string;
+  company_id: string;
+  account_number: string;
+  account_name: string | null;
+  direction: "incoming" | "outgoing";
+  is_active: boolean;
   note: string | null;
-  created_by: string | null;
+  confirmed_at: string | null;
+  confirmed_by: string | null;
   created_at: string;
   updated_at: string;
-  deleted_at: string | null;
-  deleted_by: string | null;
-  delete_reason: string | null;
 }
 
 // Approval workflow (Briefing Screen 6, migration 0035). Name-based, not tied to Supabase auth

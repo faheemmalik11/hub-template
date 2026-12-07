@@ -153,6 +153,12 @@ export const ROUTES: RouteEntry[] = [
     key: PERMISSIONS.pageCategories,
     module: PERMISSIONS.moduleMasterData,
   },
+  {
+    path: "/account-mapping",
+    labelKey: "nav.accountMapping",
+    key: PERMISSIONS.pageAccountMapping,
+    module: PERMISSIONS.moduleMasterData,
+  },
 
   {
     path: "/assignment-rules",

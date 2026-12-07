@@ -7,9 +7,11 @@ export {
   useImportCostAnalysisAccountMapping,
   useLexofficeCategories,
   useReorderCostAnalysisCategories,
+  useSetAccountMappingConfirmed,
   useSetTransactionCategory,
   useSoftDeleteCostAnalysisCategory,
   useSuggestAssignmentRules,
+  useUpdateAccountMapping,
   useUpdateCostAnalysisCategory,
 } from "./categories";
 export type {
