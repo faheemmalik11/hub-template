@@ -1,23 +1,30 @@
+import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 
-import { Combobox } from "@/components/ui/combobox";
+import { Button } from "@/components/ui/button";
 import { FolderTreePicker } from "@/components/inbox/folder-tree-picker";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useSharePointFolders, useSharePointSites } from "@/data/folders/sharepoint";
-import { cn } from "@/lib/utils";
+import {
+  useFindSharePointSite,
+  useSharePointFolders,
+  useSharePointSiteById,
+} from "@/data/folders/sharepoint";
 import { useTranslation } from "@/lib/i18n";
 
-/**
- * Pick a filing target in SharePoint: a site, then a folder inside it.
- *
- * The value is a binding, `driveId!itemId`, not a path. That is what the Graph upload call takes
- * and what the pipeline splits, and it survives someone renaming the folder in SharePoint. It
- * also names the document library, which matters because a company may end up with its own site.
- *
- * The folders are shown as the tree they are, the same way an Ablage card shows them: a document
- * library nests, and a flat list of names cannot tell two folders called "Rechnungen" apart.
- */
-const NO_SITE = "__none__";
+// Sites.Selected has no "list what I can see" endpoint, so a site is resolved by its address, not searched.
+function siteErrorKey(code: string | undefined): string {
+  switch (code) {
+    case "SITE_NOT_FOUND":
+      return "companies.detail.field.filingSiteNotFound";
+    case "SITE_ACCESS_DENIED":
+      return "companies.detail.field.filingSiteAccessDenied";
+    case "SITE_NETWORK_ERROR":
+      return "companies.detail.field.filingSiteNetworkError";
+    default:
+      return "companies.detail.field.filingLoadFailed";
+  }
+}
 
 export function FilingTargetPicker({
   siteId,
@@ -36,48 +43,98 @@ export function FilingTargetPicker({
   stacked?: boolean;
 }) {
   const { t } = useTranslation();
-  const sites = useSharePointSites(!disabled);
+  const [addressDraft, setAddressDraft] = useState("");
+  const connected = useSharePointSiteById(disabled ? null : siteId || null);
+  const connect = useFindSharePointSite();
   const folders = useSharePointFolders(disabled ? null : siteId || null);
 
+  const connectedName = connected.data?.name;
+  const trimmedDraft = addressDraft.trim();
+
+  function tryConnect() {
+    if (!trimmedDraft || disabled) return;
+    connect.mutate(trimmedDraft, {
+      onSuccess: (site) => {
+        onSiteChange(site.id);
+        onBindingChange("", null);
+        setAddressDraft("");
+      },
+    });
+  }
+
+  function changeSite() {
+    onSiteChange("");
+    onBindingChange("", null);
+  }
+
+  const siteErrorCode = connect.isError
+    ? ((connect.error as { code?: string } | null)?.code ?? undefined)
+    : connected.isError
+      ? ((connected.error as { code?: string } | null)?.code ?? undefined)
+      : undefined;
+
   return (
-    <div className={cn("grid gap-4", !stacked && "sm:grid-cols-2")}>
+    <div className={stacked ? "grid gap-4" : "grid gap-4 sm:grid-cols-2"}>
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label>{t("companies.detail.field.filingSite")}</Label>
-          <button
-            type="button"
-            onClick={() => sites.refetch()}
-            disabled={sites.isFetching}
-            className="inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <RefreshCw className={sites.isFetching ? "size-3 animate-spin" : "size-3"} />
-            {t("companies.detail.field.filingRefresh")}
-          </button>
+          {siteId ? (
+            <button
+              type="button"
+              onClick={() => connected.refetch()}
+              disabled={connected.isFetching || disabled}
+              className="inline-flex cursor-pointer items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <RefreshCw className={connected.isFetching ? "size-3 animate-spin" : "size-3"} />
+              {t("companies.detail.field.filingRefresh")}
+            </button>
+          ) : null}
         </div>
-        <Combobox
-          value={siteId}
-          onValueChange={(next) => {
-            // A folder id belongs to one library, so changing the site invalidates the binding.
-            onSiteChange(next === NO_SITE ? "" : next);
-            if (binding) onBindingChange("", null);
-          }}
-          options={[
-            { value: NO_SITE, label: t("companies.detail.field.filingNoSite") },
-            ...(sites.data ?? []).map((site) => ({
-              value: site.id,
-              label: site.name,
-              keywords: site.url,
-            })),
-          ]}
-          placeholder={
-            sites.isLoading
-              ? t("companies.detail.field.filingLoading")
-              : t("companies.detail.field.filingSitePlaceholder")
-          }
-          disabled={disabled || sites.isLoading}
-        />
-        {sites.isError ? (
-          <p className="text-xs text-destructive">{t("companies.detail.field.filingLoadFailed")}</p>
+
+        {siteId && connectedName ? (
+          <div className="space-y-1.5">
+            <p className="truncate rounded-md border border-border bg-muted/50 px-3 py-2 text-sm">
+              {connectedName}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={changeSite}
+            >
+              {t("companies.detail.field.filingChangeSite")}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <Input
+              value={addressDraft}
+              onChange={(e) => setAddressDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  tryConnect();
+                }
+              }}
+              placeholder={t("companies.detail.field.filingSiteAddressPlaceholder")}
+              disabled={disabled}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={disabled || !trimmedDraft || connect.isPending}
+              onClick={tryConnect}
+            >
+              {connect.isPending
+                ? t("companies.detail.field.filingLoading")
+                : t("companies.detail.field.filingConnect")}
+            </Button>
+          </div>
+        )}
+
+        {siteErrorCode ? (
+          <p className="text-xs text-destructive">{t(siteErrorKey(siteErrorCode))}</p>
         ) : (
           <p className="text-xs text-muted-foreground">
             {t("companies.detail.field.filingSiteHint")}
@@ -108,7 +165,7 @@ export function FilingTargetPicker({
           }}
           placeholder={
             !siteId
-              ? t("companies.detail.field.filingSitePlaceholder")
+              ? t("companies.detail.field.filingSiteAddressPlaceholder")
               : folders.isLoading
                 ? t("companies.detail.field.filingLoading")
                 : t("companies.detail.field.outgoingInvoiceFilingFolderPlaceholder")

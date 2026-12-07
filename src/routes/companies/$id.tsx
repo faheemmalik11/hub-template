@@ -39,13 +39,13 @@ import { Label } from "@/components/ui/label";
 import { FieldErrorText, RequiredStern } from "@/components/ui/form-field";
 import { fieldError, companySchema } from "@/lib/forms/company-schema";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import {
   Table,
   TableBody,
@@ -363,6 +363,8 @@ function CompanyDetailPage() {
     // Clear a field's error as soon as it is touched, rather than leaving it until the next submit.
     setError((prev) => (prev[k] ? { ...prev, [k]: "" } : prev));
   };
+  const baseline = gFormFrom(g);
+  const isDirty = (Object.keys(f) as (keyof GForm)[]).some((key) => f[key] !== baseline[key]);
 
   // Label above value, one under the other, the same list the supplier and invoice detail pages
   // read their master data from.
@@ -1010,13 +1012,16 @@ function CompanyDetailPage() {
         </div>
       </div>
 
-      <Dialog open={edit} onOpenChange={(o) => (o ? undefined : cancel())}>
-        <DialogContent className="flex max-h-[85dvh] flex-col overflow-hidden">
-          <DialogHeader className="shrink-0">
-            <DialogTitle>{t("companies.detail.editTitle")}</DialogTitle>
-            <DialogDescription>{t("companies.detail.editDesc")}</DialogDescription>
-          </DialogHeader>
-          <div className="grid min-h-0 gap-3 overflow-y-auto">
+      <Sheet open={edit} onOpenChange={(o) => (o ? undefined : cancel())}>
+        <SheetContent
+          side="right"
+          className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-xl"
+        >
+          <SheetHeader className="border-b border-border px-6 py-4">
+            <SheetTitle>{t("companies.detail.editTitle")}</SheetTitle>
+            <SheetDescription>{t("companies.detail.editDesc")}</SheetDescription>
+          </SheetHeader>
+          <div className="flex-1 space-y-3 overflow-y-auto px-6 py-4">
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
                 {t("companies.detail.field.code")} <RequiredStern />
@@ -1176,18 +1181,18 @@ function CompanyDetailPage() {
               </p>
             </div>
           </div>
-          <DialogFooter className="shrink-0">
+          <SheetFooter className="mt-auto gap-2 border-t border-border px-6 py-4">
             <Button variant="outline" onClick={cancel}>
               {t("companies.detail.action.cancel")}
             </Button>
-            <Button onClick={save} disabled={updateG.isPending}>
+            <Button onClick={save} disabled={updateG.isPending || !isDirty}>
               {updateG.isPending
                 ? t("companies.detail.action.saving")
                 : t("companies.detail.action.save")}
             </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }

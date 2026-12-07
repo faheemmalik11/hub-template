@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AppError } from "./errors";
 import {
+  resolveSharePointSite,
   listSharePointSites,
   listSharePointFolders,
   type SharePointSite,
@@ -18,6 +19,26 @@ async function callProvider<T>(fn: () => Promise<T>, code: string): Promise<T> {
     throw new AppError(errorText(e), 502, code);
   }
 }
+
+const SITE_RESOLVE_CODES: Record<string, string> = {
+  "site-address-empty": "SITE_ADDRESS_EMPTY",
+  "site-not-found": "SITE_NOT_FOUND",
+  "site-access-denied": "SITE_ACCESS_DENIED",
+  "site-network-error": "SITE_NETWORK_ERROR",
+};
+
+export const findSharePointSite = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((address: string) => address)
+  .handler(async ({ data: address }): Promise<SharePointSite> => {
+    try {
+      return await resolveSharePointSite(address);
+    } catch (e) {
+      const marker = e instanceof Error ? e.message : "";
+      const code = SITE_RESOLVE_CODES[marker] ?? "GRAPH_API_ERROR";
+      throw new AppError(errorText(e), 502, code);
+    }
+  });
 
 export const getSharePointSites = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
