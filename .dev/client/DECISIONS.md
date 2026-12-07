@@ -16,3 +16,7 @@ in sync when adding or superseding one, don't let it drift.
 | [D-008](decisions/D-008-propstack-native-realised-price-field-cannot-be-written.md) | PropStack's native Realisierter Preis field cannot be written via the API | active | 2026-11-30 | PropStack integration |
 | [D-009](decisions/D-009-propstack-dropdown-fields-return-a-number-not-a-string.md) | PropStack Dropdown/Nutzer-Dropdown custom fields return a number, not a string | active | 2026-11-30 | PropStack integration |
 | [D-010](decisions/D-010-lexware-webhook-already-registered-and-live.md) | Lexware payment/cancellation webhook already registered and live | active | 2026-11-30 | Lexware integration |
+| [D-011](decisions/D-011-refuse-a-missing-vat-rate-instead-of-defaulting-it.md) | Refuse a missing VAT rate instead of defaulting it | active | 2026-12-04 | Lexware integration |
+| [D-012](decisions/D-012-hard-block-invoice-creation-on-a-missing-seller-due-date.md) | Hard-block invoice creation on a missing seller due date | superseded by D-013 | 2026-12-04 | Commission deals |
+| [D-013](decisions/D-013-do-not-block-invoice-creation-on-a-missing-seller-due-date.md) | Do not block invoice creation on a missing seller due date | active | 2026-12-04 | Commission deals |
+| [D-014](decisions/D-014-referrer-turnover-schema-missing-from-production-after-deploy.md) | Referrer-turnover schema was missing from production after the code deployed (found and fixed same day) | active | 2026-12-04 | Deploy process |

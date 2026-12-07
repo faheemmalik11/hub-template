@@ -30,4 +30,11 @@ The file itself stays in `open-items/`, only the row moved.
 | [2026-11-26/2026-12-01](open-items/2026-11-26-file-naming-in-bookkeeping.md) | ASK | File naming in bookkeeping | done |
 | [2026-12-01](open-items/2026-12-01-read-tax-rate-from-document-never-derive-from-category.md) | ASK | Read the tax rate from the document, never derive it from the category | done |
 | [2026-12-01](open-items/2026-12-01-name-the-due-date-case-fabian-should-decide.md) | QUESTION | Name the due-date case Fabian should decide | done |
+| [2026-11-26/2026-12-01](open-items/2026-11-26-invoice-re202611-0188-no-due-date.md) | ASK | Invoice RE202611-0188 has no due date at all | done |
+| [2026-11-26/2026-12-01](open-items/2026-11-26-payment-term-labels-both-empty.md) | ASK | payment_term_label_buyer / payment_term_label_seller both empty | done |
+| [2026-11-26/2026-12-01](open-items/2026-11-26-credit-notes-due-and-paid-out-states.md) | QUESTION | Credit notes -- the "due" and "paid out" states | answered |
+| [2026-12-01](open-items/2026-12-01-lukas-schneider-about-2000-referral.md) | ASK | Lukas Schneider, about €2,000 referral | done |
 | [2026-12-03](open-items/2026-12-03-mandatory-referrer-turnover-question-before-payout.md) | ASK | Mandatory referrer-turnover question before every payout | done |
+| [2026-12-03](open-items/2026-12-03-rename-bonus-settings-notary-amount.md) | ASK | Rename bonus_settings.notary_amount | done |
+| [2026-12-01](open-items/2026-12-01-cost-tier-year-anchor-change-referral-date-not-notary-date.md) | ASK | Cost the tier-year anchor change (referral date, not notary date) | done |
+| [2026-11-11](open-items/2026-11-11-due-date-gate-policy.md) | QUESTION | Due-date gate policy | done |
