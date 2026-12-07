@@ -265,7 +265,7 @@ create policy roles_read on public.roles for select to authenticated using (true
 
 drop policy if exists roles_write on public.roles;
 create policy roles_write on public.roles for all to authenticated
-    using ((select public.is_admin())) with check ((select public.is_admin()));
+    using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists app_users_self_read on public.app_users;
 create policy app_users_self_read on public.app_users for select to authenticated
@@ -274,24 +274,24 @@ create policy app_users_self_read on public.app_users for select to authenticate
 -- Widened in 0002 to include has_permission('page.team'), once that function exists.
 drop policy if exists app_users_admin_read on public.app_users;
 create policy app_users_admin_read on public.app_users for select to authenticated
-    using ((select public.is_admin()));
+    using (public.is_admin());
 
 drop policy if exists app_users_admin_insert on public.app_users;
 create policy app_users_admin_insert on public.app_users for insert to authenticated
-    with check ((select public.is_admin()));
+    with check (public.is_admin());
 
 drop policy if exists app_users_admin_update on public.app_users;
 create policy app_users_admin_update on public.app_users for update to authenticated
-    using ((select public.is_admin())) with check ((select public.is_admin()));
+    using (public.is_admin()) with check (public.is_admin());
 
 -- Also widened in 0002, same reason.
 drop policy if exists user_company_access_read on public.user_company_access;
 create policy user_company_access_read on public.user_company_access for select to authenticated
-    using ((select public.is_admin()) or user_id = (select public.current_app_user_id()));
+    using (public.is_admin() or user_id = public.current_app_user_id());
 
 drop policy if exists user_company_access_write on public.user_company_access;
 create policy user_company_access_write on public.user_company_access for all to authenticated
-    using ((select public.is_admin())) with check ((select public.is_admin()));
+    using (public.is_admin()) with check (public.is_admin());
 
 revoke execute on function public.guard_protected_role_insert() from public;
 revoke execute on function public.guard_protected_role_insert() from anon;
@@ -582,15 +582,15 @@ create policy role_permissions_read on public.role_permissions for select to aut
 
 drop policy if exists role_permissions_write on public.role_permissions;
 create policy role_permissions_write on public.role_permissions for all to authenticated
-    using ((select public.is_admin())) with check ((select public.is_admin()));
+    using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists user_permissions_read on public.user_permissions;
 create policy user_permissions_read on public.user_permissions for select to authenticated
-    using ((select public.is_admin()) or user_id = (select public.current_app_user_id()));
+    using (public.is_admin() or user_id = public.current_app_user_id());
 
 drop policy if exists user_permissions_write on public.user_permissions;
 create policy user_permissions_write on public.user_permissions for all to authenticated
-    using ((select public.is_admin())) with check ((select public.is_admin()));
+    using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists feature_requirements_read on public.feature_requirements;
 create policy feature_requirements_read on public.feature_requirements for select to authenticated using (true);
@@ -600,7 +600,7 @@ create policy feature_settings_read on public.feature_settings for select to aut
 
 drop policy if exists feature_settings_write on public.feature_settings;
 create policy feature_settings_write on public.feature_settings for all to authenticated
-    using ((select public.is_admin())) with check ((select public.is_admin()));
+    using (public.is_admin()) with check (public.is_admin());
 
 -- Now that has_permission exists, the two identity policies from 0001 can widen.
 --
@@ -609,11 +609,11 @@ create policy feature_settings_write on public.feature_settings for all to authe
 -- that does not simply leaves reading to administering roles. No project's page name appears here.
 drop policy if exists app_users_admin_read on public.app_users;
 create policy app_users_admin_read on public.app_users for select to authenticated
-    using ((select public.is_admin()) or (select public.has_permission('users.read')));
+    using (public.is_admin() or public.has_permission('users.read'));
 
 drop policy if exists user_company_access_read on public.user_company_access;
 create policy user_company_access_read on public.user_company_access for select to authenticated
-    using ((select public.is_admin()) or (select public.has_permission('users.read')) or user_id = (select public.current_app_user_id()));
+    using (public.is_admin() or public.has_permission('users.read') or user_id = public.current_app_user_id());
 
 revoke execute on function public.guard_locked_feature() from public;
 revoke execute on function public.guard_locked_feature() from anon;
@@ -2493,28 +2493,6 @@ $$;
 revoke execute on function public.has_company_access(uuid) from public, anon;
 grant execute on function public.has_company_access(uuid) to authenticated;
 
-create or replace function public.accessible_company_ids() returns uuid[]
-language sql stable security definer set search_path to 'public'
-as $$
-  select case
-    when public.is_admin() then null
-    when not exists (
-      select 1 from public.user_company_access a
-       where a.user_id = public.current_app_user_id() and a.can_view and a.deleted_at is null
-    ) then null
-    else (
-      select coalesce(array_agg(a.company_id), '{}')
-        from public.user_company_access a
-       where a.user_id = public.current_app_user_id()
-         and a.can_view
-         and a.deleted_at is null
-    )
-  end;
-$$;
-
-revoke execute on function public.accessible_company_ids() from public, anon;
-grant execute on function public.accessible_company_ids() to authenticated;
-
 create or replace function public.current_crm_external_id() returns text
 language sql stable security definer set search_path to 'public'
 as $$
@@ -2599,12 +2577,12 @@ grant execute on function public.may_write(text) to authenticated;
 alter table public.review_score_rules enable row level security;
 drop policy if exists review_score_rules_read on public.review_score_rules;
 create policy review_score_rules_read on public.review_score_rules
-    for select to authenticated using ((select public.may_read('documents.read')));
+    for select to authenticated using (public.may_read('documents.read'));
 
 alter table public.review_confidence_bands enable row level security;
 drop policy if exists review_confidence_bands_read on public.review_confidence_bands;
 create policy review_confidence_bands_read on public.review_confidence_bands
-    for select to authenticated using ((select public.may_read('documents.read')));
+    for select to authenticated using (public.may_read('documents.read'));
 
 -- Applied the same way to every table in an area, so a new table cannot be forgotten: the loop is
 -- the policy, and a table missing from the lists below has RLS on and no policy, which denies
@@ -2646,12 +2624,12 @@ begin
 
             execute format('drop policy if exists %I on public.%I', t || '_read', t);
             execute format(
-                'create policy %I on public.%I for select to authenticated using ((select public.may_read(%L)))',
+                'create policy %I on public.%I for select to authenticated using (public.may_read(%L))',
                 t || '_read', t, area.read_capability);
 
             execute format('drop policy if exists %I on public.%I', t || '_write', t);
             execute format(
-                'create policy %I on public.%I for all to authenticated using ((select public.may_write(%L))) with check ((select public.may_write(%L)))',
+                'create policy %I on public.%I for all to authenticated using (public.may_write(%L)) with check (public.may_write(%L))',
                 t || '_write', t, area.write_capability, area.write_capability);
         end loop;
     end loop;
@@ -2670,12 +2648,12 @@ on conflict (id) do nothing;
 drop policy if exists documents_bucket_write on storage.objects;
 create policy documents_bucket_write on storage.objects
     for insert to authenticated
-    with check (bucket_id = 'documents' and (select public.may_write('documents.write')));
+    with check (bucket_id = 'documents' and public.may_write('documents.write'));
 
 drop policy if exists outgoing_invoice_files_bucket_write on storage.objects;
 create policy outgoing_invoice_files_bucket_write on storage.objects
     for insert to authenticated
-    with check (bucket_id = 'outgoing-invoice-files' and (select public.may_write('documents.write')));
+    with check (bucket_id = 'outgoing-invoice-files' and public.may_write('documents.write'));
 
 -- Where a row names a company, the company grants narrow what the capability opened.
 do $$
@@ -2687,11 +2665,7 @@ begin
                              'deals'] loop
         execute format('drop policy if exists %I on public.%I', t || '_company_scope', t);
         execute format(
-            'create policy %I on public.%I as restrictive for all to authenticated using ('
-            || 'company_id is null or (select public.accessible_company_ids()) is null '
-            || 'or company_id = any ((select public.accessible_company_ids())::uuid[])) with check ('
-            || 'company_id is null or (select public.accessible_company_ids()) is null '
-            || 'or company_id = any ((select public.accessible_company_ids())::uuid[]))',
+            'create policy %I on public.%I as restrictive for all to authenticated using (public.has_company_access(company_id)) with check (public.has_company_access(company_id))',
             t || '_company_scope', t);
     end loop;
 end
@@ -2732,7 +2706,7 @@ alter table public.handover_routes enable row level security;
 
 drop policy if exists handover_routes_read on public.handover_routes;
 create policy handover_routes_read on public.handover_routes for select to authenticated
-    using ((select public.may_read('documents.read')));
+    using (public.may_read('documents.read'));
 
 revoke insert, update, delete on public.handover_routes from authenticated;
 
@@ -2748,28 +2722,28 @@ alter table public.tour_progress enable row level security;
 
 drop policy if exists notification_settings_own on public.notification_settings;
 create policy notification_settings_own on public.notification_settings for all to authenticated
-    using (user_id = (select public.current_app_user_id()))
-    with check (user_id = (select public.current_app_user_id()));
+    using (user_id = public.current_app_user_id())
+    with check (user_id = public.current_app_user_id());
 
 drop policy if exists notification_events_own on public.notification_events;
 create policy notification_events_own on public.notification_events for select to authenticated
-    using (recipient_user_id = (select public.current_app_user_id()) or (select public.is_admin()));
+    using (recipient_user_id = public.current_app_user_id() or public.is_admin());
 
 drop policy if exists notification_events_ack on public.notification_events;
 create policy notification_events_ack on public.notification_events for update to authenticated
-    using (recipient_user_id = (select public.current_app_user_id()))
-    with check (recipient_user_id = (select public.current_app_user_id()));
+    using (recipient_user_id = public.current_app_user_id())
+    with check (recipient_user_id = public.current_app_user_id());
 
 drop policy if exists tour_progress_own on public.tour_progress;
 create policy tour_progress_own on public.tour_progress for all to authenticated
-    using (user_id = (select public.current_app_user_id()))
-    with check (user_id = (select public.current_app_user_id()));
+    using (user_id = public.current_app_user_id())
+    with check (user_id = public.current_app_user_id());
 
 -- The trail is readable by whoever may read the thing it is about, and written by nobody directly.
 alter table public.change_history enable row level security;
 drop policy if exists change_history_read on public.change_history;
 create policy change_history_read on public.change_history for select to authenticated
-    using ((select public.may_read('documents.read')));
+    using (public.may_read('documents.read'));
 
 -- Credentials are never selectable, in either table. A value leaves only through an audited reveal
 -- that runs with the service role, outside these policies.
@@ -2778,7 +2752,7 @@ alter table public.credential_reads enable row level security;
 
 drop policy if exists credential_reads_read on public.credential_reads;
 create policy credential_reads_read on public.credential_reads for select to authenticated
-    using ((select public.may_read('settings.manage')));
+    using (public.may_read('settings.manage'));
 
 -- Practice mode: a person trying the app out sees only their own is_demo rows while it is active,
 -- and only real rows otherwise. Restrictive, so it narrows what the area policies above already
@@ -2786,42 +2760,42 @@ create policy credential_reads_read on public.credential_reads for select to aut
 -- sees nothing here either way.
 drop policy if exists documents_demo_owner_read on public.documents;
 create policy documents_demo_owner_read on public.documents as restrictive for select to authenticated
-    using (case when (select public.practice_mode_active())
-                then is_demo and demo_owner_user_id = (select public.current_app_user_id())
+    using (case when public.practice_mode_active()
+                then is_demo and demo_owner_user_id = public.current_app_user_id()
                 else not is_demo end);
 drop policy if exists documents_demo_owner_write on public.documents;
 create policy documents_demo_owner_write on public.documents as restrictive for insert to authenticated
-    with check (not is_demo or demo_owner_user_id = (select public.current_app_user_id()));
+    with check (not is_demo or demo_owner_user_id = public.current_app_user_id());
 drop policy if exists documents_demo_owner_write_update on public.documents;
 create policy documents_demo_owner_write_update on public.documents as restrictive for update to authenticated
-    using (not is_demo or demo_owner_user_id = (select public.current_app_user_id()))
-    with check (not is_demo or demo_owner_user_id = (select public.current_app_user_id()));
+    using (not is_demo or demo_owner_user_id = public.current_app_user_id())
+    with check (not is_demo or demo_owner_user_id = public.current_app_user_id());
 
 drop policy if exists suppliers_demo_owner_read on public.suppliers;
 create policy suppliers_demo_owner_read on public.suppliers as restrictive for select to authenticated
-    using (case when (select public.practice_mode_active())
-                then is_demo and demo_owner_user_id = (select public.current_app_user_id())
+    using (case when public.practice_mode_active()
+                then is_demo and demo_owner_user_id = public.current_app_user_id()
                 else not is_demo end);
 drop policy if exists suppliers_demo_owner_write on public.suppliers;
 create policy suppliers_demo_owner_write on public.suppliers as restrictive for insert to authenticated
-    with check (not is_demo or demo_owner_user_id = (select public.current_app_user_id()));
+    with check (not is_demo or demo_owner_user_id = public.current_app_user_id());
 drop policy if exists suppliers_demo_owner_write_update on public.suppliers;
 create policy suppliers_demo_owner_write_update on public.suppliers as restrictive for update to authenticated
-    using (not is_demo or demo_owner_user_id = (select public.current_app_user_id()))
-    with check (not is_demo or demo_owner_user_id = (select public.current_app_user_id()));
+    using (not is_demo or demo_owner_user_id = public.current_app_user_id())
+    with check (not is_demo or demo_owner_user_id = public.current_app_user_id());
 
 drop policy if exists companies_demo_owner_read on public.companies;
 create policy companies_demo_owner_read on public.companies as restrictive for select to authenticated
-    using (case when (select public.practice_mode_active())
-                then is_demo and demo_owner_user_id = (select public.current_app_user_id())
+    using (case when public.practice_mode_active()
+                then is_demo and demo_owner_user_id = public.current_app_user_id()
                 else not is_demo end);
 drop policy if exists companies_demo_owner_write on public.companies;
 create policy companies_demo_owner_write on public.companies as restrictive for insert to authenticated
-    with check (not is_demo or demo_owner_user_id = (select public.current_app_user_id()));
+    with check (not is_demo or demo_owner_user_id = public.current_app_user_id());
 drop policy if exists companies_demo_owner_write_update on public.companies;
 create policy companies_demo_owner_write_update on public.companies as restrictive for update to authenticated
-    using (not is_demo or demo_owner_user_id = (select public.current_app_user_id()))
-    with check (not is_demo or demo_owner_user_id = (select public.current_app_user_id()));
+    using (not is_demo or demo_owner_user_id = public.current_app_user_id())
+    with check (not is_demo or demo_owner_user_id = public.current_app_user_id());
 
 -- For a table with no is_demo column of its own (payment_settings and friends in
 -- 0024_payment_files.sql). Security definer so this sees the company's real is_demo flag even
@@ -2846,29 +2820,29 @@ grant execute on function public.company_demo_visible(uuid) to authenticated;
 
 drop policy if exists properties_demo_owner_read on public.properties;
 create policy properties_demo_owner_read on public.properties as restrictive for select to authenticated
-    using (case when (select public.practice_mode_active())
-                then is_demo and demo_owner_user_id = (select public.current_app_user_id())
+    using (case when public.practice_mode_active()
+                then is_demo and demo_owner_user_id = public.current_app_user_id()
                 else not is_demo end);
 drop policy if exists properties_demo_owner_write on public.properties;
 create policy properties_demo_owner_write on public.properties as restrictive for insert to authenticated
-    with check (not is_demo or demo_owner_user_id = (select public.current_app_user_id()));
+    with check (not is_demo or demo_owner_user_id = public.current_app_user_id());
 drop policy if exists properties_demo_owner_write_update on public.properties;
 create policy properties_demo_owner_write_update on public.properties as restrictive for update to authenticated
-    using (not is_demo or demo_owner_user_id = (select public.current_app_user_id()))
-    with check (not is_demo or demo_owner_user_id = (select public.current_app_user_id()));
+    using (not is_demo or demo_owner_user_id = public.current_app_user_id())
+    with check (not is_demo or demo_owner_user_id = public.current_app_user_id());
 
 drop policy if exists bank_transactions_demo_owner_read on public.bank_transactions;
 create policy bank_transactions_demo_owner_read on public.bank_transactions as restrictive for select to authenticated
-    using (case when (select public.practice_mode_active())
-                then is_demo and demo_owner_user_id = (select public.current_app_user_id())
+    using (case when public.practice_mode_active()
+                then is_demo and demo_owner_user_id = public.current_app_user_id()
                 else not is_demo end);
 drop policy if exists bank_transactions_demo_owner_write on public.bank_transactions;
 create policy bank_transactions_demo_owner_write on public.bank_transactions as restrictive for insert to authenticated
-    with check (not is_demo or demo_owner_user_id = (select public.current_app_user_id()));
+    with check (not is_demo or demo_owner_user_id = public.current_app_user_id());
 drop policy if exists bank_transactions_demo_owner_write_update on public.bank_transactions;
 create policy bank_transactions_demo_owner_write_update on public.bank_transactions as restrictive for update to authenticated
-    using (not is_demo or demo_owner_user_id = (select public.current_app_user_id()))
-    with check (not is_demo or demo_owner_user_id = (select public.current_app_user_id()));
+    using (not is_demo or demo_owner_user_id = public.current_app_user_id())
+    with check (not is_demo or demo_owner_user_id = public.current_app_user_id());
 
 -- Private post: mail the pipeline never files into a company folder because it belongs to a person,
 -- not the business (briefing: this must not be readable by whoever happens to hold documents.read).
@@ -2878,14 +2852,14 @@ create policy bank_transactions_demo_owner_write_update on public.bank_transacti
 -- that one row once an admin has made the assignment. Nobody else, regardless of capability.
 drop policy if exists documents_private_hold_read on public.documents;
 create policy documents_private_hold_read on public.documents as restrictive for select to authenticated
-    using (not private_hold or (select public.is_admin()) or private_owner_user_id = (select public.current_app_user_id()));
+    using (not private_hold or public.is_admin() or private_owner_user_id = public.current_app_user_id());
 drop policy if exists documents_private_hold_write on public.documents;
 create policy documents_private_hold_write on public.documents as restrictive for insert to authenticated
-    with check (not private_hold or (select public.is_admin()) or private_owner_user_id = (select public.current_app_user_id()));
+    with check (not private_hold or public.is_admin() or private_owner_user_id = public.current_app_user_id());
 drop policy if exists documents_private_hold_write_update on public.documents;
 create policy documents_private_hold_write_update on public.documents as restrictive for update to authenticated
-    using (not private_hold or (select public.is_admin()) or private_owner_user_id = (select public.current_app_user_id()))
-    with check (not private_hold or (select public.is_admin()) or private_owner_user_id = (select public.current_app_user_id()));
+    using (not private_hold or public.is_admin() or private_owner_user_id = public.current_app_user_id())
+    with check (not private_hold or public.is_admin() or private_owner_user_id = public.current_app_user_id());
 
 -- Everything that hangs off a document follows the document's own visibility. Without this, a
 -- private row stayed hidden itself but its files, history, line items, taxes, bank accounts, bank
@@ -2904,7 +2878,7 @@ begin
             'create policy %I on public.%I as restrictive for select to authenticated using ('
             || '%I.document_id is null or not exists ('
             || 'select 1 from public.documents d where d.id = %I.document_id and d.private_hold '
-            || 'and not ((select public.is_admin()) or d.private_owner_user_id = (select public.current_app_user_id()))))',
+            || 'and not (public.is_admin() or d.private_owner_user_id = public.current_app_user_id())))',
             t || '_private_hold_read', t, t, t);
     end loop;
 end
@@ -2918,7 +2892,7 @@ create policy document_history_private_hold_write on public.document_history as 
         not exists (
             select 1 from public.documents d
              where d.id = document_history.document_id and d.private_hold
-               and not ((select public.is_admin()) or d.private_owner_user_id = (select public.current_app_user_id()))
+               and not (public.is_admin() or d.private_owner_user_id = public.current_app_user_id())
         )
     );
 
@@ -7869,11 +7843,11 @@ alter table public.scheduled_jobs enable row level security;
 
 drop policy if exists scheduled_jobs_read on public.scheduled_jobs;
 create policy scheduled_jobs_read on public.scheduled_jobs for select to authenticated
-    using ((select public.may_read('settings.manage')));
+    using (public.may_read('settings.manage'));
 
 drop policy if exists scheduled_jobs_write on public.scheduled_jobs;
 create policy scheduled_jobs_write on public.scheduled_jobs for all to authenticated
-    using ((select public.may_write('settings.manage'))) with check ((select public.may_write('settings.manage')));
+    using (public.may_write('settings.manage')) with check (public.may_write('settings.manage'));
 
 -- This project's own address and key, from the vault. Null when the deployment has not been given
 -- them yet, which is a normal state for a clone nobody has finished setting up.
@@ -8414,7 +8388,7 @@ grant execute on function public.may_edit_own_deal_side(uuid) to authenticated;
 
 drop policy if exists deals_submit_insert on public.deals;
 create policy deals_submit_insert on public.deals for insert to authenticated
-    with check ((select public.has_permission('deals.submit'))
+    with check (public.has_permission('deals.submit')
                 and public.is_own_property(property_id)
                 and status = 'incomplete'
                 and approved_by is null and approved_at is null
@@ -8425,12 +8399,12 @@ create policy deals_submit_insert on public.deals for insert to authenticated
 -- when it tries to hand the new row back.
 drop policy if exists deals_submit_read on public.deals;
 create policy deals_submit_read on public.deals for select to authenticated
-    using ((select public.has_permission('deals.submit')) and public.is_own_property(property_id));
+    using (public.has_permission('deals.submit') and public.is_own_property(property_id));
 
 drop policy if exists deals_submit_update on public.deals;
 create policy deals_submit_update on public.deals for update to authenticated
     using (public.may_edit_own_deal(id))
-    with check ((select public.has_permission('deals.submit'))
+    with check (public.has_permission('deals.submit')
                 and public.is_own_property(property_id)
                 and status in ('incomplete', 'ready')
                 and approved_by is null and approved_at is null
@@ -8451,14 +8425,14 @@ create policy deal_parties_submit on public.deal_parties for all to authenticate
 
 drop policy if exists customers_submit_insert on public.customers;
 create policy customers_submit_insert on public.customers for insert to authenticated
-    with check ((select public.has_permission('deals.submit'))
+    with check (public.has_permission('deals.submit')
                 and source = 'app'
-                and created_by = (select public.current_app_user_id()));
+                and created_by = public.current_app_user_id());
 
 drop policy if exists customers_submit_read on public.customers;
 create policy customers_submit_read on public.customers for select to authenticated
-    using ((select public.has_permission('deals.submit'))
-           and created_by = (select public.current_app_user_id()));
+    using (public.has_permission('deals.submit')
+           and created_by = public.current_app_user_id());
 
 commit;
 
@@ -8527,36 +8501,36 @@ alter table public.broker_bonuses enable row level security;
 
 drop policy if exists broker_bonuses_review on public.broker_bonuses;
 create policy broker_bonuses_review on public.broker_bonuses for all to authenticated
-    using ((select public.has_permission('bonuses.review')))
-    with check ((select public.has_permission('bonuses.review')));
+    using (public.has_permission('bonuses.review'))
+    with check (public.has_permission('bonuses.review'));
 
 drop policy if exists broker_bonuses_approved_read on public.broker_bonuses;
 create policy broker_bonuses_approved_read on public.broker_bonuses for select to authenticated
-    using ((select public.has_permission('bonuses.read')) and status in ('approved', 'paid'));
+    using (public.has_permission('bonuses.read') and status in ('approved', 'paid'));
 
 drop policy if exists broker_bonuses_own_read on public.broker_bonuses;
 create policy broker_bonuses_own_read on public.broker_bonuses for select to authenticated
-    using ((select public.has_permission('bonuses.submit')) and broker_user_id = (select public.current_app_user_id()));
+    using (public.has_permission('bonuses.submit') and broker_user_id = public.current_app_user_id());
 
 drop policy if exists broker_bonuses_own_insert on public.broker_bonuses;
 create policy broker_bonuses_own_insert on public.broker_bonuses for insert to authenticated
-    with check ((select public.has_permission('bonuses.submit'))
-                and broker_user_id = (select public.current_app_user_id())
+    with check (public.has_permission('bonuses.submit')
+                and broker_user_id = public.current_app_user_id()
                 and status = 'submitted'
                 and reviewed_by is null and reviewed_at is null);
 
 drop policy if exists broker_bonuses_own_update on public.broker_bonuses;
 create policy broker_bonuses_own_update on public.broker_bonuses for update to authenticated
-    using ((select public.has_permission('bonuses.submit'))
-           and broker_user_id = (select public.current_app_user_id()) and status = 'submitted')
-    with check ((select public.has_permission('bonuses.submit'))
-                and broker_user_id = (select public.current_app_user_id()) and status = 'submitted'
+    using (public.has_permission('bonuses.submit')
+           and broker_user_id = public.current_app_user_id() and status = 'submitted')
+    with check (public.has_permission('bonuses.submit')
+                and broker_user_id = public.current_app_user_id() and status = 'submitted'
                 and reviewed_by is null and reviewed_at is null);
 
 drop policy if exists broker_bonuses_own_delete on public.broker_bonuses;
 create policy broker_bonuses_own_delete on public.broker_bonuses for delete to authenticated
-    using ((select public.has_permission('bonuses.submit'))
-           and broker_user_id = (select public.current_app_user_id()) and status = 'submitted');
+    using (public.has_permission('bonuses.submit')
+           and broker_user_id = public.current_app_user_id() and status = 'submitted');
 
 grant select, insert, update, delete on public.broker_bonuses to authenticated;
 
@@ -8865,12 +8839,12 @@ alter table public.deal_costs enable row level security;
 
 drop policy if exists deal_costs_read on public.deal_costs;
 create policy deal_costs_read on public.deal_costs for select to authenticated
-    using ((select public.may_read('documents.read')));
+    using (public.may_read('documents.read'));
 
 drop policy if exists deal_costs_write on public.deal_costs;
 create policy deal_costs_write on public.deal_costs for all to authenticated
-    using ((select public.may_write('documents.write')))
-    with check ((select public.may_write('documents.write')));
+    using (public.may_write('documents.write'))
+    with check (public.may_write('documents.write'));
 
 drop policy if exists deal_costs_own_read on public.deal_costs;
 create policy deal_costs_own_read on public.deal_costs for select to authenticated
@@ -8922,27 +8896,27 @@ alter table public.bonus_settings enable row level security;
 
 drop policy if exists bonus_settings_read on public.bonus_settings;
 create policy bonus_settings_read on public.bonus_settings for select to authenticated
-    using ((select public.has_permission('bonuses.review')) or (select public.has_permission('bonuses.submit')));
+    using (public.has_permission('bonuses.review') or public.has_permission('bonuses.submit'));
 
 drop policy if exists bonus_settings_write on public.bonus_settings;
 create policy bonus_settings_write on public.bonus_settings for update to authenticated
-    using ((select public.has_permission('bonuses.review')))
-    with check ((select public.has_permission('bonuses.review')));
+    using (public.has_permission('bonuses.review'))
+    with check (public.has_permission('bonuses.review'));
 
 grant select, update on public.bonus_settings to authenticated;
 
 drop policy if exists broker_bonuses_own_confirm on public.broker_bonuses;
 create policy broker_bonuses_own_confirm on public.broker_bonuses for update to authenticated
-    using ((select public.has_permission('bonuses.submit'))
-           and broker_user_id = (select public.current_app_user_id()) and status = 'suggested')
-    with check ((select public.has_permission('bonuses.submit'))
-                and broker_user_id = (select public.current_app_user_id()) and status = 'submitted'
+    using (public.has_permission('bonuses.submit')
+           and broker_user_id = public.current_app_user_id() and status = 'suggested')
+    with check (public.has_permission('bonuses.submit')
+                and broker_user_id = public.current_app_user_id() and status = 'submitted'
                 and reviewed_by is null and reviewed_at is null);
 
 drop policy if exists broker_bonuses_own_decline on public.broker_bonuses;
 create policy broker_bonuses_own_decline on public.broker_bonuses for delete to authenticated
-    using ((select public.has_permission('bonuses.submit'))
-           and broker_user_id = (select public.current_app_user_id()) and status = 'suggested');
+    using (public.has_permission('bonuses.submit')
+           and broker_user_id = public.current_app_user_id() and status = 'suggested');
 
 create or replace function public.notify_bonus_submitted() returns trigger
 language plpgsql security definer set search_path to 'public'
@@ -9424,21 +9398,17 @@ begin
     ] loop
         execute format('drop policy if exists %I on public.%I', t || '_read', t);
         execute format(
-            'create policy %I on public.%I for select to authenticated using ((select public.may_read(%L)))',
+            'create policy %I on public.%I for select to authenticated using (public.may_read(%L))',
             t || '_read', t, 'payments.write');
 
         execute format('drop policy if exists %I on public.%I', t || '_write', t);
         execute format(
-            'create policy %I on public.%I for all to authenticated using ((select public.may_write(%L))) with check ((select public.may_write(%L)))',
+            'create policy %I on public.%I for all to authenticated using (public.may_write(%L)) with check (public.may_write(%L))',
             t || '_write', t, 'payments.write', 'payments.write');
 
         execute format('drop policy if exists %I on public.%I', t || '_company_scope', t);
         execute format(
-            'create policy %I on public.%I as restrictive for all to authenticated using ('
-            || 'company_id is null or (select public.accessible_company_ids()) is null '
-            || 'or company_id = any ((select public.accessible_company_ids())::uuid[])) with check ('
-            || 'company_id is null or (select public.accessible_company_ids()) is null '
-            || 'or company_id = any ((select public.accessible_company_ids())::uuid[]))',
+            'create policy %I on public.%I as restrictive for all to authenticated using (public.has_company_access(company_id)) with check (public.has_company_access(company_id))',
             t || '_company_scope', t);
     end loop;
 end
@@ -9506,7 +9476,7 @@ create policy "client_error_log_insert" on public.client_error_log
 
 drop policy if exists "client_error_log_select" on public.client_error_log;
 create policy "client_error_log_select" on public.client_error_log
-  for select to authenticated using ((select public.is_admin()));
+  for select to authenticated using (public.is_admin());
 
 commit;
 
@@ -9562,13 +9532,13 @@ alter table public.confidence_settings enable row level security;
 
 drop policy if exists confidence_settings_read on public.confidence_settings;
 create policy confidence_settings_read on public.confidence_settings
-    for select to authenticated using ((select public.may_read('documents.read')));
+    for select to authenticated using (public.may_read('documents.read'));
 
 drop policy if exists confidence_settings_write on public.confidence_settings;
 create policy confidence_settings_write on public.confidence_settings
     for all to authenticated
-    using ((select public.may_write('settings.manage')))
-    with check ((select public.may_write('settings.manage')));
+    using (public.may_write('settings.manage'))
+    with check (public.may_write('settings.manage'));
 
 commit;
 
@@ -9682,12 +9652,12 @@ revoke all on public.document_types from anon;
 alter table public.document_types enable row level security;
 drop policy if exists document_types_read on public.document_types;
 create policy document_types_read on public.document_types
-    for select to authenticated using ((select public.may_read('master_data.read')));
+    for select to authenticated using (public.may_read('master_data.read'));
 drop policy if exists document_types_write on public.document_types;
 create policy document_types_write on public.document_types
     for all to authenticated
-    using ((select public.may_write('master_data.write')))
-    with check ((select public.may_write('master_data.write')));
+    using (public.may_write('master_data.write'))
+    with check (public.may_write('master_data.write'));
 
 commit;
 
@@ -9767,17 +9737,17 @@ alter table public.deal_donations enable row level security;
 
 drop policy if exists donation_settings_read on public.donation_settings;
 create policy donation_settings_read on public.donation_settings for select to authenticated
-    using ((select public.has_permission('donations.manage')));
+    using (public.has_permission('donations.manage'));
 
 drop policy if exists donation_settings_write on public.donation_settings;
 create policy donation_settings_write on public.donation_settings for update to authenticated
-    using ((select public.has_permission('donations.manage')))
-    with check ((select public.has_permission('donations.manage')));
+    using (public.has_permission('donations.manage'))
+    with check (public.has_permission('donations.manage'));
 
 drop policy if exists deal_donations_rw on public.deal_donations;
 create policy deal_donations_rw on public.deal_donations for all to authenticated
-    using ((select public.has_permission('donations.manage')))
-    with check ((select public.has_permission('donations.manage')));
+    using (public.has_permission('donations.manage'))
+    with check (public.has_permission('donations.manage'));
 
 grant select, update on public.donation_settings to authenticated;
 grant select, insert, update, delete on public.deal_donations to authenticated;
@@ -9876,13 +9846,13 @@ alter table public.crm_webhook_events enable row level security;
 
 drop policy if exists crm_webhook_events_read on public.crm_webhook_events;
 create policy crm_webhook_events_read on public.crm_webhook_events
-    for select to authenticated using ((select public.may_read('master_data.read')));
+    for select to authenticated using (public.may_read('master_data.read'));
 
 drop policy if exists crm_webhook_events_write on public.crm_webhook_events;
 create policy crm_webhook_events_write on public.crm_webhook_events
     for all to authenticated
-    using ((select public.may_write('master_data.write')))
-    with check ((select public.may_write('master_data.write')));
+    using (public.may_write('master_data.write'))
+    with check (public.may_write('master_data.write'));
 
 commit;
 
@@ -9991,8 +9961,8 @@ alter table public.deal_referrer_bonuses enable row level security;
 
 drop policy if exists deal_referrer_bonuses_rw on public.deal_referrer_bonuses;
 create policy deal_referrer_bonuses_rw on public.deal_referrer_bonuses for all to authenticated
-    using ((select public.has_permission('bonuses.review')))
-    with check ((select public.has_permission('bonuses.review')));
+    using (public.has_permission('bonuses.review'))
+    with check (public.has_permission('bonuses.review'));
 
 grant select, insert, update, delete on public.deal_referrer_bonuses to authenticated;
 
@@ -11575,23 +11545,23 @@ alter table public.invoice_kind_labels enable row level security;
 
 drop policy if exists invoice_settings_read on public.invoice_settings;
 create policy invoice_settings_read on public.invoice_settings
-    for select to authenticated using ((select public.may_read('documents.read')));
+    for select to authenticated using (public.may_read('documents.read'));
 
 drop policy if exists invoice_settings_write on public.invoice_settings;
 create policy invoice_settings_write on public.invoice_settings
     for all to authenticated
-    using ((select public.may_write('settings.manage')))
-    with check ((select public.may_write('settings.manage')));
+    using (public.may_write('settings.manage'))
+    with check (public.may_write('settings.manage'));
 
 drop policy if exists invoice_kind_labels_read on public.invoice_kind_labels;
 create policy invoice_kind_labels_read on public.invoice_kind_labels
-    for select to authenticated using ((select public.may_read('documents.read')));
+    for select to authenticated using (public.may_read('documents.read'));
 
 drop policy if exists invoice_kind_labels_write on public.invoice_kind_labels;
 create policy invoice_kind_labels_write on public.invoice_kind_labels
     for all to authenticated
-    using ((select public.may_write('settings.manage')))
-    with check ((select public.may_write('settings.manage')));
+    using (public.may_write('settings.manage'))
+    with check (public.may_write('settings.manage'));
 
 grant select, update on public.invoice_settings to authenticated;
 grant select, insert, update, delete on public.invoice_kind_labels to authenticated;
@@ -14098,12 +14068,12 @@ alter table public.invoice_mail_templates enable row level security;
 -- the texts, only someone who can change the setup can add, edit or delete one.
 drop policy if exists invoice_mail_templates_read on public.invoice_mail_templates;
 create policy invoice_mail_templates_read on public.invoice_mail_templates for select to authenticated
-    using ((select public.may_read('documents.read')));
+    using (public.may_read('documents.read'));
 
 drop policy if exists invoice_mail_templates_write on public.invoice_mail_templates;
 create policy invoice_mail_templates_write on public.invoice_mail_templates for all to authenticated
-    using ((select public.may_write('settings.manage')))
-    with check ((select public.may_write('settings.manage')));
+    using (public.may_write('settings.manage'))
+    with check (public.may_write('settings.manage'));
 
 grant select, insert, update, delete on public.invoice_mail_templates to authenticated;
 
@@ -14778,6 +14748,25 @@ end $$;
 
 commit;
 
+-- ===================================================================== 0106_suppliers_customers_search_views.sql
+
+begin;
+
+create or replace view public.v_suppliers_search
+with (security_invoker = true) as
+select s.*,
+       lower(concat_ws(' ', s.name, s.address)) as search_text
+  from public.suppliers s;
+
+create or replace view public.v_customers_search
+with (security_invoker = true) as
+select c.*,
+       lower(concat_ws(' ', c.name, c.email, co.code)) as search_text
+  from public.customers c
+  left join public.companies co on co.id = c.company_id;
+
+commit;
+
 -- ===================================================================== 0107_referral_first_contact_on.sql
 
 -- From 2027, the referrer-bonus tier year is anchored to the day of first contact with the
@@ -14842,3 +14831,212 @@ create trigger referrer_bonus_earned_on before insert on public.deal_referrer_bo
     for each row execute function public.referrer_bonus_earned_on();
 
 commit;
+
+-- ===================================================================== 0109_referrer_turnover_question.sql
+
+-- German tax law makes the paperwork for a referrer payout depend on one fact: does that referrer
+-- have other business turnover of their own above EUR 25,000/year, or have they waived the §19 UStG
+-- small-business exemption? The answer can differ year to year for the same referrer, so it is
+-- stored per bonus (deal_referrer_bonuses already carries earned_on, the year a bonus belongs to),
+-- not as one frozen column on customers. See .dev/plans/features/referrer-turnover-question.md.
+-- Re-runnable.
+
+begin;
+
+alter table public.customers
+    add column if not exists tax_number text;
+
+alter table public.companies
+    add column if not exists address_street text,
+    add column if not exists address_zip text,
+    add column if not exists address_city text,
+    add column if not exists address_country_code text;
+
+alter table public.deal_referrer_bonuses
+    add column if not exists has_other_business_turnover boolean,
+    add column if not exists turnover_answered_by uuid references public.app_users(id),
+    add column if not exists turnover_answered_at timestamptz;
+
+create sequence if not exists public.referrer_credit_note_number_seq;
+
+create or replace function public.set_referrer_bonus_turnover_answer(
+    p_bonus_id uuid, p_has_other_business_turnover boolean
+) returns void
+language plpgsql security invoker set search_path to 'public'
+as $$
+begin
+  if p_has_other_business_turnover is null then
+    raise exception 'set_referrer_bonus_turnover_answer: the answer cannot be cleared back to unknown'
+      using errcode = 'check_violation';
+  end if;
+
+  update public.deal_referrer_bonuses
+     set has_other_business_turnover = p_has_other_business_turnover,
+         turnover_answered_by = public.current_app_user_id(),
+         turnover_answered_at = now()
+   where id = p_bonus_id;
+
+  if not found then
+    raise exception 'set_referrer_bonus_turnover_answer: bonus % not found', p_bonus_id;
+  end if;
+end;
+$$;
+
+revoke execute on function public.set_referrer_bonus_turnover_answer(uuid, boolean) from public, anon;
+grant execute on function public.set_referrer_bonus_turnover_answer(uuid, boolean) to authenticated;
+
+create or replace function public.mark_referrer_bonus_paid(p_bonus_id uuid) returns void
+language plpgsql security invoker set search_path to 'public'
+as $$
+declare
+  v_bonus public.deal_referrer_bonuses;
+  v_stage text;
+begin
+  select * into v_bonus from public.deal_referrer_bonuses where id = p_bonus_id;
+  if not found then
+    raise exception 'mark_referrer_bonus_paid: bonus % not found', p_bonus_id;
+  end if;
+  if v_bonus.status <> 'awaiting_bank_details' then
+    raise exception 'mark_referrer_bonus_paid: bonus % is not awaiting bank details', p_bonus_id
+      using errcode = 'check_violation';
+  end if;
+  if v_bonus.has_other_business_turnover is null then
+    raise exception 'mark_referrer_bonus_paid: bonus % has not answered the turnover question yet',
+      p_bonus_id using errcode = 'check_violation';
+  end if;
+
+  select referrer_payout_timing into v_stage from public.bonus_settings;
+  if not public.deal_stage_reached(v_bonus.deal_id, v_stage) then
+    raise exception 'mark_referrer_bonus_paid: deal % has not reached the % stage yet',
+      v_bonus.deal_id, v_stage using errcode = 'check_violation';
+  end if;
+
+  update public.deal_referrer_bonuses set status = 'paid' where id = p_bonus_id;
+end;
+$$;
+
+revoke execute on function public.mark_referrer_bonus_paid(uuid) from public, anon;
+grant execute on function public.mark_referrer_bonus_paid(uuid) to authenticated;
+
+commit;
+
+-- ===================================================================== 0110_referrer_credit_note_compliant_document.sql
+
+-- Finishes the "yes" branch create_referrer_credit_note (0033_referrer_credit_notes.sql) always
+-- stubbed: a full §14(4) no. 10 UStG compliant Gutschrift when the referrer has other business
+-- turnover of their own, next to the flat, unchanged document for "no". See
+-- .dev/plans/features/referrer-turnover-question.md, including its own open questions on the
+-- sequential number and whether the configured bonus amount is net or gross once VAT applies -- both
+-- are judgment calls this file deliberately does not invent, it only implements the conservative
+-- choice written out in that plan. Re-runnable.
+
+begin;
+
+create or replace function public.create_referrer_credit_note(p_bonus_id uuid)
+    returns public.outgoing_invoices
+    language plpgsql security invoker
+    set search_path to 'public'
+    as $$
+declare
+  v_bonus public.deal_referrer_bonuses;
+  v_deal public.deals;
+  v_referrer public.customers;
+  v_company public.companies;
+  v_vat_rate numeric(5, 2);
+  v_amount_net numeric(14, 2);
+  v_invoice_number text;
+  v_line_items jsonb;
+  v_invoice public.outgoing_invoices;
+begin
+  select * into v_bonus from public.deal_referrer_bonuses where id = p_bonus_id;
+  if not found then
+    raise exception 'create_referrer_credit_note: bonus % not found', p_bonus_id;
+  end if;
+  if v_bonus.status <> 'paid' then
+    raise exception 'create_referrer_credit_note: bonus % is not paid', p_bonus_id
+      using errcode = 'check_violation';
+  end if;
+  if v_bonus.has_other_business_turnover is null then
+    raise exception 'create_referrer_credit_note: bonus % has not answered the turnover question yet',
+      p_bonus_id using errcode = 'check_violation';
+  end if;
+  if exists (
+    select 1 from public.outgoing_invoices
+     where deal_id = v_bonus.deal_id and kind = 'referral_credit' and deleted_at is null
+  ) then
+    raise exception 'create_referrer_credit_note: a credit note already exists for deal %',
+      v_bonus.deal_id using errcode = 'unique_violation';
+  end if;
+
+  select * into v_deal from public.deals where id = v_bonus.deal_id and deleted_at is null;
+  if not found then
+    raise exception 'create_referrer_credit_note: deal % not found', v_bonus.deal_id;
+  end if;
+
+  if not v_bonus.has_other_business_turnover then
+    insert into public.outgoing_invoices (
+      company_id, customer_id, kind, deal_id,
+      status, invoice_date, amount_net, amount_gross
+    ) values (
+      v_deal.company_id, v_bonus.referrer_customer_id, 'referral_credit', v_bonus.deal_id,
+      'draft', coalesce(v_bonus.paid_at::date, current_date), v_bonus.amount, v_bonus.amount
+    )
+    returning * into v_invoice;
+
+    return v_invoice;
+  end if;
+
+  select * into v_referrer from public.customers where id = v_bonus.referrer_customer_id;
+  if v_referrer.tax_number is null and v_referrer.vat_id is null then
+    raise exception
+      'create_referrer_credit_note: referrer % has no tax number or VAT ID on file, required for a compliant credit note',
+      v_bonus.referrer_customer_id using errcode = 'check_violation';
+  end if;
+
+  select * into v_company from public.companies where id = v_deal.company_id;
+  if v_company.address_street is null or v_company.address_zip is null
+     or v_company.address_city is null then
+    raise exception
+      'create_referrer_credit_note: company % has no address on file, required for a compliant credit note',
+      v_deal.company_id using errcode = 'check_violation';
+  end if;
+
+  select default_vat_rate into v_vat_rate from public.invoice_settings;
+  v_amount_net := round(v_bonus.amount / (1 + v_vat_rate / 100), 2);
+  v_invoice_number := 'GS-' || to_char(current_date, 'YYYY') || '-'
+    || lpad(nextval('public.referrer_credit_note_number_seq')::text, 5, '0');
+
+  v_line_items := jsonb_build_array(jsonb_build_object(
+    'description', 'Gutschrift: Tippgeber-Provision',
+    'quantity', 1,
+    'unit_name', 'Pauschal',
+    'service_date', v_bonus.earned_on,
+    'amount_net', v_amount_net,
+    'vat_rate', v_vat_rate,
+    'amount_gross', v_bonus.amount
+  ));
+
+  insert into public.outgoing_invoices (
+    company_id, customer_id, kind, deal_id,
+    status, invoice_date, invoice_number, amount_net, amount_gross, line_items
+  ) values (
+    v_deal.company_id, v_bonus.referrer_customer_id, 'referral_credit', v_bonus.deal_id,
+    'draft', coalesce(v_bonus.paid_at::date, current_date), v_invoice_number,
+    v_amount_net, v_bonus.amount, v_line_items
+  )
+  returning * into v_invoice;
+
+  return v_invoice;
+end;
+$$;
+
+revoke execute on function public.create_referrer_credit_note(uuid) from public, anon;
+grant execute on function public.create_referrer_credit_note(uuid) to authenticated;
+
+commit;
+
+-- ===================================================================== 0111_outgoing_invoice_filing_folder.sql
+
+-- Separate from companies.filing_folder, which is the pipeline's incoming-document destination.
+alter table public.companies
+    add column if not exists outgoing_invoice_filing_folder_id text;
