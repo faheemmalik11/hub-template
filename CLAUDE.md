@@ -105,6 +105,14 @@ Implement only after the plan is written. A feature is not done until its plan f
 section is filled in: what was actually run to check it, and the result. Do not mark a feature
 done in `.dev/client/STATUS.md` without that.
 
+Track it the moment work starts, not after: mark the task `in_progress` (the session's own task
+list, not just `.dev/client/`) as soon as you begin, not retroactively when it's already done. On
+completion, update every tracking file in the same pass, not "later": the task list, the plan's
+`Testing` section, the item's own file in `.dev/client/open-items/`, its row moving to
+`OPEN-ITEMS-ARCHIVE.md`, and `.dev/client/STATUS.md`. A task sitting `pending` while you're
+actively working it, or marked done with the tracking files still stale, is the exact drift this
+whole convention exists to prevent.
+
 ## Documentation triggers
 
 - Touching PropStack sync (`src/lib/crm/propstack.ts`, `supabase/functions/propstack-*`) →
