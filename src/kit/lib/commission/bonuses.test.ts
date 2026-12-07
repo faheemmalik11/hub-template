@@ -183,4 +183,67 @@ describe("bonus suggestions", () => {
     const [bonus] = suggestBonuses(facts, settings);
     assert.equal(bonus.brokerUserId, "broker-1");
   });
+
+  test("commissionShareModel fifty_percent_after_costs adds an own-lead share alongside the handover bonus, on a deal that is not ownLead", () => {
+    const bonuses = suggestBonuses(
+      {
+        ...facts,
+        commissionShareModel: "fifty_percent_after_costs",
+        commissionShareUserId: "broker-3",
+      },
+      settings,
+    );
+    assert.deepEqual(bonuses.map((bonus) => bonus.type).sort(), ["notary", "own_job_share"]);
+    const share = bonuses.find((bonus) => bonus.type === "own_job_share");
+    assert.equal(share?.brokerUserId, "broker-3");
+    assert.equal(share?.amountCents, 6_500_00);
+  });
+
+  test("commissionShareModel ten_percent_no_cost_deduction on an ownLead deal gives the company-lead math, and suppresses the handover bonus because ownLead is still true", () => {
+    const bonuses = suggestBonuses(
+      {
+        ...facts,
+        ownLead: true,
+        commissionShareModel: "ten_percent_no_cost_deduction",
+        commissionShareUserId: "broker-3",
+      },
+      { ...settings, companyLeadDeductsCosts: false },
+    );
+    assert.deepEqual(
+      bonuses.map((bonus) => bonus.type),
+      ["company_lead_share"],
+    );
+    assert.equal(bonuses[0].brokerUserId, "broker-3");
+    assert.equal(bonuses[0].amountCents, 1_500_00);
+  });
+
+  test("commissionShareModel overrides which math applies even though ownLead/acquiredBy would have implied the other model", () => {
+    // Same person handled and acquired (today implies no share bonus at all), but the CRM field
+    // says this deal pays the ten-percent model anyway.
+    const bonuses = suggestBonuses(
+      { ...facts, commissionShareModel: "ten_percent_no_cost_deduction" },
+      settings,
+    );
+    const share = bonuses.find((bonus) => bonus.type === "company_lead_share");
+    assert.ok(share, "expected a company_lead_share suggestion");
+    assert.equal(share?.brokerUserId, "broker-1");
+  });
+
+  test("with no commissionShareModel, an own-lead deal still produces exactly one bonus, unchanged", () => {
+    const bonuses = suggestBonuses({ ...facts, ownLead: true }, settings);
+    assert.deepEqual(
+      bonuses.map((bonus) => bonus.type),
+      ["own_job_share"],
+    );
+  });
+
+  test("commissionShareModel ten_percent_no_cost_deduction still finds a recipient when acquiredBy is empty, falling back to handledBy", () => {
+    const bonuses = suggestBonuses(
+      { ...facts, acquiredBy: null, commissionShareModel: "ten_percent_no_cost_deduction" },
+      settings,
+    );
+    const share = bonuses.find((bonus) => bonus.type === "company_lead_share");
+    assert.equal(share?.brokerUserId, "broker-1");
+    assert.notEqual(share?.state, "waiting");
+  });
 });

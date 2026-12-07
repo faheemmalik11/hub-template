@@ -65,6 +65,10 @@ export function BonusSuggestionsCard({
     referrerReducesBrokerBasis: settingsQ.data.referrer_reduces_broker_basis,
   };
   const commission = calculateDealForm(dealFormOf(deal));
+  const userIdByCrmExternalId = (externalId: string | null | undefined) =>
+    externalId
+      ? (employeesQ.data?.find((employee) => employee.crm_external_id === externalId)?.id ?? null)
+      : null;
   const suggestions = suggestBonuses(
     {
       notarisedOn: deal.notarised_on,
@@ -80,6 +84,11 @@ export function BonusSuggestionsCard({
       costsClosed: deal.costs_closed_at !== null,
       allCommissionInvoicesPaid: paidQ.data,
       referrerBonusCents: cents(referrerBonusQ.data?.amount ?? 0),
+      commissionShareUserId: userIdByCrmExternalId(
+        deal.property?.commission_share_user_external_id,
+      ),
+      commissionShareModel: deal.property?.commission_share_model ?? null,
+      handoverBonusUserId: userIdByCrmExternalId(deal.property?.handover_bonus_user_external_id),
     },
     settings,
   );

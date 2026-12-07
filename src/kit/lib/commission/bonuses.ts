@@ -32,6 +32,11 @@ export interface BonusDealFacts {
    *  bonus when not null; falls back to handledBy/acquiredBy, same as commissionShareUserId.
    *  Optional, same reason. */
   handoverBonusUserId?: string | null;
+  /** Set by hand in a connected CRM, on the property. When not null, decides which of the two
+   *  share formulas applies instead of ownLead/leadOwnerIsAnotherBroker: "fifty_percent_after_costs"
+   *  is the own_job_share math, "ten_percent_no_cost_deduction" is the company_lead_share math.
+   *  Optional, same reason as the two fields above. */
+  commissionShareModel?: "ten_percent_no_cost_deduction" | "fifty_percent_after_costs" | null;
 }
 
 export type BonusWaitingFor =
@@ -92,8 +97,19 @@ export function suggestBonuses(
   const referrerDeductionCents = settings.referrerReducesBrokerBasis ? facts.referrerBonusCents : 0;
   const referrerLine: BonusBreakdownLine[] =
     referrerDeductionCents > 0 ? [{ label: "referrer", cents: -referrerDeductionCents }] : [];
+  // Set by hand in a connected CRM, this picks the share formula directly instead of it being
+  // derived from ownLead/leadOwnerIsAnotherBroker below. Reconstructs today's derivation exactly
+  // when not set, so an existing deal with no CRM value sees no change at all.
+  const leadOwnerIsAnotherBrokerForModel =
+    !facts.ownLead && facts.acquiredBy !== null && facts.acquiredBy !== handler;
+  const impliedShareModel: BonusDealFacts["commissionShareModel"] = facts.ownLead
+    ? "fifty_percent_after_costs"
+    : leadOwnerIsAnotherBrokerForModel
+      ? "ten_percent_no_cost_deduction"
+      : null;
+  const shareModel = facts.commissionShareModel ?? impliedShareModel;
 
-  if (facts.ownLead) {
+  if (shareModel === "fifty_percent_after_costs") {
     if (facts.netCommissionCents === null) {
       result.push(
         suggestion(
@@ -134,7 +150,13 @@ export function suggestBonuses(
           : { ...base, state: "no_remainder" },
       );
     }
-  } else {
+  }
+
+  // Independent of shareModel on purpose: handoverBonusUserId and commission_share_model are two
+  // separate CRM fields for two separate bonus types, so an override to the share formula must
+  // never silently turn the handover bonus on or off. Kept gated on ownLead alone, exactly as
+  // before this field existed.
+  if (!facts.ownLead) {
     result.push(
       suggestion(
         {
@@ -164,10 +186,13 @@ export function suggestBonuses(
     );
   }
 
-  const leadOwnerIsAnotherBroker =
-    !facts.ownLead && facts.acquiredBy !== null && facts.acquiredBy !== handler;
-  const leadShareRecipient = facts.commissionShareUserId ?? facts.acquiredBy;
-  if (leadOwnerIsAnotherBroker) {
+  // Falls further back to handler, not just acquiredBy: before commissionShareModel existed, this
+  // branch only ever fired when acquiredBy was already known non-null (leadOwnerIsAnotherBroker's
+  // own precondition). The CRM override can now fire it with acquiredBy left empty -- a real,
+  // reachable gap without this extra fallback, found in review -- so a deal with handledBy set but
+  // acquiredBy cleared no longer gets stuck "waiting for a broker" forever.
+  const leadShareRecipient = facts.commissionShareUserId ?? facts.acquiredBy ?? handler;
+  if (shareModel === "ten_percent_no_cost_deduction") {
     if (facts.netCommissionCents === null) {
       result.push(
         suggestion(
