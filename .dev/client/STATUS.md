@@ -5,7 +5,7 @@ this file each session rather than appending to it. Session-by-session history l
 `status/`, one dated file per session, see `status/README.md`, consulted only when searching old
 history. Verify against the actual code before relying on any line here.
 
-Last updated: 2026-12-03. Originally migrated from this worktree's own
+Last updated: 2026-12-07. Originally migrated from this worktree's own
 `planning/communication/sessions/` log on 2026-11-30.
 
 ## Who and what
@@ -173,11 +173,108 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   `dev` (migration `0103`), merged and applied live. See
   `.dev/client/plans/features/purchase-price-due-date-propstack.md` for the full test record.
 
+## Implemented, 4-7 Dec (go-live push against Fabian's 3 Dec section K, previously not folded in here)
+
+- Referral-date field built and deployed: `referral_first_contact_on` synced from PropStack
+  (`supabase/schema/0107`/`0108`), `referrer_bonus_tier()`'s year anchor switched from the deal's
+  `notarised_on` to this field, effective from 1 Jan 2027 per the client's own transition rule
+  (historical referrals keep the notary-date anchor).
+- Referrer-turnover question built and live: a required per-bonus answer
+  (`deal_referrer_bonuses.has_other_business_turnover`), blocking, enforced server-side in
+  `mark_referrer_bonus_paid`. The compliant "yes" credit-note path is built but switched off --
+  three judgment calls (numbering range, net/gross on the bonus amount, VAT rate default) still
+  need Fabian's or the adviser's sign-off, see
+  `.dev/client/open-items/2026-12-04-confirm-three-judgment-calls-on-the-compliant-referrer-credit-note.md`.
+- `bonus_settings.notary_amount` renamed `handover_bonus_amount` (done 27 Nov, predates Fabian
+  even asking for it 3 Dec).
+- Lexware push refuses a missing VAT rate instead of defaulting it (D-011); the due-date gate was
+  briefly hard-blocked then correctly reverted the same day once the client's own 3 Dec decision
+  was read (D-012 superseded by D-013: an invoice with no due date goes out, not blocked).
+- `bonus_settings.referrer_reduces_broker_basis` switched on live. Calculation already built and
+  unit/synthetic-tested; no real deal yet qualifies for the live worked example Fabian asked for
+  (none of the 12 real referrer deals has both an active referral and a percentage share at once)
+  -- still owed, needs his call: synthetic example or wait for a real one.
+- `feature_settings` `page.open_items` switched on, confirmed resolving through `live_features()`.
+  Tested end to end live: both tabs render real data correctly (`v_open_items` reads
+  `documents.paid_at` from Lexware's own sync, correct independent of bank sync). The screen's own
+  copy was wrong for this tenant (described itself as bank-reconciliation, had a dead "Missing"
+  tab/match action) -- fixed generically on `dev` (`55f8d2e`): when `lexoffice.document_sync` is
+  on, the screen shows "Open items" copy and hides the bank-specific tab/action, the same signal
+  `InvoiceDetailPage` already uses. Verified live as two different users, both locales, DOM-checked
+  (not just a screenshot) that the match action renders nowhere.
+- `category_account_mapping` loaded from Lexware's live posting categories: 8 of 10 mapped,
+  account 6770 correctly left untouched pending the adviser. 2 categories (PROPERTY, COACHING)
+  have no matching account in the chart at all -- flagged for Fabian, not guessed, see
+  `.dev/client/open-items/2026-12-07-confirm-category-account-mapping-choices.md`. Unrelated bug
+  found, not fixed: the cost-analysis CSV-import screen queries columns that don't exist on the
+  live schema (`useCostAnalysisAccountMapping`/`useImportCostAnalysisAccountMapping`).
+- Microsoft app permissions decoded directly from a live Graph token (independently confirmed
+  twice): `roles` is exactly `Mail.ReadWrite` and `Files.ReadWrite.All` -- **no `Sites.*`
+  permission at all**, not `Sites.Selected` as an earlier note assumed. `/sites?search=*` returns
+  `403 accessDenied`, not an empty list. Corrects what to actually ask Robin for: add a `Sites.*`
+  permission to the app registration and admin-consent it, before any per-site grant means
+  anything. See
+  `.dev/client/open-items/2026-12-01-run-sharepoint-site-listing-once-microsoft-credentials-land.md`.
+- 37 of 38 documents stuck at `received`, investigated and confirmed expected, not a bug: every
+  row untouched since ingestion (`created_at == updated_at` to the microsecond), extraction
+  pipeline ran and succeeded on all of them, `workflow_status` only advances through a human
+  action in the Hub. Tenant-level health also confirmed directly via `tenant_schedule_state`
+  (`vanopen`: `last_status = 'ok'`, no error).
+- Filing (section D / K.1), book-keeping's half: built and deployed to production
+  (`book-keeping@98a4b74`, `make check` 4343 passed) -- a 4th folder level by document direction
+  (`channel_root_by_direction_year_and_month`), in front of the already-existing (verified, not
+  new work) year/month split. Opt-in per tenant, nothing changes for a tenant that doesn't
+  configure it. **Not fully closed**: book-keeping only processes documents arriving through its
+  own channels, so it has no visibility into the Hub's own commission-invoice creation --
+  `01_RECHNUNGEN_EINNAHMEN` won't fill with freshly-created commission invoices without a second
+  filing path built in hub-template itself. Not started; researched Eiffler's own precedent for
+  this shape of problem first (`use-missing-folder-alerts.ts` in `eiffler-hubv2` -- gate the
+  upload on configuration being complete, surface a dismissible warning, don't attempt-and-fail
+  per document), plan not yet written.
+- `check_own_company_as_issuer` (corrects the AI's unreliable `richtung` field) switched on for
+  van Oepen at `rules.thresholds.check_own_company_as_issuer`. A first attempt used the wrong
+  top-level path and broke the tenant's config entirely for a few minutes (caught via
+  `bookkeeping reprocess --dry-run`, reverted immediately, confirmed via `tenant_schedule_state`
+  that no scheduled run actually hit it -- zero real impact). Re-applied correctly. A 50-document
+  dry-run to confirm the correction fires on real data was started and had not finished as of this
+  write-up -- check before relying on this being fully verified.
+- Two stale open items that had drifted were closed properly: the referral-date tier-year-anchor
+  item and the due-date-gate-policy item, both already resolved by code/decisions above but still
+  marked `new`/`open`. Four points from the 3 Dec message with no tracking file at all, now filed
+  (booking text/DATEV, referrer addresses on vouchers, Microsoft permissions, the acceptance-test
+  confirmation).
+- `session-start` and `client-branches` skills fixed on `dev` (`11747af`), merged here (`416b7d6`):
+  session-start now verifies `OPEN-ITEMS.md` against the code too, not just `STATUS.md`;
+  client-branches adds a reminder to close an item's tracking in the same commit that resolves it.
+  Written because several items here sat stale for days, and this file itself was one of them
+  until asked directly.
+- The five PropStack commission custom fields -- including the referral-date field above -- made
+  visible/editable on the property form (`Verwaltung > Custom Felder > Objekte > Objektmaske`).
+  They existed and synced correctly via the API, but no human at van Oepen could see or fill them
+  in on a property; PropStack's own tooltip confirmed why ("Dieses Feld ist aktuell nicht in der
+  Maske sichtbar... muss noch über die Verwaltung eingefügt werden"). Fixed live in PropStack
+  itself (added to the existing "Provision" group, no new group created), verified two ways:
+  warning icons gone on the Custom Felder admin page, and all five fields confirmed rendering
+  under "Provision" on a real property (Richard-Wagner-Straße 4 / CRM-5609605). Only the
+  human data-entry path changed; the sync/API side was already correct and is untouched. See
+  `.dev/client/open-items/2026-12-07-propstack-commission-fields-not-visible-on-property-form.md`.
+
 ## In progress
 
 - §4.4's PropStack half (a new custom field vs staying Hub-native) still needs Fabian's decision
   -- PropStack has no field for this anywhere, confirmed live across all six custom-field
   categories, not just Objekte.
+- The Hub-side outgoing-invoice filing path, Phase 1 (visibility, not the real upload) is now
+  live and verified for van Oepen -- see `.dev/plans/features/outgoing-invoice-filing.md`. Phase 2
+  (the actual SharePoint upload) still not started, blocked on the same Microsoft grant as the
+  book-keeping half.
+- The 50-document dry-run verifying `check_own_company_as_issuer`'s real effect -- not confirmed
+  finished as of this write-up.
+- Remaining K-list items genuinely blocked, not just slow: wiring the other 4 PropStack fields to
+  payout (field definitions don't exist in PropStack yet, nobody named responsible); the live
+  SharePoint filing move itself (blocked on Robin/IT adding the Microsoft permission above); the 3
+  referrer-credit-note judgment calls (need Fabian/adviser sign-off); two referrers on one
+  property (explicitly after go-live, not before).
 
 ## Known issues
 

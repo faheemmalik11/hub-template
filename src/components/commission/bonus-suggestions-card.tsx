@@ -87,6 +87,7 @@ export function BonusSuggestionsCard({
       commissionShareUserId: userIdByCrmExternalId(
         deal.property?.commission_share_user_external_id,
       ),
+      commissionShareModel: deal.property?.commission_share_model ?? null,
       handoverBonusUserId: userIdByCrmExternalId(deal.property?.handover_bonus_user_external_id),
     },
     settings,
