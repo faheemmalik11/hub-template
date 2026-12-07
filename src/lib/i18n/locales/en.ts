@@ -3753,7 +3753,8 @@ const en = {
         filingNoSite: "No site",
         filingSitePlaceholder: "Choose a site",
         filingLoading: "Loading …",
-        filingLoadFailed: "Loading failed.",
+        filingLoadFailed:
+          "Could not load. Access to SharePoint is usually not set up yet, an administrator needs to grant it.",
         filingSiteHint: "Decides which document library the folders below come from.",
         outgoingInvoiceFilingFolder: "Outgoing-invoice filing folder (SharePoint)",
         outgoingInvoiceFilingFolderPlaceholder: "Choose a folder",
