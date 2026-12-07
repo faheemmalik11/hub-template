@@ -72,6 +72,8 @@ import { tabSearch, useTabParam } from "@/lib/use-tab-param";
 import type { BankTransaction, OpenItemBlocker } from "@/lib/data/types";
 import type { BankTransactionSort } from "@/data";
 import { pageTitle } from "@/config/brand";
+import { PERMISSIONS } from "@/config/permissions";
+import { useFeature } from "@/data/use-feature";
 
 const ALL_COMPANIES = "__alle";
 // "Ohne Gesellschaft" is the most common value in that column (20 of 28 rows on Immonetz, 225 of
@@ -253,6 +255,12 @@ function OpenItemPage() {
   const { t } = useTranslation();
   const [tab, setTabRaw] = useTabParam(["invoices", "missing"] as const, "invoices");
   const setTab = setTabRaw as (next: Tab) => void;
+  // Lexware already tracks paid/unpaid for this tenant (v_open_items checks paid_at before
+  // matched_sum), so bank-transaction matching is not how an open item here ever gets resolved.
+  // The Missing tab and the per-row "match with a payment" action only make sense once a bank
+  // feed exists; without one they are a dead end, not a working path. Same signal
+  // InvoiceDetailPage/incoming-invoices already use to hide their own pay/match controls.
+  const paymentsHandledExternally = useFeature(PERMISSIONS.lexofficeDocumentSync);
   const {
     match: matchParamValue,
     cashDiscount: cashDiscountParam,
@@ -275,6 +283,11 @@ function OpenItemPage() {
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    // A stale ?tab=missing link (bookmarked, shared, or saved before this flag was on) would
+    // otherwise still land on a tab this tenant can no longer reach any other way.
+    if (paymentsHandledExternally && tab === "missing") setTab("invoices");
+  }, [paymentsHandledExternally, tab, setTab]);
   const [fDocumentsType, setFDocumentsType] = useState<ItemType>(typeParam ?? "all");
   const [fDue, setFDue] = useState<DueBucket | "all">(dueParam ?? "all");
   const [periodInvoices, setPeriodInvoices] = useState<PeriodValue>({ period: "alle" });
@@ -793,10 +806,16 @@ function OpenItemPage() {
     <div>
       <div data-tour="reconcile-header">
         <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          {t("openItems.title")}
+          {t(paymentsHandledExternally ? "openItems.titleExternal" : "openItems.title")}
         </h1>
         <p className="text-sm text-muted-foreground">
-          {t(tab === "missing" ? "openItems.subtitleMissing" : "openItems.subtitle")}
+          {t(
+            paymentsHandledExternally
+              ? "openItems.subtitleExternal"
+              : tab === "missing"
+                ? "openItems.subtitleMissing"
+                : "openItems.subtitle",
+          )}
         </p>
       </div>
 
@@ -812,13 +831,15 @@ function OpenItemPage() {
               <TabButton active count={openItemRows.length} onClick={() => setTab("invoices")}>
                 {t("openItems.tab.invoices")}
               </TabButton>
-              <TabButton
-                active={false}
-                count={missingQ.isPending ? undefined : missingTotal}
-                onClick={() => setTab("missing")}
-              >
-                {t("openItems.tab.missing")}
-              </TabButton>
+              {!paymentsHandledExternally && (
+                <TabButton
+                  active={false}
+                  count={missingQ.isPending ? undefined : missingTotal}
+                  onClick={() => setTab("missing")}
+                >
+                  {t("openItems.tab.missing")}
+                </TabButton>
+              )}
             </div>
             <div
               className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-2"
@@ -1335,7 +1356,7 @@ function OpenItemPage() {
                           <DueCell row={row} today={today} />
                         </TableCell>
                         <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                          {!row.blocker && (
+                          {!row.blocker && !paymentsHandledExternally && (
                             <Button
                               size="sm"
                               variant="link"
@@ -1397,7 +1418,7 @@ function OpenItemPage() {
                       <DueCell row={row} today={today} />
                     </div>
 
-                    {!row.blocker && (
+                    {!row.blocker && !paymentsHandledExternally && (
                       <div
                         className="mt-3 flex justify-end border-t border-border pt-3"
                         onClick={(e) => e.stopPropagation()}
