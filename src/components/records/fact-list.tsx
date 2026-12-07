@@ -44,7 +44,7 @@ export function FactList({
       <dl className={cn("grid grid-cols-1 gap-x-6 gap-y-3.5 sm:grid-cols-2", className)}>
         {facts.map((fact) => (
           <div key={fact.label} className={cn("min-w-0", fact.wide && "sm:col-span-2")}>
-            <dt className="text-xs uppercase tracking-wide text-muted-foreground">{fact.label}</dt>
+            <dt className="text-xs tracking-wide text-muted-foreground">{fact.label}</dt>
             <dd
               className={cn(
                 "mt-0.5 break-words text-base text-foreground",
