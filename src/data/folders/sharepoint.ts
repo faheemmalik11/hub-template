@@ -34,6 +34,19 @@ export function useSharePointSiteById(siteId: string | null) {
   });
 }
 
+// Sites.Selected cannot list what the app can see, but "root" resolves the one site Microsoft
+// treats as the tenant default -- worth trying automatically, since that is normally the one site
+// an admin shares first. A failure here just means nothing to suggest, not an error to show.
+export function useDefaultSharePointSite(enabled: boolean) {
+  return useQuery({
+    queryKey: ["sharepoint_site", "root"],
+    staleTime: SHAREPOINT_STALE,
+    enabled,
+    retry: false,
+    queryFn: () => findSharePointSite({ data: "root" }),
+  });
+}
+
 export function useSharePointFolders(siteId: string | null) {
   return useQuery({
     queryKey: ["sharepoint_folders", siteId],

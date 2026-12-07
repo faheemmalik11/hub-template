@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { FolderTreePicker } from "@/components/inbox/folder-tree-picker";
 import { Input } from "@/components/ui/input";
 import {
+  useDefaultSharePointSite,
   useFindSharePointSite,
   useSharePointFolders,
   useSharePointSiteById,
@@ -45,6 +46,7 @@ export function FilingTargetPicker({
   const [addressDraft, setAddressDraft] = useState("");
   const connected = useSharePointSiteById(disabled ? null : siteId || null);
   const connect = useFindSharePointSite();
+  const detected = useDefaultSharePointSite(!disabled && !siteId);
   const folders = useSharePointFolders(disabled ? null : siteId || null);
 
   const connectedName = connected.data?.name;
@@ -59,6 +61,12 @@ export function FilingTargetPicker({
         setAddressDraft("");
       },
     });
+  }
+
+  function useDetectedSite() {
+    if (!detected.data) return;
+    onSiteChange(detected.data.id);
+    onBindingChange("", null);
   }
 
   function changeSite() {
@@ -114,30 +122,45 @@ export function FilingTargetPicker({
             </Button>
           </div>
         ) : (
-          <div className="flex gap-2">
-            <Input
-              value={addressDraft}
-              onChange={(e) => setAddressDraft(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  tryConnect();
-                }
-              }}
-              placeholder={t("companies.detail.field.filingSiteAddressPlaceholder")}
-              disabled={disabled || connect.isPending}
-            />
-            <Button
-              type="button"
-              variant="outline"
-              disabled={disabled || !trimmedDraft || connect.isPending}
-              onClick={tryConnect}
-            >
-              {connect.isPending && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
-              {connect.isPending
-                ? t("companies.detail.field.filingLoading")
-                : t("companies.detail.field.filingConnect")}
-            </Button>
+          <div className="space-y-2">
+            {detected.data ? (
+              <div className="flex items-center justify-between gap-2 rounded-md border border-border bg-muted/50 px-3 py-2">
+                <div className="min-w-0">
+                  <p className="text-xs text-muted-foreground">
+                    {t("companies.detail.field.filingSiteDetectedLabel")}
+                  </p>
+                  <p className="truncate text-sm font-medium">{detected.data.name}</p>
+                </div>
+                <Button type="button" size="sm" disabled={disabled} onClick={useDetectedSite}>
+                  {t("companies.detail.field.filingUseThisSite")}
+                </Button>
+              </div>
+            ) : null}
+            <div className="flex gap-2">
+              <Input
+                value={addressDraft}
+                onChange={(e) => setAddressDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    tryConnect();
+                  }
+                }}
+                placeholder={t("companies.detail.field.filingSiteAddressPlaceholder")}
+                disabled={disabled || connect.isPending}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={disabled || !trimmedDraft || connect.isPending}
+                onClick={tryConnect}
+              >
+                {connect.isPending && <Loader2 aria-hidden className="size-3.5 animate-spin" />}
+                {connect.isPending
+                  ? t("companies.detail.field.filingLoading")
+                  : t("companies.detail.field.filingConnect")}
+              </Button>
+            </div>
           </div>
         )}
 

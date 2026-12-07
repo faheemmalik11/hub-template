@@ -3897,6 +3897,8 @@ const de = {
         filingLoadFailed:
           "Konnte nicht geladen werden. Meist ist der Zugang zu SharePoint noch nicht eingerichtet, das muss ein Administrator freigeben.",
         filingSiteHint: "Legt fest, aus welcher Dokumentbibliothek die Ordner unten kommen.",
+        filingSiteDetectedLabel: "Eine Site, die bereits mit dieser App geteilt ist",
+        filingUseThisSite: "Diese Site verwenden",
         filingSiteAddressPlaceholder:
           "Adresse der Site einfügen, zum Beispiel firma.sharepoint.com/sites/Finanzen",
         filingConnect: "Verbinden",
