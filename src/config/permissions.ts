@@ -56,6 +56,7 @@ export const PERMISSIONS = {
   pageCompanies: "page.companies",
   pageProperties: "page.properties",
   pageCategories: "page.categories",
+  pageAccountMapping: "page.account_mapping",
   pageAssignmentRules: "page.assignment_rules",
   pageApprovalRules: "page.approval_rules",
   pageExclusionRules: "page.exclusion_rules",

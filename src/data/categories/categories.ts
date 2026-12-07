@@ -18,7 +18,7 @@ import type { AssignmentRuleInput } from "@/data/rules";
 
 function invalidateCategoryState(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["bwa_categories"] });
-  qc.invalidateQueries({ queryKey: ["bwa_account_mapping"] });
+  qc.invalidateQueries({ queryKey: ["category_account_mapping"] });
   qc.invalidateQueries({ queryKey: ["rule_suggestions"] });
   // A category's name/active state can change what the rule engine's preview counts show.
   invalidateRuleState(qc);
@@ -158,21 +158,21 @@ export function useReorderCostAnalysisCategories() {
   });
 }
 
-// Category-to-account mapping for one fiscal year. DATEV rebuilds the chart of accounts every
-// year, so the mapping is read one year at a time rather than as one global list.
-export function useCostAnalysisAccountMapping(fiscalYear: number, companyId: string | null) {
+// Category-to-account mapping for one company. Not year-scoped -- the real table tracks one
+// ongoing mapping per company+category+direction, enforced by its own unique index, not a
+// snapshot per fiscal year the way DATEV's own chart of accounts is.
+export function useCostAnalysisAccountMapping(companyId: string | null) {
   return useQuery({
-    queryKey: ["bwa_account_mapping", fiscalYear, companyId],
+    queryKey: ["category_account_mapping", companyId],
     staleTime: STALE,
     enabled: !!companyId,
     queryFn: async (): Promise<CostAnalysisAccountMapping[]> => {
       const { data, error } = await sb
         .from(TABLE.categoryAccountMapping)
         .select("*")
-        .eq("fiscal_year", fiscalYear)
         .eq("company_id", companyId)
-        .is("deleted_at", null)
-        .order("account", { ascending: true });
+        .eq("is_active", true)
+        .order("account_number", { ascending: true });
       if (error) throw error;
       return (data ?? []) as CostAnalysisAccountMapping[];
     },
@@ -180,36 +180,82 @@ export function useCostAnalysisAccountMapping(fiscalYear: number, companyId: str
 }
 
 export type CostAnalysisAccountMappingRow = {
-  account: string;
+  account_number: string;
+  account_name?: string | null;
   category_id: string;
+  direction: "incoming" | "outgoing";
   note?: string | null;
 };
 
-// Imports a parsed CSV (fiscal_year, account, category_id) as a batch upsert, scoped to one
-// company. The caller is expected to have already shown a preview (which rows are new vs.
-// changed vs. unchanged) — this mutation just commits it, matching the same preview-before-apply
-// pattern already used for assignment rules.
+// Imports a parsed chart-of-accounts file as a batch upsert, scoped to one company. The caller is
+// expected to have already shown a preview (which rows are new vs. changed vs. unchanged) — this
+// mutation just commits it, matching the same preview-before-apply pattern already used for
+// assignment rules. A freshly imported row starts unconfirmed, same as a manually entered one --
+// an AI match is a suggestion, not a bookkeeper's sign-off.
 export function useImportCostAnalysisAccountMapping() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (args: {
-      fiscalYear: number;
-      companyId: string;
-      rows: CostAnalysisAccountMappingRow[];
-    }) => {
-      const actor = await actorEmail();
+    mutationFn: async (args: { companyId: string; rows: CostAnalysisAccountMappingRow[] }) => {
       const { error } = await sb.from(TABLE.categoryAccountMapping).upsert(
         args.rows.map((r) => ({
-          fiscal_year: args.fiscalYear,
-          account: r.account,
-          company_id: args.companyId,
           category_id: r.category_id,
+          company_id: args.companyId,
+          account_number: r.account_number,
+          account_name: r.account_name ?? null,
+          direction: r.direction,
           note: r.note ?? null,
-          created_by: actor,
+          confirmed_at: null,
+          confirmed_by: null,
           updated_at: new Date().toISOString(),
         })),
-        { onConflict: "fiscal_year,account,company_id" },
+        { onConflict: "company_id,category_id,direction" },
       );
+      if (error) throw error;
+    },
+    onSuccess: () => invalidateCategoryState(qc),
+  });
+}
+
+// Manual edit from the account-mapping screen -- changing the account clears any earlier
+// confirmation, since a bookkeeper confirmed the OLD account, not whatever replaces it.
+export function useUpdateAccountMapping() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      id: string;
+      account_number: string;
+      account_name: string | null;
+      note: string | null;
+    }) => {
+      const { error } = await sb
+        .from(TABLE.categoryAccountMapping)
+        .update({
+          account_number: args.account_number,
+          account_name: args.account_name,
+          note: args.note,
+          confirmed_at: null,
+          confirmed_by: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", args.id);
+      if (error) throw error;
+    },
+    onSuccess: () => invalidateCategoryState(qc),
+  });
+}
+
+export function useSetAccountMappingConfirmed() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { id: string; confirmed: boolean }) => {
+      const actor = args.confirmed ? await actorEmail() : null;
+      const { error } = await sb
+        .from(TABLE.categoryAccountMapping)
+        .update({
+          confirmed_at: args.confirmed ? new Date().toISOString() : null,
+          confirmed_by: actor,
+        })
+        .eq("id", args.id);
       if (error) throw error;
     },
     onSuccess: () => invalidateCategoryState(qc),

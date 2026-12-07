@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Search } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
-import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import { Combobox } from "@/components/ui/combobox";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -19,9 +18,7 @@ import {
 } from "@/components/ui/table";
 import {
   useApplyAssignmentRuleBulk,
-  useCostAnalysisAccountMapping,
   useCostAnalysisCategories,
-  useCompanies,
   useSuppliers,
   useRulePreview,
   useRulePreviewScope,
@@ -33,7 +30,6 @@ import { useTranslation } from "@/lib/i18n";
 import { tabSearch, useTabParam } from "@/lib/use-tab-param";
 import { useTableView } from "@/lib/use-table-view";
 import type { CostAnalysisCategory } from "@/lib/data/types";
-import { AiImportChartOfAccountsDialog } from "@/components/assignment/ai-import-chart-of-accounts-dialog";
 import { pageTitle } from "@/config/brand";
 import { errorText } from "@/lib/data/format";
 import {
@@ -63,16 +59,7 @@ export const Route = createFileRoute("/assignment-rules/")({
   component: AssignmentRulesPage,
 });
 
-// A plain number input lets the mouse scroll wheel silently change the fiscal year (a native
-// <input type="number"> quirk); a searchable Combobox avoids that entirely. Built once at module
-// scope, not per render — 101 options is cheap to build but no reason to redo it every time.
-const FISCAL_YEAR_OPTIONS: ComboboxOption[] = Array.from({ length: 2099 - 1999 + 1 }, (_, i) => {
-  const year = 1999 + i;
-  return { value: String(year), label: String(year) };
-});
-
-const TABS = ["rules", "playground", "chartOfAccounts", "suggestions"] as const;
-const VISIBLE_TABS = TABS.filter((key) => key !== "chartOfAccounts");
+const TABS = ["rules", "playground", "suggestions"] as const;
 type Tab = (typeof TABS)[number];
 
 const CREATING = "__new";
@@ -124,7 +111,7 @@ function AssignmentRulesPage() {
           data-tour="assignment-tabs"
           className="h-auto w-full flex-wrap justify-start gap-1"
         >
-          {VISIBLE_TABS.map((key) => (
+          {TABS.map((key) => (
             <TabsTrigger key={key} value={key}>
               {t(`assignmentRules.tab.${key}`)}
             </TabsTrigger>
@@ -135,7 +122,6 @@ function AssignmentRulesPage() {
           <RulesTab template={ruleTemplate} onTemplateDone={() => setRuleTemplate(null)} />,
         )}
         {panel("playground", <PlaygroundTab />)}
-        {panel("chartOfAccounts", <ChartOfAccountsTab />)}
         {panel(
           "suggestions",
           <SuggestionsTab
@@ -482,178 +468,6 @@ function PlaygroundTab() {
             {labels.tester.idleHint}
           </p>
         </div>
-      )}
-    </div>
-  );
-}
-
-// ===========================================================================
-// Kategorien tab — manage the two-level taxonomy (Appendix A3)
-// ===========================================================================
-
-function ChartOfAccountsTab() {
-  const { t } = useTranslation();
-  const [year, setYear] = useState(new Date().getFullYear());
-  const companiesQ = useCompanies();
-  // useMemo, not a bare `?? []`: the fallback array is a new identity on every render, so the
-  // useEffect depending on it re-ran every time even when nothing had changed.
-  const companies = useMemo(() => companiesQ.data ?? [], [companiesQ.data]);
-  const [companyId, setCompanyId] = useState<string | null>(null);
-
-  // Each company keeps its OWN mapping even when account numbers happen to match — there is no
-  // "all companies" view here, unlike UstRegelnTab, since two companies' rows for the same
-  // account number would render as confusingly duplicate lines. No default company is preferred
-  // here (unlike immonetz's IMKO default) since Stay's chart-of-accounts setup starts empty for
-  // every company; falls back to the first company once loaded.
-  useEffect(() => {
-    if (companyId || companies.length === 0) return;
-    setCompanyId(companies[0].id);
-  }, [companies, companyId]);
-
-  const mappingQ = useCostAnalysisAccountMapping(year, companyId);
-  const categoriesQ = useCostAnalysisCategories();
-  const [search, setSearch] = useState("");
-  const categoryById = useMemo(
-    () => new Map((categoriesQ.data ?? []).map((c) => [c.id, c])),
-    [categoriesQ.data],
-  );
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const rows = mappingQ.data ?? [];
-    if (!q) return rows;
-    return rows.filter((m) =>
-      `${m.account} ${categoryById.get(m.category_id)?.name ?? ""} ${m.note ?? ""}`
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [mappingQ.data, search, categoryById]);
-
-  const view = useTableView(filtered, {
-    sortValue: (m) => m.account,
-    initialSort: "account",
-    // The search term joins the reset key: narrowing to two matches while sitting on page 4 must
-    // land on page 1, not on a page that no longer exists.
-    resetKey: `${companyId ?? ""}-${year}-${search}`,
-  });
-
-  return (
-    <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-wrap items-end gap-4">
-          <div className="w-full max-w-xs space-y-1.5 sm:w-auto">
-            <Label>{t("chartOfAccounts.company")}</Label>
-            <Combobox
-              value={companyId}
-              onValueChange={setCompanyId}
-              options={companies.map((g) => ({
-                value: g.id,
-                label: `${g.code} · ${g.name}`,
-                keywords: g.name,
-              }))}
-              className="w-full sm:w-80"
-            />
-          </div>
-          <div className="space-y-1.5">
-            <Label>{t("chartOfAccounts.fiscalYear")}</Label>
-            <Combobox
-              value={String(year)}
-              onValueChange={(v) => setYear(Number(v))}
-              options={FISCAL_YEAR_OPTIONS}
-              className="w-28"
-            />
-          </div>
-          <div className="w-full space-y-1.5 sm:w-72">
-            <Label>{t("chartOfAccounts.search")}</Label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t("chartOfAccounts.searchPlaceholder")}
-                className="pl-9"
-              />
-            </div>
-          </div>
-        </div>
-        <AiImportChartOfAccountsDialog
-          companies={companies}
-          categories={categoriesQ.data ?? []}
-          defaultCompanyId={companyId}
-          defaultYear={year}
-        />
-      </div>
-
-      <p className="mt-4 max-w-3xl rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
-        {t("chartOfAccounts.hint")}
-      </p>
-
-      {!companyId ? null : mappingQ.isError ? (
-        <div className="mt-6">
-          <ErrorState error={mappingQ.error} onRetry={() => mappingQ.refetch()} />
-        </div>
-      ) : mappingQ.isLoading ? (
-        <div className="mt-6">
-          <TableSkeleton rows={6} cols={3} />
-        </div>
-      ) : (mappingQ.data ?? []).length === 0 ? (
-        <div className="mt-6">
-          <EmptyState title={t("chartOfAccounts.empty")} hint={t("chartOfAccounts.emptyHint")} />
-        </div>
-      ) : filtered.length === 0 ? (
-        // Deliberately a different message from the one above: "this company has no chart of
-        // accounts yet" and "your search matched none of its accounts" need different actions.
-        <div className="mt-6">
-          <EmptyState
-            title={t("chartOfAccounts.noMatches")}
-            hint={t("chartOfAccounts.noMatchesHint")}
-          />
-        </div>
-      ) : (
-        <>
-          <div className="mt-6 hidden rounded-xl border border-border sm:block overflow-hidden">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("chartOfAccounts.col.account")}</TableHead>
-                  <TableHead>{t("chartOfAccounts.col.category")}</TableHead>
-                  <TableHead>{t("chartOfAccounts.col.note")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {view.pageRows.map((m) => (
-                  <TableRow key={m.id}>
-                    <TableCell className="font-mono text-sm">{m.account}</TableCell>
-                    <TableCell>{categoryById.get(m.category_id)?.name ?? "—"}</TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{m.note}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-          <div className="mt-6 space-y-3 sm:hidden">
-            {view.pageRows.map((m) => (
-              <div key={m.id} className="rounded-xl border border-border bg-card p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="font-mono text-sm text-foreground">{m.account}</span>
-                  <span className="text-sm text-foreground">
-                    {categoryById.get(m.category_id)?.name ?? "—"}
-                  </span>
-                </div>
-                {m.note && <p className="mt-1 text-xs text-muted-foreground">{m.note}</p>}
-              </div>
-            ))}
-          </div>
-          <TablePagination
-            page={view.page}
-            totalPages={view.totalPages}
-            pageSize={view.pageSize}
-            total={view.total}
-            from={view.from}
-            to={view.to}
-            onPage={view.setPage}
-            onPageSize={view.setPageSize}
-          />
-        </>
       )}
     </div>
   );
