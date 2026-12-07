@@ -72,6 +72,17 @@ skills that read and write this, `session-start` and `save-client-message`, are 
 (they check for `.dev/client/` first, fall back to `.dev/`), so they need no per-client copy or
 edit, same shared file on every branch.
 
+### Keeping that tracking honest
+
+`.dev/client/OPEN-ITEMS.md` and `STATUS.md` are only useful if they match the code. When a commit
+on this branch builds or resolves what an `open-items/*.md` file describes, update that file
+(`Status: done`, with what was actually built) and move its row to `OPEN-ITEMS-ARCHIVE.md` in the
+*same* commit — not deferred to end of session. Van Oepen's own history has rows that sat marked
+`new` for days after the code was already live, because the build and the tracking update
+happened in different sessions and the second one never came. A future session trusts
+`OPEN-ITEMS.md` at face value (see `session-start`); a stale row makes it report finished work as
+still outstanding.
+
 ## If a client still keeps their own separate repo too
 
 Some clients, during the move to this model or by choice, still have their own standalone repo (the

@@ -12,10 +12,14 @@ Read `<root>/STATUS.md` in full.
 Read `<root>/DECISIONS.md` in full, so an earlier decision does not get re-litigated or
 contradicted.
 
-Read `<root>/OPEN-ITEMS.md` and note only the entries with status `new` or `open`.
+Read `<root>/OPEN-ITEMS.md` and note the entries with status `new`, `open`, `planned`, or
+`deferred` — all four stay in this index rather than the archive, per `<root>/open-items/README.md`.
 
-For any claim in `STATUS.md` that matters to the current task, verify it against the actual code
-or tests rather than trusting the file. The file can go stale between sessions.
+For any claim in `STATUS.md` or any entry in `OPEN-ITEMS.md` that matters to the current task,
+verify it against the actual code rather than trusting the file. Both can go stale between
+sessions — an item left `new`/`open` after the work it describes was already built is exactly as
+misleading as a stale `STATUS.md` line, and is just as likely: check before reporting something
+as still outstanding.
 
 Report back in a short list: what is implemented, what is in progress, what is still open from
 the client. No extra explanation.
