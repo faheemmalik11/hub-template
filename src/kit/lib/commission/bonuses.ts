@@ -108,8 +108,15 @@ export function suggestBonuses(
       ? "ten_percent_no_cost_deduction"
       : null;
   const shareModel = facts.commissionShareModel ?? impliedShareModel;
+  // "An empty field means no share; the Betreuer does not step in" -- but only once this
+  // property is actually set up in the CRM (signalled by commissionShareModel being set).
+  // Without that signal, a deal with no CRM data at all keeps falling back to the old
+  // ownLead/handledBy/acquiredBy derivation exactly as before, so nothing regresses for the many
+  // deals that have never had these fields touched.
+  const shareSuppressedByEmptyCrmUser =
+    facts.commissionShareModel != null && facts.commissionShareUserId == null;
 
-  if (shareModel === "fifty_percent_after_costs") {
+  if (shareModel === "fifty_percent_after_costs" && !shareSuppressedByEmptyCrmUser) {
     if (facts.netCommissionCents === null) {
       result.push(
         suggestion(
@@ -192,7 +199,7 @@ export function suggestBonuses(
   // reachable gap without this extra fallback, found in review -- so a deal with handledBy set but
   // acquiredBy cleared no longer gets stuck "waiting for a broker" forever.
   const leadShareRecipient = facts.commissionShareUserId ?? facts.acquiredBy ?? handler;
-  if (shareModel === "ten_percent_no_cost_deduction") {
+  if (shareModel === "ten_percent_no_cost_deduction" && !shareSuppressedByEmptyCrmUser) {
     if (facts.netCommissionCents === null) {
       result.push(
         suggestion(

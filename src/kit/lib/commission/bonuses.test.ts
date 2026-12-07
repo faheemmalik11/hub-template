@@ -221,12 +221,16 @@ describe("bonus suggestions", () => {
     // Same person handled and acquired (today implies no share bonus at all), but the CRM field
     // says this deal pays the ten-percent model anyway.
     const bonuses = suggestBonuses(
-      { ...facts, commissionShareModel: "ten_percent_no_cost_deduction" },
+      {
+        ...facts,
+        commissionShareModel: "ten_percent_no_cost_deduction",
+        commissionShareUserId: "broker-3",
+      },
       settings,
     );
     const share = bonuses.find((bonus) => bonus.type === "company_lead_share");
     assert.ok(share, "expected a company_lead_share suggestion");
-    assert.equal(share?.brokerUserId, "broker-1");
+    assert.equal(share?.brokerUserId, "broker-3");
   });
 
   test("with no commissionShareModel, an own-lead deal still produces exactly one bonus, unchanged", () => {
@@ -239,11 +243,72 @@ describe("bonus suggestions", () => {
 
   test("commissionShareModel ten_percent_no_cost_deduction still finds a recipient when acquiredBy is empty, falling back to handledBy", () => {
     const bonuses = suggestBonuses(
-      { ...facts, acquiredBy: null, commissionShareModel: "ten_percent_no_cost_deduction" },
+      {
+        ...facts,
+        acquiredBy: null,
+        commissionShareModel: "ten_percent_no_cost_deduction",
+        commissionShareUserId: "broker-3",
+      },
       settings,
     );
     const share = bonuses.find((bonus) => bonus.type === "company_lead_share");
-    assert.equal(share?.brokerUserId, "broker-1");
+    assert.equal(share?.brokerUserId, "broker-3");
     assert.notEqual(share?.state, "waiting");
+  });
+
+  test("an empty commissionShareUserId suppresses the share bonus entirely once the property is CRM-driven, per the client's own rule: 'an empty field means no share, the Betreuer does not step in'", () => {
+    const bonuses = suggestBonuses(
+      {
+        ...facts,
+        commissionShareModel: "ten_percent_no_cost_deduction",
+        commissionShareUserId: null,
+      },
+      settings,
+    );
+    assert.equal(
+      bonuses.some(
+        (bonus) => bonus.type === "company_lead_share" || bonus.type === "own_job_share",
+      ),
+      false,
+    );
+  });
+
+  test("an empty commissionShareUserId suppresses the own-lead share too, once CRM-driven", () => {
+    const bonuses = suggestBonuses(
+      {
+        ...facts,
+        ownLead: true,
+        commissionShareModel: "fifty_percent_after_costs",
+        commissionShareUserId: null,
+      },
+      settings,
+    );
+    assert.equal(
+      bonuses.some((bonus) => bonus.type === "own_job_share"),
+      false,
+    );
+  });
+
+  test("the handover bonus is unaffected by an empty commissionShareUserId -- they are two separate CRM fields", () => {
+    const bonuses = suggestBonuses(
+      {
+        ...facts,
+        commissionShareModel: "ten_percent_no_cost_deduction",
+        commissionShareUserId: null,
+      },
+      settings,
+    );
+    assert.ok(
+      bonuses.some((bonus) => bonus.type === "notary"),
+      "expected the handover bonus still",
+    );
+  });
+
+  test("with no commissionShareModel at all, an empty commissionShareUserId still falls back to handledBy/acquiredBy, unchanged -- no CRM signal means the old derivation applies", () => {
+    const bonuses = suggestBonuses({ ...facts, commissionShareUserId: null }, settings);
+    assert.ok(
+      bonuses.some((bonus) => bonus.type === "notary"),
+      "expected the usual notary suggestion for a deal nobody has touched in the CRM yet",
+    );
   });
 });
