@@ -6217,6 +6217,8 @@ const de = {
     },
     title: "Bankabgleich",
     subtitle: "Rechnungen mit Bankzahlungen abgleichen.",
+    titleExternal: "Offene Posten",
+    subtitleExternal: "Was noch offen ist. Der Zahlungsstatus wird automatisch aus Lexware übernommen.",
     subtitleMissing: "Banktransaktionen den passenden Rechnungen zuordnen.",
     noCompany: "Ohne Gesellschaft",
     filterReset: "Filter zurücksetzen",
