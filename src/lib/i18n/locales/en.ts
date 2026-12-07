@@ -3769,6 +3769,7 @@ const en = {
         filingSiteNetworkError: "Could not reach SharePoint. Please try again.",
         outgoingInvoiceFilingFolder: "Outgoing-invoice filing folder (SharePoint)",
         outgoingInvoiceFilingFolderPlaceholder: "Choose a folder",
+        outgoingInvoiceFilingFolderNoSite: "Connect a SharePoint site first",
         outgoingInvoiceFilingFolderHint:
           "Outgoing invoices file here, separate from the Dropbox folder above. Without it, they do not file automatically, please file them by hand.",
         addressStreet: "Street",
