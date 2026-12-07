@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import {
   Archive,
   ArrowLeft,
+  ExternalLink,
   MoreVertical,
   Pencil,
   RotateCcw,
@@ -117,6 +118,8 @@ type GForm = {
   outgoingInvoiceFilingSiteId: string;
   outgoingInvoiceFilingBinding: string;
   outgoingInvoiceFilingPath: string;
+  outgoingInvoiceFilingSiteName: string;
+  outgoingInvoiceFilingSiteUrl: string;
   /** The overhead cost centre as typed. A string so an empty field means "no number". */
   overhead: string;
   addressStreet: string;
@@ -137,6 +140,8 @@ function gFormFrom(g: Company): GForm {
     outgoingInvoiceFilingSiteId: g.outgoing_invoice_filing_site_id ?? "",
     outgoingInvoiceFilingBinding: g.outgoing_invoice_filing_binding ?? "",
     outgoingInvoiceFilingPath: g.outgoing_invoice_filing_path ?? "",
+    outgoingInvoiceFilingSiteName: g.outgoing_invoice_filing_site_name ?? "",
+    outgoingInvoiceFilingSiteUrl: g.outgoing_invoice_filing_site_url ?? "",
     overhead: g.overhead_cost_centre != null ? String(g.overhead_cost_centre) : "",
     addressStreet: g.address_street ?? "",
     addressZip: g.address_zip ?? "",
@@ -394,6 +399,23 @@ function CompanyDetailPage() {
     ...(can(PERMISSIONS.outgoingInvoicesSharepointFiling)
       ? [
           {
+            label: t("companies.detail.field.filingSite"),
+            value: g.outgoing_invoice_filing_site_name,
+            wide: true,
+            node:
+              g.outgoing_invoice_filing_site_name && g.outgoing_invoice_filing_site_url ? (
+                <a
+                  href={g.outgoing_invoice_filing_site_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-brand underline-offset-4 hover:underline"
+                >
+                  {g.outgoing_invoice_filing_site_name}
+                  <ExternalLink className="size-3.5" />
+                </a>
+              ) : undefined,
+          },
+          {
             label: t("companies.detail.field.outgoingInvoiceFilingFolder"),
             value: g.outgoing_invoice_filing_path,
             wide: true,
@@ -445,6 +467,12 @@ function CompanyDetailPage() {
     const outgoingPath = f.outgoingInvoiceFilingPath.trim() || null;
     if (outgoingPath !== (g.outgoing_invoice_filing_path ?? null))
       changes.outgoing_invoice_filing_path = outgoingPath;
+    const outgoingSiteName = f.outgoingInvoiceFilingSiteName.trim() || null;
+    if (outgoingSiteName !== (g.outgoing_invoice_filing_site_name ?? null))
+      changes.outgoing_invoice_filing_site_name = outgoingSiteName;
+    const outgoingSiteUrl = f.outgoingInvoiceFilingSiteUrl.trim() || null;
+    if (outgoingSiteUrl !== (g.outgoing_invoice_filing_site_url ?? null))
+      changes.outgoing_invoice_filing_site_url = outgoingSiteUrl;
     const overhead = f.overhead.trim();
     if (overhead !== "" && !/^[1-9]\d{0,8}$/.test(overhead)) {
       setError({ overhead: t("companies.detail.field.overheadCentreInvalid") });
@@ -1124,8 +1152,10 @@ function CompanyDetailPage() {
               <div className="space-y-1">
                 <FilingTargetPicker
                   siteId={f.outgoingInvoiceFilingSiteId}
-                  onSiteChange={(next) => {
+                  onSiteChange={(next, site) => {
                     setF("outgoingInvoiceFilingSiteId", next);
+                    setF("outgoingInvoiceFilingSiteName", site?.name ?? "");
+                    setF("outgoingInvoiceFilingSiteUrl", site?.url ?? "");
                     setF("outgoingInvoiceFilingBinding", "");
                     setF("outgoingInvoiceFilingPath", "");
                   }}

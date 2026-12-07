@@ -10,6 +10,7 @@ import {
   useSharePointFolders,
   useSharePointSiteById,
 } from "@/data/folders/sharepoint";
+import type { SharePointSite } from "@/lib/graph/drive-folders.server";
 import { useTranslation } from "@/lib/i18n";
 
 // Sites.Selected has no "list what I can see" endpoint, so a site is resolved by its address, not searched.
@@ -35,7 +36,7 @@ export function FilingTargetPicker({
   stacked = false,
 }: {
   siteId: string;
-  onSiteChange: (siteId: string) => void;
+  onSiteChange: (siteId: string, site: SharePointSite | null) => void;
   binding: string;
   onBindingChange: (binding: string, displayName: string | null) => void;
   disabled?: boolean;
@@ -56,7 +57,7 @@ export function FilingTargetPicker({
     if (!trimmedDraft || disabled || connect.isPending) return;
     connect.mutate(trimmedDraft, {
       onSuccess: (site) => {
-        onSiteChange(site.id);
+        onSiteChange(site.id, site);
         onBindingChange("", null);
         setAddressDraft("");
       },
@@ -65,12 +66,12 @@ export function FilingTargetPicker({
 
   function useDetectedSite() {
     if (!detected.data) return;
-    onSiteChange(detected.data.id);
+    onSiteChange(detected.data.id, detected.data);
     onBindingChange("", null);
   }
 
   function changeSite() {
-    onSiteChange("");
+    onSiteChange("", null);
     onBindingChange("", null);
   }
 
