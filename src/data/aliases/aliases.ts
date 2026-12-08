@@ -16,7 +16,7 @@ import type { Supplier, SupplierAlias, SupplierDuplicateGroup } from "@/lib/data
 // 23505 to a typed error instead of letting a raw Postgres message reach a German-only UI: the two
 // unique indexes on this table mean two different things to the person typing.
 
-export type EntityAliasType = "company" | "property" | "supplier";
+export type EntityAliasType = "company" | "property" | "supplier" | "private";
 
 export function useEntityAliases(entityType: EntityAliasType, entityCode: string) {
   return useQuery({

@@ -676,6 +676,8 @@ const de = {
         "Namensvarianten, unter denen dieses Objekt auf Belegen auftaucht. Die Pipeline ordnet Belege darüber automatisch zu.",
       supplier:
         "Namensvarianten, unter denen dieser Lieferant auftritt. Wird beim Zusammenführen zweier Lieferanten automatisch ergänzt.",
+      private:
+        "Namen von Privatpersonen, nicht der Gesellschaft. Ein Beleg, der an einen dieser Namen adressiert ist, wird automatisch vor der Buchhaltung verborgen, für alle Gesellschaften in diesem Mandanten, statt als Geschäftsausgabe gebucht zu werden.",
     },
     placeholder: "Neue Variante …",
     add: "Hinzufügen",
