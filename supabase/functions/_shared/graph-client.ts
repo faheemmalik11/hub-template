@@ -1,10 +1,10 @@
 // Microsoft Graph, app-only (client-credentials grant), for filing a copy of an outgoing invoice
-// into SharePoint. Credentials come from the Email channel's own stored Graph secret
-// (channel_key "mailbox") — the same one src/lib/graph/auth.server.ts reads on the Hub side. No
-// credential of its own is written for this: unlike book-keeping's own per-channel filing (which
-// needs one because its Python process resolves a credential strictly by ingestion channel key),
-// this Edge Function has no such constraint and can read the Email channel's secret directly, the
-// same way _shared/propstack-client.ts already reads its own tenant-wide one.
+// into SharePoint. Credentials come from the Email channel's own stored Graph secret — the same
+// one src/lib/graph/auth.server.ts reads on the Hub side. No credential of its own is written for
+// this: unlike book-keeping's own per-channel filing (which needs one because its Python process
+// resolves a credential strictly by ingestion channel key), this Edge Function has no such
+// constraint and can read the Email channel's secret directly, the same way
+// _shared/propstack-client.ts already reads its own tenant-wide one.
 
 import { looksSealed, openSealed } from "./sealed.ts";
 import { TABLE } from "./tables.ts";
@@ -13,7 +13,7 @@ import { TABLE } from "./tables.ts";
 type Db = any;
 
 const GRAPH_BASE = "https://graph.microsoft.com/v1.0";
-const MAILBOX_CHANNEL = "mailbox";
+const MAILBOX_KIND = "mailbox";
 const REQUEST_TIMEOUT_MS = 30_000;
 const MAX_ATTEMPTS = 4;
 const RETRY_BASE_DELAY_MS = 1_000;
@@ -31,11 +31,27 @@ function sleep(ms: number) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function readCredential(db: Db, name: string): Promise<string> {
+// "mailbox" above is the channel's KIND, not its key — van Oepen's own mailbox channel is keyed
+// "email_imap", not "mailbox". Mirrors src/lib/inbox/channel-credentials.server.ts's
+// channelKeyOf(): the channels table maps kind to the real key, same tie-break (lowest position)
+// when more than one channel shares a kind.
+async function mailboxChannelKey(db: Db): Promise<string> {
+  const { data, error } = await db
+    .from(TABLE.channels)
+    .select("key, position")
+    .eq("kind", MAILBOX_KIND);
+  if (error) throw error;
+  const rows = (data as { key: string; position: number }[]) ?? [];
+  const key = [...rows].sort((a, b) => a.position - b.position)[0]?.key;
+  if (!key) throw new Error("no mailbox channel is configured");
+  return key;
+}
+
+async function readCredential(db: Db, channelKey: string, name: string): Promise<string> {
   const { data, error } = await db
     .from(TABLE.credentials)
     .select("value")
-    .eq("channel_key", MAILBOX_CHANNEL)
+    .eq("channel_key", channelKey)
     .eq("name", name)
     .maybeSingle();
   if (error) throw error;
@@ -44,7 +60,7 @@ async function readCredential(db: Db, name: string): Promise<string> {
   if (!looksSealed(stored)) return stored;
   const tenantKey = Deno.env.get("TENANT_SECRET_KEY");
   if (!tenantKey) throw new Error("TENANT_SECRET_KEY is not set as a secret of this function");
-  return await openSealed(stored, tenantKey, MAILBOX_CHANNEL, name);
+  return await openSealed(stored, tenantKey, channelKey, name);
 }
 
 // Every fetch to Microsoft goes through here: a hung connection or DNS failure throws a plain
@@ -60,10 +76,11 @@ async function graphRequest(url: string, init: RequestInit): Promise<Response> {
 }
 
 export async function getGraphAccessToken(db: Db): Promise<string> {
+  const channelKey = await mailboxChannelKey(db);
   const [tenant, clientId, clientSecret] = await Promise.all([
-    readCredential(db, "GRAPH_TENANT_ID"),
-    readCredential(db, "GRAPH_CLIENT_ID"),
-    readCredential(db, "GRAPH_CLIENT_SECRET"),
+    readCredential(db, channelKey, "GRAPH_TENANT_ID"),
+    readCredential(db, channelKey, "GRAPH_CLIENT_ID"),
+    readCredential(db, channelKey, "GRAPH_CLIENT_SECRET"),
   ]);
 
   const res = await graphRequest(`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {

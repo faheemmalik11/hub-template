@@ -10,6 +10,7 @@ export const TABLE = {
   bankTransactions: "bank_transactions",
   brokerBonuses: "broker_bonuses",
   categories: "categories",
+  channels: "channels",
   companies: "companies",
   credentials: "credentials",
   crmWebhookEvents: "crm_webhook_events",
