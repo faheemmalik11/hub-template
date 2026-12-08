@@ -3791,6 +3791,8 @@ const en = {
         addressZip: "ZIP",
         addressCity: "City",
         addressCountryCode: "Country",
+        addressCountryPlaceholder: "Select a country",
+        addressCountrySearch: "Search countries...",
         addressHint:
           "This company's own name and address, needed for a legally compliant credit note to a referrer.",
         created: "Created",

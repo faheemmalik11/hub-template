@@ -3930,6 +3930,8 @@ const de = {
         addressZip: "PLZ",
         addressCity: "Ort",
         addressCountryCode: "Land",
+        addressCountryPlaceholder: "Land auswählen",
+        addressCountrySearch: "Land suchen...",
         addressHint:
           "Name und Anschrift dieser Gesellschaft, nötig für eine rechtskonforme Gutschrift an einen Tippgeber.",
         created: "Erstellt",
