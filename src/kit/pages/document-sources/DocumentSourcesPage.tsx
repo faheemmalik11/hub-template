@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import {
   CheckCircle2,
   CircleHelp,
@@ -35,6 +36,8 @@ export interface DocumentSourcesPageProps {
   links?: { logs?: string; help?: string };
   labels?: DocumentSourcesLabels;
   className?: string;
+  /** Passed straight through to the settings sheet — see its own doc comment. */
+  renderExtra?: (source: DocumentSource) => ReactNode;
 }
 
 export function DocumentSourcesPage({
@@ -43,6 +46,7 @@ export function DocumentSourcesPage({
   links,
   labels = englishDocumentSourcesLabels,
   className,
+  renderExtra,
 }: DocumentSourcesPageProps) {
   const filing = adapter.useFilingStatus();
   const sourcesQuery = adapter.useSources();
@@ -144,6 +148,7 @@ export function DocumentSourcesPage({
         onRefreshOptions={adapter.refreshOptions}
         onLoadFieldOptions={adapter.loadFieldOptions}
         onTestConnection={adapter.testConnection}
+        renderExtra={renderExtra}
       />
     </div>
   );

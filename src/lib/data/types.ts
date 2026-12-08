@@ -1210,8 +1210,12 @@ export type ChannelKind = "mailbox" | "scan_folder" | "upload" | "portal";
  *   single("not_relevant")                                        where a not-relevant item goes
  * So the "processed" folder is `handled` on a mailbox and `processed` on a scan folder. A binding
  * under any other name is stored, shown, and never obeyed.
+ *
+ * `filed` is different again: not a step in reading the source, but where book-keeping's own
+ * filing stage writes a copy of a processed document (`filing_targets.channel_root`). At most one
+ * per channel, same as the others.
  */
-export type ChannelFolderRole = "source" | "handled" | "processed" | "not_relevant";
+export type ChannelFolderRole = "source" | "handled" | "processed" | "not_relevant" | "filed";
 
 /** The role a finished item's folder is stored under, which differs by kind. */
 export function processedRoleFor(kind: string): ChannelFolderRole {

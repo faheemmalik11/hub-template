@@ -82,6 +82,8 @@ export interface SourceRunRequest {
 export interface DocumentSource {
   id: string;
   kind: SourceKind;
+  // The real channels.key this source is stored under, unlike id which is a fixed per-kind label.
+  channelKey?: string;
   name: string;
   detail: string;
   icon: SourceIcon;

@@ -6,6 +6,7 @@ import {
   getSharePointSites,
   searchSharePointDocuments,
 } from "@/lib/api/sharepoint.functions";
+import { copyGraphCredentialsForFiling } from "@/lib/api/filing-destination.functions";
 
 const SHAREPOINT_STALE = 5 * 60_000;
 
@@ -53,6 +54,15 @@ export function useSharePointFolders(siteId: string | null) {
     staleTime: SHAREPOINT_STALE,
     enabled: !!siteId,
     queryFn: () => getSharePointFolders({ data: siteId as string }),
+  });
+}
+
+// Makes the mailbox source's Microsoft app usable for filing on another source, copying its
+// Graph credentials under that source's own name. A no-op when the target already has its own.
+export function useCopyGraphCredentialsForFiling() {
+  return useMutation({
+    mutationFn: (targetChannelKey: string) =>
+      copyGraphCredentialsForFiling({ data: { targetChannelKey } }),
   });
 }
 

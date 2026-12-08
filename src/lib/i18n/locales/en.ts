@@ -3860,6 +3860,16 @@ const en = {
       searchFailed: "We could not search right now.",
       noResults: "No files found.",
     },
+    filingDestination: {
+      title: "Where a copy is filed",
+      hint: "Once a document from this source is finished, a copy is written here so a person can find it.",
+      folder: "Filing folder (SharePoint)",
+      folderPlaceholder: "Choose a folder",
+      folderPlaceholderNoSite: "Connect a SharePoint site first",
+      folderHint:
+        "A copy of every finished document from this source is written here. Without it, nothing is filed automatically.",
+      save: "Save filing destination",
+    },
     pageTitle: "Document sources & filing",
     pageSubtitle:
       "Choose where documents are collected from and what happens to them after processing.",

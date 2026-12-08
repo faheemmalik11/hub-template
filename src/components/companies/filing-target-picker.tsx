@@ -34,14 +34,22 @@ export function FilingTargetPicker({
   onBindingChange,
   disabled,
   stacked = false,
+  folderLabel,
+  folderPlaceholder,
+  folderPlaceholderNoSite,
+  folderHint,
 }: {
   siteId: string;
   onSiteChange: (siteId: string, site: SharePointSite | null) => void;
   binding: string;
   onBindingChange: (binding: string, displayName: string | null) => void;
   disabled?: boolean;
-  /** One control per row instead of two side by side, for a narrow column. */
+  // One control per row instead of two side by side, for a narrow column.
   stacked?: boolean;
+  folderLabel?: string;
+  folderPlaceholder?: string;
+  folderPlaceholderNoSite?: string;
+  folderHint?: string;
 }) {
   const { t } = useTranslation();
   const [addressDraft, setAddressDraft] = useState("");
@@ -177,7 +185,7 @@ export function FilingTargetPicker({
       <div className="space-y-2 rounded-xl border border-border bg-card p-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-sm font-semibold text-foreground">
-            {t("companies.detail.field.outgoingInvoiceFilingFolder")}
+            {folderLabel ?? t("companies.detail.field.outgoingInvoiceFilingFolder")}
           </h3>
           <button
             type="button"
@@ -199,10 +207,12 @@ export function FilingTargetPicker({
           }}
           placeholder={
             !siteId
-              ? t("companies.detail.field.outgoingInvoiceFilingFolderNoSite")
+              ? (folderPlaceholderNoSite ??
+                t("companies.detail.field.outgoingInvoiceFilingFolderNoSite"))
               : folders.isLoading
                 ? t("companies.detail.field.filingLoading")
-                : t("companies.detail.field.outgoingInvoiceFilingFolderPlaceholder")
+                : (folderPlaceholder ??
+                  t("companies.detail.field.outgoingInvoiceFilingFolderPlaceholder"))
           }
           disabled={disabled || !siteId || folders.isLoading}
         />
@@ -210,7 +220,7 @@ export function FilingTargetPicker({
           <p className="text-xs text-destructive">{t("companies.detail.field.filingLoadFailed")}</p>
         ) : (
           <p className="text-xs text-muted-foreground">
-            {t("companies.detail.field.outgoingInvoiceFilingFolderHint")}
+            {folderHint ?? t("companies.detail.field.outgoingInvoiceFilingFolderHint")}
           </p>
         )}
       </div>
