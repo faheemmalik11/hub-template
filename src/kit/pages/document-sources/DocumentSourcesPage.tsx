@@ -24,7 +24,7 @@ import { Skeleton } from "../../ui/skeleton";
 import { cn } from "../../lib/class-names";
 import { SourceIconBadge, StatusChip } from "./source-visuals";
 import { RunNowDialog } from "./RunNowDialog";
-import { SourceSettingsSheet } from "./SourceSettingsSheet";
+import { SourceSettingsSheet, type ExtraState } from "./SourceSettingsSheet";
 import { FilingStatusCard, SourceList, useFocusHighlight } from "../../widgets/document-sources";
 import { englishDocumentSourcesLabels, type DocumentSourcesLabels } from "./labels";
 import type { DocumentSourcesRouter } from "./router";
@@ -37,7 +37,12 @@ export interface DocumentSourcesPageProps {
   labels?: DocumentSourcesLabels;
   className?: string;
   /** Passed straight through to the settings sheet — see its own doc comment. */
-  renderExtra?: (source: DocumentSource) => ReactNode;
+  renderExtra?: (
+    source: DocumentSource,
+    onStateChange: (state: ExtraState | null) => void,
+    canEdit: boolean,
+    precededByFields: boolean,
+  ) => ReactNode;
 }
 
 export function DocumentSourcesPage({

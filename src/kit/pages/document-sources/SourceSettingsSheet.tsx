@@ -49,8 +49,21 @@ export interface SourceSettingsSheetProps {
     dependsOnValue: string,
   ) => Promise<FieldOption[]>;
   onTestConnection?: (sourceId: string) => Promise<ConnectionTestResult>;
-  // Lets the app render something this source's own field list cannot, without the kit importing it.
-  renderExtra?: (source: DocumentSource) => ReactNode;
+  // Lets the app render something this source's own field list cannot, without the kit importing
+  // it. `onStateChange` is how that section joins the one Save/Cancel pair in the footer instead
+  // of needing a button of its own — call it with null when there is nothing of its own to save.
+  renderExtra?: (
+    source: DocumentSource,
+    onStateChange: (state: ExtraState | null) => void,
+    canEdit: boolean,
+    // So the section can add its own top border/spacing only when something else is above it.
+    precededByFields: boolean,
+  ) => ReactNode;
+}
+
+export interface ExtraState {
+  isDirty: boolean;
+  save: () => Promise<void>;
 }
 
 export function SourceSettingsSheet({
@@ -106,7 +119,34 @@ function SheetBody({
   const connection = useConnectionTest(source.id, onTestConnection, labels.sheet.saveFailed);
   const { testing, result: testResult } = connection;
   const test = connection.test;
-  const save = form.save;
+
+  const [extraState, setExtraState] = useState<ExtraState | null>(null);
+  const [extraSaving, setExtraSaving] = useState(false);
+  const [extraSaveFailed, setExtraSaveFailed] = useState(false);
+
+  const combinedDirty = isDirty || Boolean(extraState?.isDirty);
+  const combinedSaving = saving || extraSaving;
+  const combinedSaveFailed = saveError || extraSaveFailed;
+
+  async function save() {
+    setExtraSaveFailed(false);
+    if (extraState?.isDirty) {
+      setExtraSaving(true);
+      try {
+        await extraState.save();
+      } catch {
+        setExtraSaving(false);
+        setExtraSaveFailed(true);
+        return;
+      }
+      setExtraSaving(false);
+    }
+    if (isDirty) {
+      await form.save();
+    } else if (extraState?.isDirty) {
+      onClose();
+    }
+  }
 
   const headerField = source.fields.find((field) => field.showInHeader);
   const bodyFields = source.fields.filter((field) => !field.showInHeader);
@@ -176,7 +216,7 @@ function SheetBody({
       <div className="flex-1 pt-5">
         {plainFields.map(renderField)}
 
-        {renderExtra?.(source)}
+        {renderExtra?.(source, setExtraState, canEdit, plainFields.length > 0)}
 
         {advancedFields.length > 0 && (
           <Collapsible className="mt-2 border-t border-border py-4">
@@ -231,15 +271,21 @@ function SheetBody({
       </div>
 
       <SheetFooter className="sticky bottom-0 -mx-6 mt-auto flex-col gap-2 border-t border-border bg-popover px-6 py-4">
-        {saveError && <p className="text-sm text-destructive">{labels.sheet.saveFailed}</p>}
+        {combinedSaveFailed && (
+          <p className="text-sm text-destructive">{labels.sheet.saveFailed}</p>
+        )}
         {!canEdit && <p className="text-xs text-muted-foreground">{labels.sheet.adminOnly}</p>}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={combinedSaving}>
             {labels.sheet.cancel}
           </Button>
-          <Button type="button" onClick={save} disabled={saving || !canEdit || !isDirty}>
-            {saving && <Loader2 className="animate-spin" />}
-            {saving ? labels.sheet.saving : labels.sheet.save}
+          <Button
+            type="button"
+            onClick={save}
+            disabled={combinedSaving || !canEdit || !combinedDirty}
+          >
+            {combinedSaving && <Loader2 className="animate-spin" />}
+            {combinedSaving ? labels.sheet.saving : labels.sheet.save}
           </Button>
         </div>
       </SheetFooter>

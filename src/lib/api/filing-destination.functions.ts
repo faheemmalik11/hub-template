@@ -6,11 +6,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AppError } from "./errors";
 import { TABLE } from "@/config/tables";
-import {
-  channelCredential,
-  channelProvider,
-  TENANT_KEY_ENV,
-} from "@/lib/inbox/channel-credentials.server";
+import { channelCredential, TENANT_KEY_ENV } from "@/lib/inbox/channel-credentials.server";
 import { sealForChannel } from "@/lib/inbox/sealed.server";
 
 const GRAPH_NAMES = ["GRAPH_TENANT_ID", "GRAPH_CLIENT_ID", "GRAPH_CLIENT_SECRET"] as const;
@@ -46,15 +42,6 @@ export const copyGraphCredentialsForFiling = createServerFn({ method: "POST" })
   .validator(InputSchema)
   .handler(async ({ data, context }) => {
     if (await hasOwnGraphCredentials(data.targetChannelKey)) return { copied: false };
-
-    const provider = await channelProvider("mailbox");
-    if (provider !== "graph" && provider !== null && provider !== "") {
-      throw new AppError(
-        "Für die Ablage wird ein Microsoft-Konto benötigt, aber die Mailbox-Quelle nutzt keines.",
-        422,
-        "NO_GRAPH_SOURCE",
-      );
-    }
 
     const tenantKey = process.env[TENANT_KEY_ENV];
     if (!tenantKey) {
