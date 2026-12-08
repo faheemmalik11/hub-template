@@ -693,6 +693,7 @@ const en = {
       alreadyExists: "That variant is already on file.",
       claimedByOther:
         "\u201c{{alias}}\u201d already belongs to another entity. A variant can name only one, so remove it there first.",
+      tooShort: "Needs at least {{count}} characters.",
       failed: "Could not add: {{error}}",
     },
   },

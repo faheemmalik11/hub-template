@@ -289,7 +289,12 @@ create table if not exists public.entity_aliases (
     delete_reason text,
     constraint entity_aliases_type_known
         check (entity_type in ('company', 'property', 'category', 'private')),
-    constraint entity_aliases_alias_not_blank check (btrim(alias) <> '')
+    constraint entity_aliases_alias_not_blank check (btrim(alias) <> ''),
+    -- 8 is the pipeline's own free-text matching floor (book-keeping's
+    -- NameMatching.min_text_alias_length) -- an alias shorter than that risks matching inside an
+    -- unrelated word on a real document. 200 is an abuse/paste guard only.
+    constraint entity_aliases_alias_length
+        check (char_length(btrim(alias)) between 8 and 200)
 );
 
 create unique index if not exists entity_aliases_unique
