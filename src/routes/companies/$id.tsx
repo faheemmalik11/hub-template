@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { AssignmentDialog } from "@/components/properties/assignment-dialog";
 import { KnownSpellingsCard } from "@/components/master-data/known-spellings-card";
 
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -63,6 +64,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { tabSearch, useTabParam } from "@/lib/use-tab-param";
 import {
   useDocumentsForCompanyPages,
   useCompanyDocumentAggregate,
@@ -101,7 +104,10 @@ export const Route = createFileRoute("/companies/$id")({
   head: () => ({ meta: [{ title: pageTitle("Gesellschaft") }] }),
   staticData: { titleKey: "company" },
   component: CompanyDetailPage,
+  validateSearch: tabSearch,
 });
+
+const COMPANY_DETAIL_TABS = ["overview", "properties", "invoices", "aliases", "private"] as const;
 
 const AREA_LEER = "__none";
 // "Gesamt" in the shared period vocabulary. The option list is fixed and shared now (see
@@ -155,6 +161,10 @@ function CompanyDetailPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const { user, can } = useAuth();
+  // Every tab's own data hook runs unconditionally below, same as before this screen had tabs --
+  // switching tabs never (re-)triggers a fetch, it only changes which already-loading section is
+  // visible, so Overview never waits on Invoices/Aliases/Private to finish.
+  const [tab, setTab] = useTabParam(COMPANY_DETAIL_TABS, "overview");
   const companyQ = useCompany(id);
   const companyCode = companyQ.data?.code;
   const propertiesQ = useProperties();
@@ -721,21 +731,42 @@ function CompanyDetailPage() {
         </div>
       )}
 
-      {/* One grid with two real columns, not two grids of flowed cards: flowed children align row
-          by row, so a tall card on one side stretches its neighbour and the left and right edges
-          stop agreeing down the page. */}
-      <div
-        data-tour="company-detail-content"
-        className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.7fr)]"
-      >
-        <div className="space-y-6">
+      {/* Each tab's own data hook already runs unconditionally above (see the comment by
+          useTabParam), so this is purely which already-loading section is visible -- Overview
+          never waits on Invoices/Aliases/Private to finish loading. */}
+      <Tabs value={tab} onValueChange={setTab} className="mt-6" data-tour="company-detail-content">
+        <TabsList>
+          <TabsTrigger value="overview">{t("companies.detail.tab.overview")}</TabsTrigger>
+          <TabsTrigger value="properties">
+            {t("companies.detail.tab.properties")}
+            {propertiesReady && (
+              <Badge variant="secondary" className="ml-1.5 px-1.5 py-0 font-normal">
+                {properties.length}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="invoices">
+            {t("companies.detail.tab.invoices")}
+            {documentsReady && (
+              <Badge variant="secondary" className="ml-1.5 px-1.5 py-0 font-normal">
+                {documentsTotal}
+              </Badge>
+            )}
+          </TabsTrigger>
+          <TabsTrigger value="aliases">{t("companies.detail.tab.aliases")}</TabsTrigger>
+          <TabsTrigger value="private">{t("companies.detail.tab.private")}</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="overview" className="mt-4">
           <section className="rounded-xl border border-border bg-card p-5">
             <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               {t("companies.detail.section.masterData")}
             </h2>
             <FactList facts={masterData} columns={2} />
           </section>
+        </TabsContent>
 
+        <TabsContent value="properties" className="mt-4">
           <section className="rounded-xl border border-border bg-card p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
@@ -846,9 +877,9 @@ function CompanyDetailPage() {
               />
             )}
           </section>
-        </div>
+        </TabsContent>
 
-        <div className="space-y-6">
+        <TabsContent value="invoices" className="mt-4">
           <section className="rounded-xl border border-border bg-card p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               {/* Count and total sit ON the heading line. As tiles underneath they were two more
@@ -1034,19 +1065,20 @@ function CompanyDetailPage() {
               </>
             )}
           </section>
+        </TabsContent>
 
-          {/* Under the invoice table rather than in the left column. The spellings are what makes
-              the pipeline file a document against this company, so they belong next to the
-              documents that were filed, not among the master-data fields. */}
+        <TabsContent value="aliases" className="mt-4">
           <KnownSpellingsCard entityType="company" entityCode={g.code ?? ""} />
+        </TabsContent>
 
+        <TabsContent value="private" className="mt-4">
           {/* Tenant-wide, not scoped to this one company -- the pipeline reads it without a
               company filter -- but shown here since this is where document-matching aliases
               already live. entityCode is a fixed sentinel; "private" rows are never looked up
               by it, only by entity_type. */}
           <KnownSpellingsCard entityType="private" entityCode="TENANT" />
-        </div>
-      </div>
+        </TabsContent>
+      </Tabs>
 
       <Sheet open={edit} onOpenChange={(o) => (o ? undefined : cancel())}>
         <SheetContent

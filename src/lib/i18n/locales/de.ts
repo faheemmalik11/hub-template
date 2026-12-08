@@ -3877,6 +3877,13 @@ const de = {
         datev: "DATEV-Übergabe",
         invoices: "Verbuchte Belege",
       },
+      tab: {
+        overview: "Übersicht",
+        properties: "Objekte",
+        invoices: "Belege",
+        aliases: "Namensvarianten",
+        private: "Privat",
+      },
       field: {
         code: "Code",
         name: "Name",
