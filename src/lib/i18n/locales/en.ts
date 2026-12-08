@@ -3876,7 +3876,6 @@ const en = {
       folderPlaceholderNoSite: "Connect a SharePoint site first",
       folderHint:
         "A copy of every finished document from this source is written here. Without it, nothing is filed automatically.",
-      save: "Save filing destination",
     },
     pageTitle: "Document sources & filing",
     pageSubtitle:
@@ -5249,7 +5248,9 @@ const en = {
       price: "Purchase price",
       commission: "Commission gross",
       status: "Status",
+      action: "Action",
     },
+    openDeal: "Open",
     status: {
       incomplete: "Information missing",
       ready: "Ready for approval",
@@ -5416,6 +5417,9 @@ const en = {
         "Enter the notary date first. A referral counts from the notarised sale, and the notary date decides which year it falls in.",
       hint: "This sale came through {{name}}.",
       tierNote: "This would be their referral number {{tier}} this year: {{amount}}.",
+      tierFromCrmNote:
+        "PropStack sets this referral's number by hand: {{tier}} this year, {{amount}}.",
+      hubWouldCalculate: "The Hub would otherwise calculate:",
       tierLabel: "Referral number {{tier}} this year",
       amount: "Amount",
       create: "Create bonus",
@@ -5508,15 +5512,22 @@ const en = {
         "Only matters if Handled by is a different person than this one. If Handled by is left empty, this field is ignored.",
       referrer: "Referred by (customer)",
       referrerPlaceholder: "No referrer",
+      referrerCrmMatchFound: "PropStack lists {{name}} as the referrer for this property.",
+      referrerCrmUseMatch: "Use as referrer",
+      referrerCrmLoading: "Checking who PropStack lists as the referrer for this property…",
+      referrerCrmLookupFailed: "Could not look up the referrer PropStack has for this property.",
+      referrerCrmUnmatched:
+        "PropStack lists {{name}} as the referrer for this property, not yet linked to a customer here.",
+      referrerCrmNoName: "this contact",
+      referrerCrmCreateCustomer: "Create customer and use as referrer",
     },
     costs: {
       title: "Costs",
-      disclaimer: "These costs only affect bonus payouts, not the commission invoice.",
+      disclaimer: "Agency costs for this sale. These reduce the bonus, not the customer invoice.",
       closedBadge: "Closed",
       openBadge: "Open",
       changeStatus: "Change status",
-      hint: "What the agency paid itself for this sale. The bonus calculation takes it off the commission.",
-      total: "Total {{total}}",
+      total: "Total",
       add: "Add cost",
       description: "Description",
       amount: "Amount (€)",

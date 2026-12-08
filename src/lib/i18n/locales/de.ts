@@ -4015,7 +4015,6 @@ const de = {
       folderPlaceholderNoSite: "Zuerst eine SharePoint-Seite verbinden",
       folderHint:
         "Jeder fertige Beleg aus dieser Quelle wird hier als Kopie gespeichert. Ohne diese Einstellung wird nichts automatisch abgelegt.",
-      save: "Ablageziel speichern",
     },
     pageTitle: "Belegquellen & Ablage",
     pageSubtitle:
@@ -5437,7 +5436,9 @@ const de = {
       price: "Kaufpreis",
       commission: "Provision brutto",
       status: "Status",
+      action: "Aktion",
     },
+    openDeal: "Öffnen",
     status: {
       incomplete: "Angaben fehlen",
       ready: "Bereit zur Genehmigung",
@@ -5612,6 +5613,9 @@ const de = {
         "Tragen Sie zuerst den Notartermin ein. Eine Empfehlung zählt ab dem beurkundeten Verkauf, und der Notartermin entscheidet, in welches Jahr sie fällt.",
       hint: "Dieser Verkauf kam über {{name}} zustande.",
       tierNote: "Das wäre die {{tier}}. Empfehlung in diesem Jahr: {{amount}}.",
+      tierFromCrmNote:
+        "PropStack legt die Nummer dieser Empfehlung manuell fest: {{tier}}. in diesem Jahr, {{amount}}.",
+      hubWouldCalculate: "Der Hub würde sonst berechnen:",
       tierLabel: "{{tier}}. Empfehlung in diesem Jahr",
       amount: "Betrag",
       create: "Bonus anlegen",
@@ -5706,16 +5710,24 @@ const de = {
         "Wirkt sich nur aus, wenn Betreut von eine andere Person ist als hier. Ist Betreut von leer, wird diese Angabe ignoriert.",
       referrer: "Empfohlen von (Kunde)",
       referrerPlaceholder: "Kein Empfehler",
+      referrerCrmMatchFound:
+        "In PropStack ist {{name}} als Empfehler für dieses Objekt hinterlegt.",
+      referrerCrmUseMatch: "Als Empfehler übernehmen",
+      referrerCrmLoading: "Prüfe, wen PropStack als Empfehler für dieses Objekt führt …",
+      referrerCrmLookupFailed: "Der Empfehler aus PropStack konnte nicht geladen werden.",
+      referrerCrmUnmatched:
+        "In PropStack ist {{name}} als Empfehler für dieses Objekt hinterlegt, aber noch keinem Kunden hier zugeordnet.",
+      referrerCrmNoName: "dieser Kontakt",
+      referrerCrmCreateCustomer: "Kunde anlegen und als Empfehler übernehmen",
     },
     costs: {
       title: "Kosten",
       disclaimer:
-        "Diese Kosten wirken sich nur auf Bonuszahlungen aus, nicht auf die Provisionsrechnung.",
+        "Kosten der Agentur für diesen Verkauf. Diese mindern den Bonus, nicht die Rechnung an den Kunden.",
       closedBadge: "Abgeschlossen",
       openBadge: "Offen",
       changeStatus: "Status ändern",
-      hint: "Was die Agentur für diesen Verkauf selbst bezahlt hat. Die Bonusberechnung zieht es von der Provision ab.",
-      total: "Summe {{total}}",
+      total: "Summe",
       add: "Kosten hinzufügen",
       description: "Beschreibung",
       amount: "Betrag (€)",

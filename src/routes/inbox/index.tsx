@@ -117,7 +117,14 @@ function InboxPage() {
         router={router}
         labels={labels}
         links={{ logs: "/activity-log" }}
-        renderExtra={(source) => <FilingDestinationSection source={source} />}
+        renderExtra={(source, onStateChange, canEditSource, precededByFields) => (
+          <FilingDestinationSection
+            source={source}
+            onStateChange={onStateChange}
+            canEdit={canEditSource}
+            precededByFields={precededByFields}
+          />
+        )}
       />
       {hasSharePoint && <SharePointSearchPanel />}
     </>
