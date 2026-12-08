@@ -8499,6 +8499,7 @@ const de = {
         deactivate: "Deaktivieren",
         reactivate: "Reaktivieren",
         resetPassword: "Passwort zurücksetzen",
+        delete: "Löschen",
       },
     },
     role: {
@@ -8629,6 +8630,40 @@ const de = {
       desc: "{{email}} kann sich danach wieder anmelden.",
       confirm: "Reaktivieren",
       toast: { ok: "Mitarbeiter reaktiviert." },
+    },
+    delete: {
+      title: "Mitarbeiter löschen",
+      desc: "{{email}} wird dauerhaft gelöscht. Das kann nicht rückgängig gemacht werden.",
+      loading: "Prüfe, was noch verknüpft ist …",
+      attachedTitle: "Noch mit dieser Person verknüpft:",
+      attachment: {
+        approvalRules_one: "{{count}} Freigaberegel",
+        approvalRules_other: "{{count}} Freigaberegeln",
+        paymentsInitiated_one: "{{count}} von ihr ausgelöste Zahlung",
+        paymentsInitiated_other: "{{count}} von ihr ausgelöste Zahlungen",
+        documentsAssigned_one: "{{count}} ihr zugewiesener Beleg",
+        documentsAssigned_other: "{{count}} ihr zugewiesene Belege",
+        documentsApproved_one: "{{count}} von ihr freigegebener Beleg",
+        documentsApproved_other: "{{count}} von ihr freigegebene Belege",
+        bankConnections_one: "{{count}} Bankverbindung",
+        bankConnections_other: "{{count}} Bankverbindungen",
+        changeHistory_one: "{{count}} Eintrag im Änderungsverlauf",
+        changeHistory_other: "{{count}} Einträge im Änderungsverlauf",
+      },
+      attachedExplanation:
+        "Löschen ist blockiert, solange davon noch etwas verknüpft ist. Stattdessen deaktivieren — das Konto kann sich dann nicht mehr anmelden, alles oben bleibt aber erhalten.",
+      noAttachments:
+        "Mit dieser Person ist nichts verknüpft. Löschen entfernt das Konto dauerhaft.",
+      cancel: "Abbrechen",
+      confirmDeactivate: "Stattdessen deaktivieren",
+      confirmDelete: "Endgültig löschen",
+      cannotDeleteSelf: "Das eigene Konto kann nicht gelöscht werden.",
+      toast: {
+        ok: "Mitarbeiter gelöscht.",
+        failed: "Konnte nicht gelöscht werden: {{error}}",
+        deactivatedInstead:
+          "Mitarbeiter stattdessen deaktiviert, da noch Datensätze verknüpft sind.",
+      },
     },
     new: {
       title: "Neuer Mitarbeiter",
