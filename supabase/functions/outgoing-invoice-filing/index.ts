@@ -4,13 +4,7 @@ import { callerEmailFromAuthHeader } from "../_shared/payment-auth.ts";
 import { requirePermission } from "../_shared/permission.ts";
 import { TABLE } from "../_shared/tables.ts";
 import { featureIsLive, staleClaimFilter } from "../_shared/lexoffice-client.ts";
-import {
-  findDriveItemByName,
-  getGraphAccessToken,
-  NameTaken,
-  uploadFileToDrive,
-  withGraphRetry,
-} from "../_shared/graph-client.ts";
+import { getGraphAccessToken, uploadFileCountingUp, withGraphRetry } from "../_shared/graph-client.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -169,19 +163,11 @@ Deno.serve(async (req) => {
 
     const item = await withGraphRetry(async () => {
       const token = await getGraphAccessToken(db);
-      try {
-        return await uploadFileToDrive(token, binding, filename, bytes);
-      } catch (error) {
-        if (!(error instanceof NameTaken)) throw error;
-        log(outgoingInvoiceId, `${filename} already exists — checking whether it is this invoice's own prior attempt`);
-        const existing = await findDriveItemByName(token, binding, filename);
-        if (!existing) throw error;
-        return existing;
-      }
+      return await uploadFileCountingUp(token, binding, filename, bytes);
     });
 
     await recordFiled(db, claimed.id, item);
-    log(outgoingInvoiceId, `filed as ${filename}`);
+    log(outgoingInvoiceId, `filed as ${item.filedAs}`);
     return jsonResponse({ outgoingInvoiceId, filed: true, webUrl: item.webUrl });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

@@ -158,25 +158,38 @@ export async function uploadFileToDrive(
   return { id: item.id, webUrl: item.webUrl ?? "" };
 }
 
-// Resolves a NameTaken conflict: finds the item already sitting under that exact name, so a prior
-// successful attempt (crashed before it could record the result) reads as success, not failure.
-export async function findDriveItemByName(
+const NAME_COLLISION_ATTEMPTS = 5;
+
+// "invoice.pdf" -> "invoice (2).pdf": the counter goes before the extension, not after it.
+function countedUpName(name: string, at: number): string {
+  const dot = name.lastIndexOf(".");
+  return dot > 0 ? `${name.slice(0, dot)} (${at})${name.slice(dot)}` : `${name} (${at})`;
+}
+
+// One rule for every filing path in this system: a name collision never means "claim whatever is
+// already there as mine" (that would risk filing one invoice's bytes under another's record, with
+// no content or ownership check to catch it) — it means count the name up, same as book-keeping's
+// own core/engine/publishing.py::_file_it/_counted_up, "both files stay, neither is overwritten".
+export async function uploadFileCountingUp(
   token: string,
   binding: string,
   filename: string,
-): Promise<{ id: string; webUrl: string } | null> {
-  const { driveId, itemId } = parseBinding(binding);
-  const url = `${GRAPH_BASE}/drives/${driveId}/items/${itemId}:/${escapedName(filename)}`;
-  const res = await graphRequest(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (res.status === 404) return null;
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    const message = `Graph lookup of ${filename} failed (${res.status}): ${body.slice(0, 300)}`;
-    if (RETRYABLE_STATUS.has(res.status)) throw new TransientGraphError(message);
-    throw new Error(message);
+  bytes: Uint8Array,
+): Promise<{ id: string; webUrl: string; filedAs: string }> {
+  let lastError: unknown;
+  for (let attempt = 1; attempt <= NAME_COLLISION_ATTEMPTS; attempt++) {
+    const name = attempt === 1 ? filename : countedUpName(filename, attempt);
+    try {
+      const item = await uploadFileToDrive(token, binding, name, bytes);
+      return { ...item, filedAs: name };
+    } catch (error) {
+      if (!(error instanceof NameTaken)) throw error;
+      lastError = error;
+    }
   }
-  const item = (await res.json()) as DriveItem;
-  return { id: item.id, webUrl: item.webUrl ?? "" };
+  throw lastError instanceof Error
+    ? lastError
+    : new Error(`could not find a free name for ${filename} after ${NAME_COLLISION_ATTEMPTS} attempts`);
 }
 
 // Retries ONLY a transient failure (network, timeout, 429/5xx) — anything else (a bad binding, a
