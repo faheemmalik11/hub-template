@@ -667,6 +667,7 @@ const de = {
   },
   aliases: {
     title: "Namensvarianten",
+    titlePrivate: "Privatpersonen",
     count_one: "{{count}} Variante",
     count_other: "{{count}} Varianten",
     note: {

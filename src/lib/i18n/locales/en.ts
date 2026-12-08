@@ -664,6 +664,7 @@ const en = {
   },
   aliases: {
     title: "Name variants",
+    titlePrivate: "Private people",
     count_one: "{{count}} variant",
     count_other: "{{count}} variants",
     note: {
