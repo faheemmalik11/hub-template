@@ -1,4 +1,4 @@
-import { Upload } from "lucide-react";
+import { FolderCheck, Upload } from "lucide-react";
 
 import {
   DropboxIcon,
@@ -155,6 +155,22 @@ function labelsForIds(
   return ids.map((id) => labelByValue.get(id) ?? stored[id] ?? id);
 }
 
+/** The second chip row for a source whose finished documents are also filed into SharePoint. */
+function filedChip(
+  channelKey: string | undefined,
+  hasFilingDestination: boolean,
+  filedNames: Record<string, string>,
+  t: Translate,
+): Pick<DocumentSource, "secondaryItems" | "secondaryItemsLabel" | "secondaryIcon"> {
+  const name = channelKey ? filedNames[channelKey] : undefined;
+  if (!hasFilingDestination || !name) return {};
+  return {
+    secondaryItems: [name],
+    secondaryItemsLabel: t("sources.filingDestination.listLabel"),
+    secondaryIcon: FolderCheck,
+  };
+}
+
 function sourceRuns(runs: PipelineRun[], source: string, t: Translate): SourceRun[] {
   return runs
     .filter((run) => run.source === source)
@@ -184,6 +200,8 @@ function mailSource(
   runs: PipelineRun[],
   actor: SourceActor | string | null,
   runRequest: SourceRunRequest | undefined,
+  hasFilingDestination: boolean,
+  filedNames: Record<string, string>,
   t: Translate,
 ): DocumentSource {
   const canBrowseFolders = providerSupportsFolderBrowsing(row.provider);
@@ -197,6 +215,7 @@ function mailSource(
     id: "mail",
     kind: "mailbox",
     channelKey: row.channelKey,
+    ...filedChip(row.channelKey, hasFilingDestination, filedNames, t),
     name: t("sources.mail.name"),
     detail: row.address ?? "—",
     icon:
@@ -358,6 +377,7 @@ function filingSource(
 function uploadSource(
   channelKey: string | undefined,
   hasFilingDestination: boolean,
+  filedNames: Record<string, string>,
   runs: PipelineRun[],
   runRequest: SourceRunRequest | undefined,
   t: Translate,
@@ -367,6 +387,7 @@ function uploadSource(
     kind: "upload",
     channelKey,
     hasExtra: Boolean(channelKey) && hasFilingDestination,
+    ...filedChip(channelKey, hasFilingDestination, filedNames, t),
     name: t("sources.upload.name"),
     detail: t("sources.upload.detail"),
     icon: Upload,
@@ -385,6 +406,7 @@ function uploadSource(
 function portalSource(
   view: SourceView,
   hasFilingDestination: boolean,
+  filedNames: Record<string, string>,
   runs: PipelineRun[],
   actor: SourceActor | string | null,
   runRequest: SourceRunRequest | undefined,
@@ -396,6 +418,7 @@ function portalSource(
     kind: "portal",
     channelKey: view.channelKey,
     hasExtra: Boolean(view.channelKey) && hasFilingDestination,
+    ...filedChip(view.channelKey, hasFilingDestination, filedNames, t),
     name: isGetMyInvoices ? t("sources.portal.name") : view.provider,
     detail: isGetMyInvoices ? t("sources.portal.detail") : "—",
     icon: isGetMyInvoices ? GetMyInvoicesIcon : GenericMailIcon,
@@ -423,7 +446,14 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
   // recomputed only when the rows underneath actually change.
   const channelRows = channelsQuery.data;
   const folderRows = folderRowsQuery.data;
-  const { mailView, filingView, portalView, uploadChannelKey, storedFolderNames } = useMemo(() => {
+  const {
+    mailView,
+    filingView,
+    portalView,
+    uploadChannelKey,
+    storedFolderNames,
+    filedNameByChannelKey,
+  } = useMemo(() => {
     const channels = channelRows ?? [];
     const folders = folderRows ?? [];
     return {
@@ -447,6 +477,11 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
       // No settings/folders of its own to read — only its key, for the filing-destination section.
       uploadChannelKey: channels.find((c) => c.kind === "upload")?.key,
       storedFolderNames: namesOf(folders),
+      filedNameByChannelKey: Object.fromEntries(
+        folders
+          .filter((folder) => folder.role === "filed")
+          .map((folder) => [folder.channel_key, folder.display_name ?? folder.external_id]),
+      ),
     };
   }, [channelRows, folderRows]);
   const mailboxFoldersQuery = useMailboxFolders(providerSupportsFolderBrowsing(mailView?.provider));
@@ -535,6 +570,8 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
                       runs,
                       actor,
                       runRequestFor("mail", runRequests, t),
+                      hasFilingDestination,
+                      filedNameByChannelKey,
                       t,
                     ),
                     "mail_source_folders",
@@ -560,6 +597,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
             uploadSource(
               uploadChannelKey,
               hasFilingDestination,
+              filedNameByChannelKey,
               runs,
               runRequestFor("upload", runRequests, t),
               t,
@@ -569,6 +607,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
                   portalSource(
                     portalView,
                     hasFilingDestination,
+                    filedNameByChannelKey,
                     runs,
                     actor,
                     runRequestFor("portal", runRequests, t),
@@ -584,6 +623,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
       portalView,
       uploadChannelKey,
       hasFilingDestination,
+      filedNameByChannelKey,
       mailFolders,
       filingFolders,
       storedFolderNames,
