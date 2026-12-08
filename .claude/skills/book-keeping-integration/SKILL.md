@@ -1,12 +1,15 @@
 ---
 name: book-keeping-integration
-description: How this Hub links to book-keeping (the pipeline) and its separate admin registry — the three different databases, the "Run now" request-queue pattern, why the Hub can never hold a mailbox password, and how book-keeping's own migrations get applied per client (by hand, not automatically). Load before touching anything mailbox/pipeline/run-now/folder-browsing shaped, or before assuming a book-keeping feature is live for a given client. Full detail in docs/BOOK_KEEPING_INTEGRATION.md.
+description: How this Hub links to book-keeping (the pipeline) and its separate admin registry — the three different databases, which of book-keeping's TWO config rows actually wins for a live client, the "Run now" request-queue pattern, why the Hub can never hold a mailbox password, how book-keeping's own migrations get applied per client (by hand, not automatically), and how to test a filing fix end to end from this side. Load before touching anything mailbox/pipeline/run-now/folder-browsing/filing shaped, before assuming a book-keeping feature is live for a given client, or before a setting looks right in book-keeping's admin panel but the pipeline behaves as if it is not.
 ---
 
 # book-keeping integration
 
-Full write-up, with verified evidence against a real client's live database: `docs/BOOK_KEEPING_INTEGRATION.md`.
-Read this skill for the rules; read the doc before doing real work in this area.
+book-keeping is a sibling repo (`../book-keeping` locally), not a package in this one. It has its own
+`CLAUDE.md` and its own `.claude/skills/` — `tenant-settings`, `filed-copies`, `tenant-scheduling`,
+`document-procurement`, `database-schema`, `codebase-map`, `session-start`. **Load the matching one
+there before reading pipeline internals here** — this skill documents the seam between the two repos,
+not book-keeping's own machinery, which it already documents well.
 
 ## Three different databases, never confuse them
 
@@ -53,6 +56,45 @@ code here, and none in any sibling Hub either (checked `staeyhub` directly). boo
 to decrypt the credential — the fix is extending the "Run now" request-queue pattern with a new
 request kind so book-keeping does the connecting on the Hub's behalf, not giving the Hub the password
 or the decryption key.
+
+## book-keeping has two config rows for one client; only one of them is live
+
+Its admin panel edits `tenant_config`, in its own admin-registry database. For a live client that
+is usually not what a run reads. `bootstrap.the_registry_names_the_tenant` layers that client's
+**own** `tenant_settings` row (one row, in that client's own Supabase project — the same project
+this Hub uses) on top, and if that row is non-empty, it is the whole answer; the admin row is not
+read again. Every live client has a populated `tenant_settings` row. Editing `tenant_config`
+by hand changes nothing such a client's run sees.
+
+If a setting looks right in the admin panel but the pipeline behaves as if it is off, check that
+client's own `tenant_settings.config` before assuming the code is wrong. book-keeping's own
+`tenant-settings` skill has the full mechanics — the layering order, and the safe way to change one
+setting by hand (read both rows, change one key in memory, assert the diff, write through the
+admin's own `admin_save_tenant_config` function, never a plain `update`). Load it before changing
+any book-keeping behaviour flag for a live client.
+
+## Proving a filed-copy fix actually works, end to end, from this side
+
+The Hub's own `/inbox` "Document sources & filing" screen (`src/routes/inbox/index.tsx`,
+`src/kit/pages/document-sources/`, field definitions in `src/hub/adapters/document-sources.ts`)
+does **not** configure where a copy of an incoming document is filed, despite the screen's title.
+Its `id: "filing"` entry is a Dropbox **source** (reading documents *from* Dropbox, gated by
+`PERMISSIONS.sourcesDropbox`) — same word, unrelated feature. The actual filing-destination config
+(which service, which SharePoint site, which folder) lives entirely in book-keeping's own admin
+panel, per source (`/tenants/<key>/sources/<channel>` → "Where a copy is filed"); there is no
+Hub-side screen for it.
+
+To check a filing fix end to end, from this side:
+
+1. Upload a real test document through the Hub's own Incoming-invoices "Upload document" screen —
+   the only source kind whose row the Hub writes directly, so it needs no mail/portal setup.
+2. `cd ../book-keeping && .venv/bin/bookkeeping run --tenant <key> --channel <channel_key> --env .env`
+   — reads, extracts (OCR + AI) and files in one pass, if `deliver` and the `publish`/`refile`
+   stages are on for that client (see the config-layering section above).
+3. Do not trust the CLI's own "done" count as proof on its own. Verify independently: a direct
+   Microsoft Graph `GET /drives/{driveId}/items/{folderId}/children` call against the real
+   `driveId!itemId` binding (`channel_folders.external_id`, role `filed`) in that tenant's own
+   database — the file has to actually be there, named by the convention.
 
 ## The one channel a Hub has to ask book-keeping anything
 
