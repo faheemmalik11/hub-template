@@ -4015,7 +4015,6 @@ const de = {
       folderPlaceholderNoSite: "Zuerst eine SharePoint-Seite verbinden",
       folderHint:
         "Jeder fertige Beleg aus dieser Quelle wird hier als Kopie gespeichert. Ohne diese Einstellung wird nichts automatisch abgelegt.",
-      save: "Ablageziel speichern",
     },
     pageTitle: "Belegquellen & Ablage",
     pageSubtitle:

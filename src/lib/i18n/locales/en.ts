@@ -3876,7 +3876,6 @@ const en = {
       folderPlaceholderNoSite: "Connect a SharePoint site first",
       folderHint:
         "A copy of every finished document from this source is written here. Without it, nothing is filed automatically.",
-      save: "Save filing destination",
     },
     pageTitle: "Document sources & filing",
     pageSubtitle:

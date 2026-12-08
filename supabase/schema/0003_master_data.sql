@@ -290,11 +290,13 @@ create table if not exists public.entity_aliases (
     constraint entity_aliases_type_known
         check (entity_type in ('company', 'property', 'category', 'private')),
     constraint entity_aliases_alias_not_blank check (btrim(alias) <> ''),
-    -- 8 is the pipeline's own free-text matching floor (book-keeping's
-    -- NameMatching.min_text_alias_length) -- an alias shorter than that risks matching inside an
-    -- unrelated word on a real document. 200 is an abuse/paste guard only.
+    -- A sanity floor only, not the pipeline's own shortest_alias_worth_finding (8): that number
+    -- gates one specific matching path (an alias embedded inside a longer line), which the
+    -- pipeline already enforces itself at matching time regardless of what is stored here. A
+    -- short alias is never unsafe to store -- an exact whole-line match has no length risk at
+    -- all. 200 is an abuse/paste guard only.
     constraint entity_aliases_alias_length
-        check (char_length(btrim(alias)) between 8 and 200)
+        check (char_length(btrim(alias)) between 3 and 200)
 );
 
 create unique index if not exists entity_aliases_unique

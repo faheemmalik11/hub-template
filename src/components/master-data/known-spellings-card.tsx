@@ -25,11 +25,13 @@ import {
 } from "@/data";
 import { errorText } from "@/lib/data/format";
 
-// The pipeline's own free-text matching floor (book-keeping's NameMatching.min_text_alias_length)
-// -- a short alias risks matching inside an unrelated word on a real document, the same reason
-// that config exists. Mirrored here, not invented, so the two layers agree on what "too short"
-// means. Max is just an abuse/paste-guard, no real alias is anywhere close to it.
-const ALIAS_MIN_LENGTH = 8;
+// Not the pipeline's own shortest_alias_worth_finding (8) -- that only gates ONE of its two
+// matching paths, finding an alias embedded inside a longer line, and the pipeline already
+// enforces it there itself, at matching time, regardless of what is stored. A short alias is
+// never unsafe to store: the OTHER path, an exact whole-line match, has no length risk at all, and
+// blocking short aliases here would only stop a legitimate short exact match (a nickname, a first
+// name alone) from ever being entered. This is a sanity floor only, the same for every type.
+const ALIAS_MIN_LENGTH = 3;
 const ALIAS_MAX_LENGTH = 200;
 
 /**
