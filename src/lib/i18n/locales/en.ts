@@ -8132,6 +8132,7 @@ const en = {
         deactivate: "Deactivate",
         reactivate: "Reactivate",
         resetPassword: "Reset password",
+        delete: "Delete",
       },
     },
     role: {
@@ -8259,6 +8260,39 @@ const en = {
       desc: "{{email}} will be able to sign in again.",
       confirm: "Reactivate",
       toast: { ok: "Employee reactivated." },
+    },
+    delete: {
+      title: "Delete employee",
+      desc: "{{email}} will be permanently deleted. This cannot be undone.",
+      loading: "Checking what is still attached …",
+      attachedTitle: "Still attached to this person:",
+      attachment: {
+        approvalRules_one: "{{count}} approval rule",
+        approvalRules_other: "{{count}} approval rules",
+        paymentsInitiated_one: "{{count}} payment they initiated",
+        paymentsInitiated_other: "{{count}} payments they initiated",
+        documentsAssigned_one: "{{count}} document assigned to them",
+        documentsAssigned_other: "{{count}} documents assigned to them",
+        documentsApproved_one: "{{count}} document they approved",
+        documentsApproved_other: "{{count}} documents they approved",
+        bankConnections_one: "{{count}} bank connection",
+        bankConnections_other: "{{count}} bank connections",
+        changeHistory_one: "{{count}} entry in the change history",
+        changeHistory_other: "{{count}} entries in the change history",
+      },
+      attachedExplanation:
+        "Deleting is blocked while any of this is still attached. Deactivate instead — the account can no longer sign in, but everything above stays intact.",
+      noAttachments:
+        "Nothing is attached to this person. Deleting removes the account permanently.",
+      cancel: "Cancel",
+      confirmDeactivate: "Deactivate instead",
+      confirmDelete: "Delete permanently",
+      cannotDeleteSelf: "You cannot delete your own account.",
+      toast: {
+        ok: "Employee deleted.",
+        failed: "Could not delete: {{error}}",
+        deactivatedInstead: "Employee deactivated instead, since records are still attached.",
+      },
     },
     new: {
       title: "New employee",
