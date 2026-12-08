@@ -71,7 +71,7 @@ export function KnownSpellingsCard({
     >
       <div className="mb-1 flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-          {t("aliases.title")}
+          {t(entityType === "private" ? "aliases.titlePrivate" : "aliases.title")}
         </h2>
         {active.length > 0 && (
           <span className="text-xs tabular-nums text-muted-foreground">
