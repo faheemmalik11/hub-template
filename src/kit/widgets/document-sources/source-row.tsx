@@ -216,7 +216,7 @@ export function SourceRow({
             <span className="ml-1.5">{labels.runNow}</span>
           </Button>
         )}
-        {source.fields.length > 0 || needsConnect ? (
+        {source.fields.length > 0 || source.hasExtra || needsConnect ? (
           <Button
             type="button"
             variant="outline"
@@ -226,7 +226,8 @@ export function SourceRow({
           >
             {actionLabel}
           </Button>
-        ) : source.link && labels.open ? (
+        ) : null}
+        {source.link && labels.open ? (
           <Button asChild variant="outline" size="sm" className="min-w-20">
             <LinkComponent to={source.link}>{labels.open}</LinkComponent>
           </Button>
