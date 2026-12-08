@@ -1779,7 +1779,11 @@ function PrivateOwnerRow({
   const { t } = useTranslation();
   const owner = employees.find((e) => e.id === document.private_owner_user_id);
   return (
-    <div className="mt-1 flex items-center gap-1.5">
+    <div
+      className="mt-1 flex items-center gap-1.5"
+      onClick={(event) => event.stopPropagation()}
+      role="presentation"
+    >
       <Lock className="size-3 shrink-0 text-muted-foreground" />
       {isAdmin ? (
         <Combobox
