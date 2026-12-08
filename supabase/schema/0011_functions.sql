@@ -509,7 +509,10 @@ declare
   v_side text;
   v_due_date date;
 begin
-  select * into v_deal from public.deals where id = p_deal_id and deleted_at is null;
+  -- Locks the row for the rest of this transaction -- a second concurrent call for the same deal
+  -- blocks here until the first call commits, then re-reads the now-'invoiced' status and hits
+  -- the check below itself, instead of both calls racing past it and double-inserting invoices.
+  select * into v_deal from public.deals where id = p_deal_id and deleted_at is null for update;
   if not found then
     raise exception 'create_deal_invoices: deal % not found', p_deal_id;
   end if;
