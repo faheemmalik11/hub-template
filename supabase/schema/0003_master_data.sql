@@ -287,7 +287,8 @@ create table if not exists public.entity_aliases (
     deleted_at timestamptz,
     deleted_by text,
     delete_reason text,
-    constraint entity_aliases_type_known check (entity_type in ('company', 'property', 'category')),
+    constraint entity_aliases_type_known
+        check (entity_type in ('company', 'property', 'category', 'private')),
     constraint entity_aliases_alias_not_blank check (btrim(alias) <> '')
 );
 
