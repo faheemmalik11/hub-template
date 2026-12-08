@@ -125,7 +125,9 @@ function escapedName(name: string): string {
 
 interface DriveItem {
   id: string;
+  name: string;
   webUrl?: string;
+  folder?: unknown;
 }
 
 // One PUT, no upload session — every outgoing-invoice PDF is well under Graph's 4 MB simple-upload
@@ -133,13 +135,13 @@ interface DriveItem {
 // exists in the folder, surfaced as NameTaken so the caller can decide what that means.
 export async function uploadFileToDrive(
   token: string,
-  binding: string,
+  driveId: string,
+  folderItemId: string,
   filename: string,
   bytes: Uint8Array,
 ): Promise<{ id: string; webUrl: string }> {
-  const { driveId, itemId } = parseBinding(binding);
   const url =
-    `${GRAPH_BASE}/drives/${driveId}/items/${itemId}:/${escapedName(filename)}:/content` +
+    `${GRAPH_BASE}/drives/${driveId}/items/${folderItemId}:/${escapedName(filename)}:/content` +
     "?@microsoft.graph.conflictBehavior=fail";
 
   const res = await graphRequest(url, {
@@ -158,6 +160,91 @@ export async function uploadFileToDrive(
   return { id: item.id, webUrl: item.webUrl ?? "" };
 }
 
+interface GraphChildrenPage {
+  value: DriveItem[];
+  "@odata.nextLink"?: string;
+}
+
+// Mirrors book-keeping's own graph_drive/client.py::child_by_name: lists every child (paginated,
+// Graph never returns more than ~200 at once) and matches case-insensitively, since Graph itself
+// treats folder names that way.
+async function childByName(
+  token: string,
+  driveId: string,
+  parentItemId: string,
+  name: string,
+): Promise<DriveItem | null> {
+  const wanted = name.trim().toLowerCase();
+  let url: string | undefined =
+    `${GRAPH_BASE}/drives/${driveId}/items/${parentItemId}/children?$select=id,name,webUrl,folder&$top=200`;
+  while (url) {
+    const res = await graphRequest(url, { headers: { Authorization: `Bearer ${token}` } });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      const message = `Graph listing of ${parentItemId} failed (${res.status}): ${body.slice(0, 300)}`;
+      if (RETRYABLE_STATUS.has(res.status)) throw new TransientGraphError(message);
+      throw new Error(message);
+    }
+    const page = (await res.json()) as GraphChildrenPage;
+    const match = page.value.find((item) => item.name.trim().toLowerCase() === wanted);
+    if (match) return match;
+    url = page["@odata.nextLink"];
+  }
+  return null;
+}
+
+// Mirrors book-keeping's own graph_drive/client.py::ensure_folder exactly: the id of a child
+// folder, created if it is not there yet. `conflictBehavior=fail` on create means two invocations
+// racing each other produce a 409 rather than two folders of the same name — reread on that 409
+// and use whichever one won, rather than erroring a legitimate concurrent filing attempt.
+export async function ensureFolder(
+  token: string,
+  driveId: string,
+  parentItemId: string,
+  name: string,
+): Promise<string> {
+  const existing = await childByName(token, driveId, parentItemId, name);
+  if (existing) {
+    if (!("folder" in existing) || !existing.folder) {
+      throw new Error(`"${name}" exists in that folder but is a file, not a folder`);
+    }
+    return existing.id;
+  }
+  const res = await graphRequest(`${GRAPH_BASE}/drives/${driveId}/items/${parentItemId}/children`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ name, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }),
+  });
+  if (res.status === 409) {
+    const racedWith = await childByName(token, driveId, parentItemId, name);
+    if (racedWith && "folder" in racedWith && racedWith.folder) return racedWith.id;
+    throw new Error(`${name} could not be created or found after a conflict`);
+  }
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    const message = `Graph could not create folder ${name} (${res.status}): ${body.slice(0, 300)}`;
+    if (RETRYABLE_STATUS.has(res.status)) throw new TransientGraphError(message);
+    throw new Error(message);
+  }
+  const created = (await res.json()) as DriveItem;
+  return created.id;
+}
+
+// Walks a list of folder names from a root, creating each level that is missing, and returns the
+// deepest one's id. `["01_RECHNUNGEN_EINNAHMEN", "2026", "12_2026"]` from the channel's own root.
+export async function ensureFolderPath(
+  token: string,
+  driveId: string,
+  rootItemId: string,
+  segments: readonly string[],
+): Promise<string> {
+  let current = rootItemId;
+  for (const segment of segments) {
+    current = await ensureFolder(token, driveId, current, segment);
+  }
+  return current;
+}
+
 const NAME_COLLISION_ATTEMPTS = 5;
 
 // "invoice.pdf" -> "invoice (2).pdf": the counter goes before the extension, not after it.
@@ -166,13 +253,18 @@ function countedUpName(name: string, at: number): string {
   return dot > 0 ? `${name.slice(0, dot)} (${at})${name.slice(dot)}` : `${name} (${at})`;
 }
 
-// One rule for every filing path in this system: a name collision never means "claim whatever is
-// already there as mine" (that would risk filing one invoice's bytes under another's record, with
-// no content or ownership check to catch it) — it means count the name up, same as book-keeping's
-// own core/engine/publishing.py::_file_it/_counted_up, "both files stay, neither is overwritten".
+// One rule for every filing path in this system: a name collision — including a retry of this
+// exact invoice's own earlier, crashed attempt — never means "claim whatever is already there as
+// mine" (that is what let a true collision misattribute two different invoices' files to each
+// other before this); it means count the name up. Exactly book-keeping's own
+// core/engine/publishing.py::_file_it/_counted_up: "both files stay, neither is overwritten" is
+// one rule for every clash, deliberately with no self-recognition special case — a crash-then-
+// retry producing one harmless extra numbered copy is the accepted cost of that simplicity, not a
+// gap to engineer around.
 export async function uploadFileCountingUp(
   token: string,
-  binding: string,
+  driveId: string,
+  folderItemId: string,
   filename: string,
   bytes: Uint8Array,
 ): Promise<{ id: string; webUrl: string; filedAs: string }> {
@@ -180,7 +272,7 @@ export async function uploadFileCountingUp(
   for (let attempt = 1; attempt <= NAME_COLLISION_ATTEMPTS; attempt++) {
     const name = attempt === 1 ? filename : countedUpName(filename, attempt);
     try {
-      const item = await uploadFileToDrive(token, binding, name, bytes);
+      const item = await uploadFileToDrive(token, driveId, folderItemId, name, bytes);
       return { ...item, filedAs: name };
     } catch (error) {
       if (!(error instanceof NameTaken)) throw error;

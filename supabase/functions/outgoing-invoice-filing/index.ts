@@ -4,7 +4,13 @@ import { callerEmailFromAuthHeader } from "../_shared/payment-auth.ts";
 import { requirePermission } from "../_shared/permission.ts";
 import { TABLE } from "../_shared/tables.ts";
 import { featureIsLive, staleClaimFilter } from "../_shared/lexoffice-client.ts";
-import { getGraphAccessToken, uploadFileCountingUp, withGraphRetry } from "../_shared/graph-client.ts";
+import {
+  ensureFolderPath,
+  getGraphAccessToken,
+  parseBinding,
+  uploadFileCountingUp,
+  withGraphRetry,
+} from "../_shared/graph-client.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -27,17 +33,62 @@ interface ClaimedFile {
   storage_path: string;
 }
 
-async function loadInvoice(
-  db: Db,
-  id: string,
-): Promise<{ id: string; invoice_number: string | null; company_id: string } | null> {
+interface LoadedInvoice {
+  id: string;
+  invoice_number: string | null;
+  company_id: string;
+  kind: string | null;
+  invoice_date: string | null;
+}
+
+async function loadInvoice(db: Db, id: string): Promise<LoadedInvoice | null> {
   const { data, error } = await db
     .from(TABLE.outgoingInvoices)
-    .select("id, invoice_number, company_id")
+    .select("id, invoice_number, company_id, kind, invoice_date")
     .eq("id", id)
     .maybeSingle();
   if (error) throw error;
   return data;
+}
+
+// Mirrors book-keeping's own direction classification (german_invoice/pack.py's
+// issuer_is_one_of_ours -> "ausgang"): a document this tenant itself issued. Every outgoing
+// invoice kind qualifies except a referral credit note, which Fabian's own spec names as the one
+// exception -- it is Hub-created but represents money owed OUT to the referrer, so it is filed as
+// "eingang" (an expense) despite its source. Not yet reachable live (credit notes are still off),
+// written now so the one real exception never has to be remembered later.
+function directionFor(kind: string | null): "ausgang" | "eingang" {
+  return kind === "referral_credit" ? "eingang" : "ausgang";
+}
+
+// Reads the SAME config book-keeping's own channel_root_by_direction_year_and_month reads
+// (tenant_settings.config.storage.filing_target_settings.direction_folders) -- one source for
+// both sides of the pipeline, never a second copy of the real folder names invented here. Nested
+// under "storage" because that is where book-keeping's own tenant_config dataclass puts every
+// filing-related setting (filing_targets, names_tried_on_a_clash are its siblings there too) --
+// confirmed against the live row, not assumed from the key's own name.
+async function loadDirectionFolders(db: Db): Promise<Record<string, string> | null> {
+  const { data, error } = await db.from(TABLE.tenantSettings).select("config").maybeSingle();
+  if (error) throw error;
+  const config = (data as { config: Record<string, unknown> } | null)?.config;
+  const storage = config?.storage as Record<string, unknown> | undefined;
+  const filingTargetSettings = storage?.filing_target_settings as
+    | Record<string, unknown>
+    | undefined;
+  const directionFolders = filingTargetSettings?.direction_folders as
+    | Record<string, string>
+    | undefined;
+  return directionFolders ?? null;
+}
+
+// "2026-12-05" -> ["2026", "12_2026"], matching book-keeping's own channel_root_by_direction_
+// year_and_month layout exactly. No date known means no year/month segments at all -- filing one
+// level higher (direction only) rather than guessing a date, same as book-keeping's own _month_of.
+function monthSegments(invoiceDate: string | null): string[] {
+  const match = /^(\d{4})-(\d{2})-\d{2}$/.exec(invoiceDate ?? "");
+  if (!match) return [];
+  const [, year, month] = match;
+  return [year, `${month}_${year}`];
 }
 
 async function loadFilingBinding(db: Db, companyId: string): Promise<string | null> {
@@ -158,12 +209,31 @@ Deno.serve(async (req) => {
     claimedFileId = claimed.id;
     log(outgoingInvoiceId, "claimed, downloading the invoice PDF");
 
+    // Computed only after the claim, like everything else below: a misconfigured
+    // direction_folders setting is a real failure, not a skip, and must surface as filing_error
+    // the same way a Graph or storage failure would — not disappear silently because nothing was
+    // claimed yet to attach the error to.
+    const directionFolders = await loadDirectionFolders(db);
+    if (!directionFolders) {
+      throw new Error(
+        "no direction folder names are configured (tenant_settings.config.storage.filing_target_settings.direction_folders)",
+      );
+    }
+    const direction = directionFor(invoice.kind);
+    const directionFolderName = directionFolders[direction];
+    if (!directionFolderName) {
+      throw new Error(`no folder name configured for the "${direction}" direction`);
+    }
+    const segments = [directionFolderName, ...monthSegments(invoice.invoice_date)];
+
     const bytes = await downloadWithRetry(db, claimed.storage_bucket, claimed.storage_path);
     const filename = filingFilename(invoice.invoice_number, invoice.id);
+    const { driveId, itemId: rootItemId } = parseBinding(binding);
 
     const item = await withGraphRetry(async () => {
       const token = await getGraphAccessToken(db);
-      return await uploadFileCountingUp(token, binding, filename, bytes);
+      const folderItemId = await ensureFolderPath(token, driveId, rootItemId, segments);
+      return await uploadFileCountingUp(token, driveId, folderItemId, filename, bytes);
     });
 
     await recordFiled(db, claimed.id, item);
