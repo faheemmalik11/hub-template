@@ -1039,6 +1039,12 @@ function CompanyDetailPage() {
               the pipeline file a document against this company, so they belong next to the
               documents that were filed, not among the master-data fields. */}
           <KnownSpellingsCard entityType="company" entityCode={g.code ?? ""} />
+
+          {/* Tenant-wide, not scoped to this one company -- the pipeline reads it without a
+              company filter -- but shown here since this is where document-matching aliases
+              already live. entityCode is a fixed sentinel; "private" rows are never looked up
+              by it, only by entity_type. */}
+          <KnownSpellingsCard entityType="private" entityCode="TENANT" />
         </div>
       </div>
 

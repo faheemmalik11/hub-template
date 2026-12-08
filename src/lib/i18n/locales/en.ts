@@ -673,6 +673,8 @@ const en = {
         "Name variants this property appears under on documents. The pipeline uses them to assign documents automatically.",
       supplier:
         "Name variants this supplier appears under. Added automatically when two suppliers are merged.",
+      private:
+        "Names of private individuals, not the company. A document addressed to one of these names is hidden from the bookkeeper automatically, across every company in this tenant, instead of being booked as a business expense.",
     },
     placeholder: "New variant …",
     add: "Add",
