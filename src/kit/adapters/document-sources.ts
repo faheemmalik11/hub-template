@@ -107,6 +107,8 @@ export interface DocumentSource {
   secondaryItemsLabel?: string;
   /** Whose folder the second row names, when it is not the card's own provider. */
   secondaryIcon?: SourceIcon;
+  /** Opens the destination itself (e.g. the SharePoint site) when the second row names one. */
+  secondaryItemsHref?: string;
   runs?: SourceRun[];
   /** Live state of a run somebody asked for. Absent where the hub has not wired `askForARun`. */
   runRequest?: SourceRunRequest;
