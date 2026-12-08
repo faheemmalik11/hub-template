@@ -47,6 +47,8 @@ The file itself stays in `open-items/`, only the row moved.
 | [2026-12-07](open-items/2026-12-07-referrer-addresses-missing-from-lexware-vouchers.md) | ASK | Referrer addresses missing from Lexware vouchers | done |
 | [2026-12-01](open-items/2026-12-01-build-referrer-reduces-broker-basis-end-to-end.md) | ASK | Build referrer_reduces_broker_basis end to end | done |
 | [2026-12-04](open-items/2026-12-04-confirm-three-judgment-calls-on-the-compliant-referrer-credit-note.md) | QUESTION | Confirm three judgment calls on the compliant referrer credit note | answered |
+| [2026-12-01](open-items/2026-12-01-run-sharepoint-site-listing-once-microsoft-credentials-land.md) | ASK | Run the SharePoint site listing once Microsoft credentials land | done |
 | [2026-12-03](open-items/2026-12-03-rename-already-stored-documents-to-corrected-filename-convention.md) | QUESTION | Rename already-stored documents to the corrected filename convention | done |
 | [2026-12-07](open-items/2026-12-07-missing-company-address-blocks-referrer-credit-note.md) | ASK | Missing company address blocks the referrer credit note | answered |
 | [2026-12-07](open-items/2026-12-07-role-dropdown-shows-buchhaltung-twice.md) | ASK | Role dropdown shows "Buchhaltung" twice | done |
+| [2026-12-03](open-items/2026-12-03-could-kmags-datev-pull-double-book.md) | QUESTION | Could KMAG's DATEV pull double-book anything the Hub sends | done |

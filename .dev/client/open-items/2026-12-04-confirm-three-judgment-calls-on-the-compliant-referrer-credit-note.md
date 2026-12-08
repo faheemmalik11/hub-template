@@ -35,8 +35,11 @@ Answered by Fabian, 7 Dec 2026 (see `.dev/client/conversation/2026-12-07-1942-cl
    send it; do not ask the client. Implementation blocked on that number only.
 2. **Net or gross.** Build it net, not gross -- this client has full input-tax deduction, so the
    cost to them is identical either way, and treating the tier as gross would silently cut 19%
-   off a VAT-registered referrer's payout versus a private one at the same tier. Confirmed-pending:
-   Fabian is putting it to the tax adviser, build it net now.
+   off a VAT-registered referrer's payout versus a private one at the same tier. **Confirmed by
+   the tax adviser, 8 Dec 2026** (see `.dev/client/conversation/2026-12-08-1617-client.md`):
+   exactly this reasoning -- they reclaim the VAT through the advance return, so the referrer ends
+   up with the same net amount either way. No longer pending; the net build from 7 Dec stands
+   unchanged.
 3. **VAT rate.** 19% from `invoice_settings.default_vat_rate` is correct and stays -- this path
    only applies to domestic-individual referrers, not small-business.
 
@@ -55,3 +58,19 @@ this feature. Flat "no other business turnover" document branch and all validati
 Status: answered and built. Only remaining blocker: the bookkeeper's next sequence number, still
 owed by Fabian (he's pulling it from Lexware himself) before
 `referrer_credit_note_number_seq` can be set to start there instead of 1.
+
+Note, 8 Dec 2026: Fabian also confirmed the Lexware account the credit note books to on his end
+(5900 Fremdleistungen, category "Freelancer/Freie Mitarbeiter") -- checked, this was never wired
+into any code or config here (searched both repos, zero hits for "5900"/"Fremdleistungen"): the
+credit note deliberately never syncs to Lexware at all (judgment call #1 above), so this account
+is purely informational for whoever books it by hand, nothing for the Hub to change. No action
+needed on our side.
+
+Also, 8 Dec 2026: Fabian relayed the tax adviser's signed-declaration form (private
+person/small-business-§19/standard-taxation, plus tax number and an ongoing duty to report
+changes) -- for awareness only, nothing to build now. Confirms the yes/no VAT question already
+built is still correct (the first two options behave identically for this decision), and
+strengthens the case for the already-deferred
+[[2026-12-03-mandatory-referrer-turnover-question-before-payout]] (moving the question onto the
+referrer contact after go-live): carrying the answer forward is backed by the referrer's own
+contractual duty to report changes, not just convenience.

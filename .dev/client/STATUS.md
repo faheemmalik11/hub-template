@@ -5,7 +5,7 @@ this file each session rather than appending to it. Session-by-session history l
 `status/`, one dated file per session, see `status/README.md`, consulted only when searching old
 history. Verify against the actual code before relying on any line here.
 
-Last updated: 2026-12-07. Originally migrated from this worktree's own
+Last updated: 2026-12-08. Originally migrated from this worktree's own
 `planning/communication/sessions/` log on 2026-11-30.
 
 ## Who and what
@@ -314,6 +314,68 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   Re-verified after deploy, directly on `vanoepen.vercel.app` (not just localhost): the
   notification, the bell dropdown, the link to Lukas Schneider's real customer page, and the new
   "Referrer missing an address" settings toggle all confirmed live.
+
+## Implemented, 8 Dec
+
+- Fabian's 8 Dec 10:36 message (1.1-1.3, documents-without-a-company and `private_hold`) answered
+  in full and verified live: nothing blocks an unassigned document by default (it's visible,
+  markable not-relevant; `requireCompanyBeforeFinalApprove` exists as an unused lever);
+  `private_hold` is real Postgres RLS but nothing yet sets it automatically; two counter-example
+  documents remain genuinely unexplained after exhausting code/data/triggers, reported as such. See
+  `open-items/2026-12-08-documents-without-a-company-ux-and-private-hold.md`.
+- Fabian's 8 Dec 16:17 message (tax adviser confirmations: account 5900, net calculation, referrer
+  declaration form) filed and worked through; the net/gross judgment call on the referrer credit
+  note is now fully closed, only the Lexware sequence number is still outstanding.
+- Company address (3.4/4.2) filled live via the real edit UI, not SQL
+  (`Kirchhellener Straße 12, 46236 Bottrop, DE`). Caught and fixed a real gap while doing it: the
+  country field was free-text; replaced with a real searchable picker (`src/lib/data/countries.ts`,
+  `Combobox` + native `Intl.DisplayNames`, no new dependency) plus a backend
+  `companies_address_country_code_format` check constraint. Re-verified live on
+  `vanoepen.vercel.app` after the Vercel deploy: the edit panel renders the new picker, not the old
+  input.
+- Nicole Kemmerich (4.1) moved from Managing director to Broker via the Team screen UI, confirmed
+  in the activity log.
+- SharePoint filing structure (D.1/D.2/D.5): re-audited from scratch against Fabian's own literal
+  3 Dec spec text, found the previously-"done" work badly out of compliance on both halves, rebuilt
+  properly. Book-keeping side: 4 live `tenant_settings.config` changes via the safe
+  backup/diff/write procedure (`storage.filing_targets`, `storage.names_tried_on_a_clash`,
+  `storage.filing_target_settings.direction_folders` -- caught and fixed my own backwards mapping
+  before testing -- and `rules.thresholds.check_own_company_as_issuer`), live-tested via the real
+  `bookkeeping run` CLI against two real uploaded documents, both directions independently
+  Graph-verified. Hub side: fixed a real silent-failure bug (wrong config path, check ran before
+  the claim step so a thrown error had nothing to attach to) and added the `referral_credit`
+  direction exception; built, live-tested and then deliberately reverted a "recognize my own
+  crashed upload" mechanism once it was clear book-keeping's own proven `_file_it`/`_counted_up`
+  rule has no such exception, mirrored that instead. Committed on `dev`, merged into `van-oepen`,
+  deployed and independently re-verified (two real directions, a true cross-invoice collision, a
+  crash-then-retry). Later the same evening, closed Fabian's specific 3.1 ask too: created one
+  empty test root folder via the Graph API, picked it in the real company's own edit screen (the
+  real picker, confirming it reads live from Graph), ran one real outgoing-invoice row through the
+  real deployed `outgoing-invoice-filing` function (not book-keeping's CLI, and not a synthetic
+  harness), and confirmed via a direct Graph call afterward that `01_RECHNUNGEN_EINNAHMEN/2026/
+  12_2026/` -- which did not exist beforehand -- was built automatically with the file correctly
+  inside it. Fully cleaned up after (SharePoint folder deleted, DB rows deleted, storage object
+  deleted, company binding reverted to the real production folder, confirmed). Still open:
+  `Sites.Selected`-alone unproven (this test used the existing multi-permission token), D.5's
+  collision counter not live-tested on book-keeping's own channel side. See
+  `open-items/2026-12-03-build-the-filing-end-to-end-sharepoint-folder-structure.md`.
+- Closed a real race condition in `create_deal_invoices`: no lock between reading a deal's approval
+  status and writing the invoices/status, so two near-simultaneous calls could both pass the check
+  and each create a full duplicate commission-invoice set, auto-pushed to Lexware. Fixed with
+  `for update` on the initial read (`supabase/schema/0119`), verified live via `supabase db dump`
+  that the deployed function body has it, not just the migration file.
+  See `decisions/D-011-refuse-a-missing-vat-rate-instead-of-defaulting-it.md` and neighbouring
+  D-012/D-013 for the due-date-gate history this sits next to.
+- Team screen: found and filled an entire missing `team.delete.*` i18n namespace in both locales
+  (not just the one reported tooltip) -- dialog title/description, the attached-records warnings,
+  buttons, toasts. Verified live in both languages.
+- Buyer-invoices-wrong-due-date and KMAG-DATEV-double-booking items re-investigated properly: the
+  due-date bug is real but already fixed by the 25 Nov migration; the KMAG question resolved to the
+  `create_deal_invoices` race above (not KMAG-specific), archived. The buyer-invoices item's real
+  blocker is a question drafted 1 Dec for Fabian that was never actually sent -- still unsent.
+- Pushed: `dev` and `van-oepen` to `origin`, `van-oepen` mirrored to the client's own deployed repo
+  (`fabiantscheu-ship-it/vanoepen.git`, `main`). Confirmed live on `vanoepen.vercel.app` by direct
+  browser check (company address and the new country picker both render correctly from production).
 
 ## In progress
 

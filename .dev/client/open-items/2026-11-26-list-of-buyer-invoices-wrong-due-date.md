@@ -28,3 +28,34 @@ historical bulk import, not something we created), so I can't safely tell which 
 scanning for date patterns -- that risks flagging invoices that were never touched by our due-date
 logic at all. Could you send me the two invoice numbers directly? Then I can check each one
 precisely."
+**Confirmed still not sent as of 8 Dec** -- checked every client conversation/reply file dated
+after 4 Dec through 8 Dec, zero mentions of due dates or invoice numbers either way.
+
+Investigated further, 8 Dec 2026, this time tracing the kit's own due-date code rather than
+Lexware data, verified live:
+
+- **Current logic is correct, not buggy.** `create_deal_invoices`
+  (`supabase/schema/0011_functions.sql:498-562`, the deployed version, called via
+  `src/data/deals/deals.ts:426`): seller invoices (and buyer invoices when
+  `invoice_settings.buyer_payment_term_days` is null) get the property's own `payment_due_date`;
+  buyer invoices get `invoice_date + buyer_payment_term_days` when that setting is present.
+  Confirmed live: `buyer_payment_term_days = 7` -- exactly matches Fabian's own confirmed rule
+  ("Buyers: seven days. Sellers: the purchase-price due date.").
+- **An earlier version WAS buggy, but it's already fixed and has been live since before Fabian
+  even raised this.** The prior function (`0054_deal_crm_change_detection.sql:92-147`) gave every
+  invoice -- buyer and seller alike -- the property's own `payment_due_date`, with no buyer-specific
+  term at all. Migration `0094_buyer_payment_term_days.sql`, applied 2026-11-25 08:00, added the
+  column and the branch that fixed this. If the two invoices Fabian means were created before
+  2026-11-25, this bug is the likely explanation -- but it is not something that needs fixing
+  today, only explaining.
+- **Nothing left to investigate on our side without the invoice numbers.** Queried
+  `outgoing_invoices` live for `kind = 'commission'`: exactly 2 rows exist in the whole table, and
+  both are soft-deleted test data (`RE-2026-PROD-TEST`, `deleted_by: "claude-test-cleanup"`; and
+  `RE202611-0174`, the same one already ruled out on 4 Dec). There is no real, live buyer invoice
+  in the Hub's own database to check at all -- whatever Fabian means lives in Lexware's historical
+  import or his own memory of the situation, not in anything recent.
+
+Status: open, blocked on Fabian -- genuinely nothing further to find without the two invoice
+numbers. Recommend sending the queued question above as-is, now with the added reassurance that
+the due-date logic itself is already correct and has been since 25 Nov, so this is very likely
+just two old invoices from before the fix.
