@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CheckCircle2, Clock, Loader2, Plus, RefreshCw } from "lucide-react";
+import { CheckCircle2, Clock, ExternalLink, Loader2, Plus, RefreshCw } from "lucide-react";
 
 import type {
   DocumentSource,
@@ -170,19 +170,33 @@ export function SourceRow({
             {source.secondaryItemsLabel && (
               <span className="text-xs text-muted-foreground">{source.secondaryItemsLabel}</span>
             )}
-            {source.secondaryItems.map((item) => (
-              // The row wraps, so a filing destination gets the width it needs and only
-              // truncates once it outgrows the card. A folder name cut to "Antonius Apotheke
-              // Doc..." names nothing, and this row carries one chip where the row above carries
-              // many.
-              <span
-                key={item}
-                title={item}
-                className="max-w-full truncate rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-xs text-foreground"
-              >
-                {item}
-              </span>
-            ))}
+            {source.secondaryItems.map((item) =>
+              source.secondaryItemsHref ? (
+                // The row wraps, so a filing destination gets the width it needs and only
+                // truncates once it outgrows the card. A folder name cut to "Antonius Apotheke
+                // Doc..." names nothing, and this row carries one chip where the row above carries
+                // many.
+                <a
+                  key={item}
+                  title={item}
+                  href={source.secondaryItemsHref}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex max-w-full items-center gap-1 truncate rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-xs text-foreground underline-offset-2 hover:underline"
+                >
+                  <span className="truncate">{item}</span>
+                  <ExternalLink className="size-3 shrink-0" />
+                </a>
+              ) : (
+                <span
+                  key={item}
+                  title={item}
+                  className="max-w-full truncate rounded-md border border-border bg-muted/60 px-1.5 py-0.5 text-xs text-foreground"
+                >
+                  {item}
+                </span>
+              ),
+            )}
           </div>
         )}
         <RunRequestLine request={source.runRequest} labels={labels} />

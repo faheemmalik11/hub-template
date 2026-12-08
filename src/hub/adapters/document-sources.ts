@@ -159,15 +159,19 @@ function labelsForIds(
 function filedChip(
   channelKey: string | undefined,
   hasFilingDestination: boolean,
-  filedNames: Record<string, string>,
+  filedDestinations: Record<string, { name: string; siteUrl?: string }>,
   t: Translate,
-): Pick<DocumentSource, "secondaryItems" | "secondaryItemsLabel" | "secondaryIcon"> {
-  const name = channelKey ? filedNames[channelKey] : undefined;
-  if (!hasFilingDestination || !name) return {};
+): Pick<
+  DocumentSource,
+  "secondaryItems" | "secondaryItemsLabel" | "secondaryIcon" | "secondaryItemsHref"
+> {
+  const destination = channelKey ? filedDestinations[channelKey] : undefined;
+  if (!hasFilingDestination || !destination) return {};
   return {
-    secondaryItems: [name],
+    secondaryItems: [destination.name],
     secondaryItemsLabel: t("sources.filingDestination.listLabel"),
     secondaryIcon: FolderCheck,
+    secondaryItemsHref: destination.siteUrl,
   };
 }
 
@@ -201,7 +205,7 @@ function mailSource(
   actor: SourceActor | string | null,
   runRequest: SourceRunRequest | undefined,
   hasFilingDestination: boolean,
-  filedNames: Record<string, string>,
+  filedDestinations: Record<string, { name: string; siteUrl?: string }>,
   t: Translate,
 ): DocumentSource {
   const canBrowseFolders = providerSupportsFolderBrowsing(row.provider);
@@ -215,7 +219,7 @@ function mailSource(
     id: "mail",
     kind: "mailbox",
     channelKey: row.channelKey,
-    ...filedChip(row.channelKey, hasFilingDestination, filedNames, t),
+    ...filedChip(row.channelKey, hasFilingDestination, filedDestinations, t),
     name: t("sources.mail.name"),
     detail: row.address ?? "—",
     icon:
@@ -377,7 +381,7 @@ function filingSource(
 function uploadSource(
   channelKey: string | undefined,
   hasFilingDestination: boolean,
-  filedNames: Record<string, string>,
+  filedDestinations: Record<string, { name: string; siteUrl?: string }>,
   runs: PipelineRun[],
   runRequest: SourceRunRequest | undefined,
   t: Translate,
@@ -387,7 +391,7 @@ function uploadSource(
     kind: "upload",
     channelKey,
     hasExtra: Boolean(channelKey) && hasFilingDestination,
-    ...filedChip(channelKey, hasFilingDestination, filedNames, t),
+    ...filedChip(channelKey, hasFilingDestination, filedDestinations, t),
     name: t("sources.upload.name"),
     detail: t("sources.upload.detail"),
     icon: Upload,
@@ -406,7 +410,7 @@ function uploadSource(
 function portalSource(
   view: SourceView,
   hasFilingDestination: boolean,
-  filedNames: Record<string, string>,
+  filedDestinations: Record<string, { name: string; siteUrl?: string }>,
   runs: PipelineRun[],
   actor: SourceActor | string | null,
   runRequest: SourceRunRequest | undefined,
@@ -418,7 +422,7 @@ function portalSource(
     kind: "portal",
     channelKey: view.channelKey,
     hasExtra: Boolean(view.channelKey) && hasFilingDestination,
-    ...filedChip(view.channelKey, hasFilingDestination, filedNames, t),
+    ...filedChip(view.channelKey, hasFilingDestination, filedDestinations, t),
     name: isGetMyInvoices ? t("sources.portal.name") : view.provider,
     detail: isGetMyInvoices ? t("sources.portal.detail") : "—",
     icon: isGetMyInvoices ? GetMyInvoicesIcon : GenericMailIcon,
@@ -452,10 +456,16 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
     portalView,
     uploadChannelKey,
     storedFolderNames,
-    filedNameByChannelKey,
+    filedDestinationByChannelKey,
   } = useMemo(() => {
     const channels = channelRows ?? [];
     const folders = folderRows ?? [];
+    const siteUrlByChannelKey = new Map(
+      channels.map((c) => [
+        c.key,
+        typeof c.settings?.filing_site_url === "string" ? c.settings.filing_site_url : undefined,
+      ]),
+    );
     return {
       mailView: viewOf(
         channels.find((c) => c.kind === "mailbox"),
@@ -477,10 +487,16 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
       // No settings/folders of its own to read — only its key, for the filing-destination section.
       uploadChannelKey: channels.find((c) => c.kind === "upload")?.key,
       storedFolderNames: namesOf(folders),
-      filedNameByChannelKey: Object.fromEntries(
+      filedDestinationByChannelKey: Object.fromEntries(
         folders
           .filter((folder) => folder.role === "filed")
-          .map((folder) => [folder.channel_key, folder.display_name ?? folder.external_id]),
+          .map((folder) => [
+            folder.channel_key,
+            {
+              name: folder.display_name ?? folder.external_id,
+              siteUrl: siteUrlByChannelKey.get(folder.channel_key) || undefined,
+            },
+          ]),
       ),
     };
   }, [channelRows, folderRows]);
@@ -571,7 +587,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
                       actor,
                       runRequestFor("mail", runRequests, t),
                       hasFilingDestination,
-                      filedNameByChannelKey,
+                      filedDestinationByChannelKey,
                       t,
                     ),
                     "mail_source_folders",
@@ -597,7 +613,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
             uploadSource(
               uploadChannelKey,
               hasFilingDestination,
-              filedNameByChannelKey,
+              filedDestinationByChannelKey,
               runs,
               runRequestFor("upload", runRequests, t),
               t,
@@ -607,7 +623,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
                   portalSource(
                     portalView,
                     hasFilingDestination,
-                    filedNameByChannelKey,
+                    filedDestinationByChannelKey,
                     runs,
                     actor,
                     runRequestFor("portal", runRequests, t),
@@ -623,7 +639,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
       portalView,
       uploadChannelKey,
       hasFilingDestination,
-      filedNameByChannelKey,
+      filedDestinationByChannelKey,
       mailFolders,
       filingFolders,
       storedFolderNames,

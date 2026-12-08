@@ -39,17 +39,21 @@ export function FilingDestinationSection({
   const channel = channelsQuery.data?.find((one) => one.key === channelKey);
   const settings = (channel?.settings ?? {}) as Record<string, unknown>;
   const storedAccount = typeof settings.filing_account === "string" ? settings.filing_account : "";
+  const storedSiteUrl =
+    typeof settings.filing_site_url === "string" ? settings.filing_site_url : "";
   const filed = (foldersQuery.data ?? []).find(
     (one) => one.channel_key === channelKey && one.role === "filed",
   );
 
   const [siteId, setSiteId] = useState<string | null>(null);
+  const [siteUrl, setSiteUrl] = useState<string | null>(null);
   const [siteTouched, setSiteTouched] = useState(false);
   const [binding, setBinding] = useState<string | null>(null);
   const [bindingName, setBindingName] = useState<string | null>(null);
   const [bindingTouched, setBindingTouched] = useState(false);
 
   const effectiveSiteId = siteTouched ? siteId : storedAccount || null;
+  const effectiveSiteUrl = siteTouched ? siteUrl : storedSiteUrl || null;
   const effectiveBinding = bindingTouched ? binding : (filed?.external_id ?? null);
   const effectiveBindingName = bindingTouched ? bindingName : (filed?.display_name ?? null);
   const dirty = (siteTouched || bindingTouched) && Boolean(effectiveBinding);
@@ -63,6 +67,7 @@ export function FilingDestinationSection({
         filing_destination: "graph",
         filing_account_kind: "site",
         filing_account: effectiveSiteId ?? "",
+        filing_site_url: effectiveSiteUrl ?? "",
       },
     });
     await saveFolders.mutateAsync({
@@ -81,7 +86,14 @@ export function FilingDestinationSection({
     onStateChange(applicable ? { isDirty: dirty, save } : null);
     return () => onStateChange(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [applicable, dirty, effectiveSiteId, effectiveBinding, effectiveBindingName]);
+  }, [
+    applicable,
+    dirty,
+    effectiveSiteId,
+    effectiveSiteUrl,
+    effectiveBinding,
+    effectiveBindingName,
+  ]);
 
   if (!applicable) return null;
 
@@ -100,6 +112,7 @@ export function FilingDestinationSection({
         onSiteChange={(_next, site: SharePointSite | null) => {
           setSiteTouched(true);
           setSiteId(site ? hostnameOf(site.url) || site.id : "");
+          setSiteUrl(site?.url ?? "");
           setBindingTouched(true);
           setBinding(null);
           setBindingName(null);
