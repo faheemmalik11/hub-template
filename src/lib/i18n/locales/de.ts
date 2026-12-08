@@ -696,6 +696,7 @@ const de = {
       alreadyExists: "Diese Variante ist bereits erfasst.",
       claimedByOther:
         "„{{alias}}“ ist bereits einer anderen Einheit zugeordnet. Eine Variante kann nur zu einer gehören, bitte dort zuerst entfernen.",
+      tooShort: "Mindestens {{count}} Zeichen erforderlich.",
       failed: "Hinzufügen fehlgeschlagen: {{error}}",
     },
   },

@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
   ArrowLeft,
@@ -108,6 +108,7 @@ export const Route = createFileRoute("/companies/$id")({
 });
 
 const COMPANY_DETAIL_TABS = ["overview", "properties", "invoices", "aliases", "private"] as const;
+type CompanyDetailTab = (typeof COMPANY_DETAIL_TABS)[number];
 
 const AREA_LEER = "__none";
 // "Gesamt" in the shared period vocabulary. The option list is fixed and shared now (see
@@ -165,6 +166,13 @@ function CompanyDetailPage() {
   // switching tabs never (re-)triggers a fetch, it only changes which already-loading section is
   // visible, so Overview never waits on Invoices/Aliases/Private to finish.
   const [tab, setTab] = useTabParam(COMPANY_DETAIL_TABS, "overview");
+  // Radix unmounts an inactive TabsContent; panels stay mounted once opened and are hidden with
+  // CSS, so a tab's own query keeps refreshing in the background instead of reloading from
+  // scratch every time it's revisited (same pattern as assignment-rules/index.tsx).
+  const [visitedTabs, setVisitedTabs] = useState<Set<CompanyDetailTab>>(() => new Set([tab]));
+  useEffect(() => {
+    setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
+  }, [tab]);
   const companyQ = useCompany(id);
   const companyCode = companyQ.data?.code;
   const propertiesQ = useProperties();
@@ -757,7 +765,11 @@ function CompanyDetailPage() {
           <TabsTrigger value="private">{t("companies.detail.tab.private")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="mt-4">
+        <TabsContent
+          value="overview"
+          forceMount={visitedTabs.has("overview") ? true : undefined}
+          className="mt-4 data-[state=inactive]:hidden"
+        >
           <section className="rounded-xl border border-border bg-card p-5">
             <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
               {t("companies.detail.section.masterData")}
@@ -766,7 +778,11 @@ function CompanyDetailPage() {
           </section>
         </TabsContent>
 
-        <TabsContent value="properties" className="mt-4">
+        <TabsContent
+          value="properties"
+          forceMount={visitedTabs.has("properties") ? true : undefined}
+          className="mt-4 data-[state=inactive]:hidden"
+        >
           <section className="rounded-xl border border-border bg-card p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="flex flex-wrap items-baseline gap-x-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
@@ -879,7 +895,11 @@ function CompanyDetailPage() {
           </section>
         </TabsContent>
 
-        <TabsContent value="invoices" className="mt-4">
+        <TabsContent
+          value="invoices"
+          forceMount={visitedTabs.has("invoices") ? true : undefined}
+          className="mt-4 data-[state=inactive]:hidden"
+        >
           <section className="rounded-xl border border-border bg-card p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
               {/* Count and total sit ON the heading line. As tiles underneath they were two more
@@ -1067,11 +1087,19 @@ function CompanyDetailPage() {
           </section>
         </TabsContent>
 
-        <TabsContent value="aliases" className="mt-4">
+        <TabsContent
+          value="aliases"
+          forceMount={visitedTabs.has("aliases") ? true : undefined}
+          className="mt-4 data-[state=inactive]:hidden"
+        >
           <KnownSpellingsCard entityType="company" entityCode={g.code ?? ""} />
         </TabsContent>
 
-        <TabsContent value="private" className="mt-4">
+        <TabsContent
+          value="private"
+          forceMount={visitedTabs.has("private") ? true : undefined}
+          className="mt-4 data-[state=inactive]:hidden"
+        >
           {/* Tenant-wide, not scoped to this one company -- the pipeline reads it without a
               company filter -- but shown here since this is where document-matching aliases
               already live. entityCode is a fixed sentinel; "private" rows are never looked up

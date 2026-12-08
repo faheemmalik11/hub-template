@@ -60,6 +60,15 @@ export function useAddEntityAlias(entityType: EntityAliasType, entityCode: strin
         // This entity already has it, possibly as a deactivated row.
         throw new Error("ALIAS_EXISTS");
       }
+      // The UI already keeps a caller from submitting outside entity_aliases_alias_length, so
+      // this is only ever reached by something that bypassed it (a direct API call, a future
+      // caller of this hook) -- still answered properly, not left as a raw constraint name.
+      if (
+        (error as { code?: string }).code === "23514" &&
+        detail.includes("entity_aliases_alias_length")
+      ) {
+        throw new Error("ALIAS_TOO_SHORT");
+      }
       throw error;
     },
     onSuccess: () => {
