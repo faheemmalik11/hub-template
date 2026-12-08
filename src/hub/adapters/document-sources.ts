@@ -196,6 +196,7 @@ function mailSource(
   return {
     id: "mail",
     kind: "mailbox",
+    channelKey: row.channelKey,
     name: t("sources.mail.name"),
     detail: row.address ?? "—",
     icon:
@@ -355,6 +356,7 @@ function filingSource(
 }
 
 function uploadSource(
+  channelKey: string | undefined,
   runs: PipelineRun[],
   runRequest: SourceRunRequest | undefined,
   t: Translate,
@@ -362,6 +364,7 @@ function uploadSource(
   return {
     id: "upload",
     kind: "upload",
+    channelKey,
     name: t("sources.upload.name"),
     detail: t("sources.upload.detail"),
     icon: Upload,
@@ -388,6 +391,7 @@ function portalSource(
   return {
     id: "portal",
     kind: "portal",
+    channelKey: view.channelKey,
     name: isGetMyInvoices ? t("sources.portal.name") : view.provider,
     detail: isGetMyInvoices ? t("sources.portal.detail") : "—",
     icon: isGetMyInvoices ? GetMyInvoicesIcon : GenericMailIcon,
@@ -414,7 +418,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
   // recomputed only when the rows underneath actually change.
   const channelRows = channelsQuery.data;
   const folderRows = folderRowsQuery.data;
-  const { mailView, filingView, portalView, storedFolderNames } = useMemo(() => {
+  const { mailView, filingView, portalView, uploadChannelKey, storedFolderNames } = useMemo(() => {
     const channels = channelRows ?? [];
     const folders = folderRows ?? [];
     return {
@@ -435,6 +439,8 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
         folders,
         "account",
       ),
+      // No settings/folders of its own to read — only its key, for the filing-destination section.
+      uploadChannelKey: channels.find((c) => c.kind === "upload")?.key,
       storedFolderNames: namesOf(folders),
     };
   }, [channelRows, folderRows]);
@@ -546,7 +552,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
                   ),
                 ]
               : []),
-            uploadSource(runs, runRequestFor("upload", runRequests, t), t),
+            uploadSource(uploadChannelKey, runs, runRequestFor("upload", runRequests, t), t),
             ...(portalView
               ? [portalSource(portalView, runs, actor, runRequestFor("portal", runRequests, t), t)]
               : []),
@@ -556,6 +562,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
       mailView,
       filingView,
       portalView,
+      uploadChannelKey,
       mailFolders,
       filingFolders,
       storedFolderNames,

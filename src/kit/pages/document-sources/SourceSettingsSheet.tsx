@@ -49,6 +49,8 @@ export interface SourceSettingsSheetProps {
     dependsOnValue: string,
   ) => Promise<FieldOption[]>;
   onTestConnection?: (sourceId: string) => Promise<ConnectionTestResult>;
+  // Lets the app render something this source's own field list cannot, without the kit importing it.
+  renderExtra?: (source: DocumentSource) => ReactNode;
 }
 
 export function SourceSettingsSheet({
@@ -60,6 +62,7 @@ export function SourceSettingsSheet({
   onRefreshOptions,
   onLoadFieldOptions,
   onTestConnection,
+  renderExtra,
 }: SourceSettingsSheetProps) {
   return (
     <Sheet open={source !== null} onOpenChange={(open) => (!open ? onClose() : undefined)}>
@@ -78,6 +81,7 @@ export function SourceSettingsSheet({
             onRefreshOptions={onRefreshOptions}
             onLoadFieldOptions={onLoadFieldOptions}
             onTestConnection={onTestConnection}
+            renderExtra={renderExtra}
           />
         )}
       </SheetContent>
@@ -94,6 +98,7 @@ function SheetBody({
   onRefreshOptions,
   onLoadFieldOptions,
   onTestConnection,
+  renderExtra,
 }: SourceSettingsSheetProps & { source: DocumentSource }) {
   const form = useSourceForm(source, onSave, onClose);
   const { values, setValue, isDirty, saving, saveFailed: saveError } = form;
@@ -170,6 +175,8 @@ function SheetBody({
 
       <div className="flex-1 pt-5">
         {plainFields.map(renderField)}
+
+        {renderExtra?.(source)}
 
         {advancedFields.length > 0 && (
           <Collapsible className="mt-2 border-t border-border py-4">

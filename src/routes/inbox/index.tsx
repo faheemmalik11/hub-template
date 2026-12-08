@@ -10,6 +10,7 @@ import { useFilingFolders, useMailboxFolders } from "@/data";
 import { useFeature } from "@/data/use-feature";
 import { PERMISSIONS } from "@/config/permissions";
 import { SharePointSearchPanel } from "@/components/inbox/sharepoint-search-panel";
+import { FilingDestinationSection } from "@/components/inbox/filing-destination-section";
 import { useTranslation } from "@/lib/i18n";
 import { pageTitle } from "@/config/brand";
 
@@ -116,6 +117,7 @@ function InboxPage() {
         router={router}
         labels={labels}
         links={{ logs: "/activity-log" }}
+        renderExtra={(source) => <FilingDestinationSection source={source} />}
       />
       {hasSharePoint && <SharePointSearchPanel />}
     </>

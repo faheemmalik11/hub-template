@@ -3999,6 +3999,16 @@ const de = {
       searchFailed: "Die Suche hat gerade nicht funktioniert.",
       noResults: "Keine Dateien gefunden.",
     },
+    filingDestination: {
+      title: "Wohin eine Kopie abgelegt wird",
+      hint: "Sobald ein Beleg aus dieser Quelle fertig ist, wird hier eine Kopie gespeichert, damit sie zu finden ist.",
+      folder: "Ablageordner (SharePoint)",
+      folderPlaceholder: "Ordner auswählen",
+      folderPlaceholderNoSite: "Zuerst eine SharePoint-Seite verbinden",
+      folderHint:
+        "Jeder fertige Beleg aus dieser Quelle wird hier als Kopie gespeichert. Ohne diese Einstellung wird nichts automatisch abgelegt.",
+      save: "Ablageziel speichern",
+    },
     pageTitle: "Belegquellen & Ablage",
     pageSubtitle:
       "Wählen Sie, woher Belege eingesammelt werden und was nach der Verarbeitung mit ihnen passiert.",
