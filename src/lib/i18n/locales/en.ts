@@ -3738,6 +3738,13 @@ const en = {
         datev: "DATEV handover",
         invoices: "Booked invoices",
       },
+      tab: {
+        overview: "Overview",
+        properties: "Properties",
+        invoices: "Invoices",
+        aliases: "Aliases",
+        private: "Private",
+      },
       field: {
         code: "Code",
         name: "Name",
