@@ -4,6 +4,7 @@ export {
   useCustomer,
   useCustomers,
   useExtractOutgoingInvoiceFields,
+  useFileOutgoingInvoiceToSharePoint,
   useMarkOutgoingInvoiceAccountingChecked,
   useOpenOutgoingInvoicesInfinite,
   useOutgoingInvoice,

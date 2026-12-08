@@ -6711,6 +6711,15 @@ const en = {
         success: "Invoice sent to Lexoffice.",
         failed: "Could not send to Lexoffice: {{error}}",
       },
+      filing: {
+        send: "File to SharePoint",
+        openInSharePoint: "Open in SharePoint",
+        pending: "Being filed to SharePoint.",
+        retry: "Try again",
+        timedOut: "This took too long. Try again.",
+        success: "Invoice filed to SharePoint.",
+        failed: "Could not file to SharePoint: {{error}}",
+      },
       accountingCheck: {
         needsCheck: "Needs a check",
         markChecked: "Mark as checked",

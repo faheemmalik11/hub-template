@@ -214,7 +214,9 @@ export function useOutgoingInvoices(filter?: OutgoingInvoiceFilter) {
           .from(TABLE.outgoingInvoices)
           .select(
             `*, ${TABLE.customers}(*), ` +
-              `deal:${TABLE.deals}(id, property_label, property:${TABLE.properties}(external_id))`,
+              `deal:${TABLE.deals}(id, property_label, property:${TABLE.properties}(external_id)), ` +
+              `filing:${TABLE.outgoingInvoiceFiles}(external_id, web_url, filing_requested_at, filing_error), ` +
+              `company:${TABLE.companies}(outgoing_invoice_filing_binding)`,
             withCount ? { count: "exact" } : undefined,
           )
           .is("deleted_at", null);
@@ -270,6 +272,22 @@ export function useSyncInvoiceToLexoffice() {
       });
       if (error) throw new Error(await edgeFunctionErrorText(error));
       const result = (data ?? {}) as { error?: string; lexofficeInvoiceId?: string };
+      if (result.error) throw new Error(result.error);
+      return result;
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["outgoing_invoices"] }),
+  });
+}
+
+export function useFileOutgoingInvoiceToSharePoint() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (outgoingInvoiceId: string) => {
+      const { data, error } = await sb.functions.invoke(EDGE_FUNCTION.outgoingInvoiceFiling, {
+        body: { outgoing_invoice_id: outgoingInvoiceId },
+      });
+      if (error) throw new Error(await edgeFunctionErrorText(error));
+      const result = (data ?? {}) as { error?: string; skipped?: string; webUrl?: string };
       if (result.error) throw new Error(result.error);
       return result;
     },

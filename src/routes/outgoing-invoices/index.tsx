@@ -13,6 +13,7 @@ import {
   Clock,
   ExternalLink,
   FileText,
+  FolderCheck,
   Loader2,
   Mail,
   Search,
@@ -61,6 +62,7 @@ import {
 } from "@/components/ui/table";
 import {
   useCompanies,
+  useFileOutgoingInvoiceToSharePoint,
   useInvoiceSettings,
   useMarkOutgoingInvoiceAccountingChecked,
   useOutgoingInvoiceFileUrl,
@@ -509,6 +511,7 @@ function OutgoingInvoicesPage() {
                         invoice={inv}
                         requireAccountingCheck={requireAccountingCheck}
                       />
+                      <FilingStatusButton invoice={inv} />
                       <OutgoingInvoiceFileButton
                         invoiceId={inv.id}
                         invoiceNumber={inv.invoice_number}
@@ -844,6 +847,95 @@ function LexofficeSyncButton({
       label={t("outgoingInvoices.list.lexoffice.send")}
     >
       {sync.isPending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+    </RowIconAction>
+  );
+}
+
+// Shown only once a company has a filing destination configured — a company with the feature on
+// but nothing picked yet shows no icon at all, the dashboard warning is the only signal for that
+// gap. Mirrors LexofficeSyncButton's own pending/filed/error-retry shape, reading the embedded
+// `filing` row (outgoing_invoice_files) instead of the invoice's own lexoffice_* columns.
+function FilingStatusButton({ invoice }: { invoice: OutgoingInvoice }) {
+  const { t } = useTranslation();
+  const canFile = useFeature(PERMISSIONS.outgoingInvoicesSharepointFiling);
+  const fileOutgoing = useFileOutgoingInvoiceToSharePoint();
+
+  const binding = invoice.company?.outgoing_invoice_filing_binding ?? null;
+  if (!canFile || !binding || invoice.source !== "app" || invoice.kind === "referral_credit") {
+    return null;
+  }
+
+  const filing = invoice.filing?.[0] ?? null;
+  const stuck = lexofficeSyncIsStuck(filing?.filing_requested_at);
+
+  function requestFiling() {
+    fileOutgoing.mutate(invoice.id, {
+      onSuccess: () => toast.success(t("outgoingInvoices.list.filing.success")),
+      onError: (e: Error) =>
+        toast.error(t("outgoingInvoices.list.filing.failed", { error: errorText(e) })),
+    });
+  }
+
+  if (filing?.external_id && filing.web_url && !filing.filing_error) {
+    return (
+      <RowIconLink
+        label={t("outgoingInvoices.list.filing.openInSharePoint")}
+        href={filing.web_url}
+        className="text-muted-foreground"
+      >
+        <ExternalLink className="size-4" />
+      </RowIconLink>
+    );
+  }
+
+  if (filing?.filing_requested_at && !filing.filing_error && !stuck) {
+    return (
+      <RowIconStatus
+        label={t("outgoingInvoices.list.filing.pending")}
+        className="text-muted-foreground"
+      >
+        <Loader2 className="size-4 animate-spin" />
+      </RowIconStatus>
+    );
+  }
+
+  if (filing?.filing_error || stuck) {
+    return (
+      <RowIconAction
+        onClick={requestFiling}
+        disabled={fileOutgoing.isPending}
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        label={
+          filing?.filing_error ??
+          (stuck
+            ? t("outgoingInvoices.list.filing.timedOut")
+            : t("outgoingInvoices.list.filing.retry"))
+        }
+      >
+        {fileOutgoing.isPending ? (
+          <Loader2 className="size-4 animate-spin" />
+        ) : (
+          <AlertTriangle className="size-4" />
+        )}
+      </RowIconAction>
+    );
+  }
+
+  // Nothing to file until Lexware has both finalised the invoice and handed back its PDF.
+  if (!invoice.accounting_external_id || !invoice.lexoffice_file_fetched_at) return null;
+
+  return (
+    <RowIconAction
+      onClick={requestFiling}
+      disabled={fileOutgoing.isPending}
+      className="text-muted-foreground"
+      label={t("outgoingInvoices.list.filing.send")}
+    >
+      {fileOutgoing.isPending ? (
+        <Loader2 className="size-4 animate-spin" />
+      ) : (
+        <FolderCheck className="size-4" />
+      )}
     </RowIconAction>
   );
 }

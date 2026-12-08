@@ -6973,6 +6973,15 @@ const de = {
         success: "Rechnung an Lexoffice gesendet.",
         failed: "Konnte nicht an Lexoffice gesendet werden: {{error}}",
       },
+      filing: {
+        send: "In SharePoint ablegen",
+        openInSharePoint: "In SharePoint öffnen",
+        pending: "Wird in SharePoint abgelegt.",
+        retry: "Erneut versuchen",
+        timedOut: "Das hat zu lange gedauert. Bitte erneut versuchen.",
+        success: "Rechnung in SharePoint abgelegt.",
+        failed: "Konnte nicht in SharePoint abgelegt werden: {{error}}",
+      },
       accountingCheck: {
         needsCheck: "Muss geprüft werden",
         markChecked: "Als geprüft markieren",
