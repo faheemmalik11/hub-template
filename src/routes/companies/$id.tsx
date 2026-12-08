@@ -19,6 +19,7 @@ import { KnownSpellingsCard } from "@/components/master-data/known-spellings-car
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -93,7 +94,8 @@ import {
   periodArea,
 } from "@/components/data-table/period-options";
 import { useFetchNextSentinel } from "@/lib/use-fetch-next-sentinel";
-import { useTranslation } from "@/lib/i18n";
+import { useTranslation, useLocale } from "@/lib/i18n";
+import { countryOptions } from "@/lib/data/countries";
 import type { Company, PropertyCompany } from "@/lib/data/types";
 import { pageTitle } from "@/config/brand";
 import { PERMISSIONS } from "@/config/permissions";
@@ -161,6 +163,8 @@ function CompanyDetailPage() {
   const { id } = Route.useParams();
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { locale } = useLocale();
+  const countryOpts = useMemo(() => countryOptions(locale), [locale]);
   const { user, can } = useAuth();
   // Every tab's own data hook runs unconditionally below, same as before this screen had tabs --
   // switching tabs never (re-)triggers a fetch, it only changes which already-loading section is
@@ -1256,9 +1260,13 @@ function CompanyDetailPage() {
             </div>
             <div className="space-y-1">
               <Label>{t("companies.detail.field.addressCountryCode")}</Label>
-              <Input
-                value={f.addressCountryCode}
-                onChange={(e) => setF("addressCountryCode", e.target.value)}
+              <Combobox
+                value={f.addressCountryCode || null}
+                onValueChange={(value) => setF("addressCountryCode", value ?? "")}
+                options={countryOpts}
+                clearable
+                placeholder={t("companies.detail.field.addressCountryPlaceholder")}
+                searchPlaceholder={t("companies.detail.field.addressCountrySearch")}
               />
               <p className="text-xs text-muted-foreground">
                 {t("companies.detail.field.addressHint")}
