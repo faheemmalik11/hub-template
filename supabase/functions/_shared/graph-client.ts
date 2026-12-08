@@ -1,0 +1,180 @@
+// Microsoft Graph, app-only (client-credentials grant), for filing a copy of an outgoing invoice
+// into SharePoint. Credentials come from the Email channel's own stored Graph secret
+// (channel_key "mailbox") — the same one src/lib/graph/auth.server.ts reads on the Hub side. No
+// credential of its own is written for this: unlike book-keeping's own per-channel filing (which
+// needs one because its Python process resolves a credential strictly by ingestion channel key),
+// this Edge Function has no such constraint and can read the Email channel's secret directly, the
+// same way _shared/propstack-client.ts already reads its own tenant-wide one.
+
+import { looksSealed, openSealed } from "./sealed.ts";
+import { TABLE } from "./tables.ts";
+
+// deno-lint-ignore no-explicit-any
+type Db = any;
+
+const GRAPH_BASE = "https://graph.microsoft.com/v1.0";
+const MAILBOX_CHANNEL = "mailbox";
+const REQUEST_TIMEOUT_MS = 30_000;
+const MAX_ATTEMPTS = 4;
+const RETRY_BASE_DELAY_MS = 1_000;
+const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
+
+export class NameTaken extends Error {}
+
+// Infrastructure, not the document's fault: a network blip, a timeout, or Graph itself asking to
+// be retried (429/5xx). Caught by the caller's own retry loop, never surfaced as a user-facing
+// filing_error until every attempt has failed — same split pipeline-failure-handling draws for
+// book-keeping's own channel adapters.
+export class TransientGraphError extends Error {}
+
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function readCredential(db: Db, name: string): Promise<string> {
+  const { data, error } = await db
+    .from(TABLE.credentials)
+    .select("value")
+    .eq("channel_key", MAILBOX_CHANNEL)
+    .eq("name", name)
+    .maybeSingle();
+  if (error) throw error;
+  const stored = (data as { value: string | null } | null)?.value;
+  if (!stored) throw new Error(`${name} is not stored for the Email channel`);
+  if (!looksSealed(stored)) return stored;
+  const tenantKey = Deno.env.get("TENANT_SECRET_KEY");
+  if (!tenantKey) throw new Error("TENANT_SECRET_KEY is not set as a secret of this function");
+  return await openSealed(stored, tenantKey, MAILBOX_CHANNEL, name);
+}
+
+// Every fetch to Microsoft goes through here: a hung connection or DNS failure throws a plain
+// TypeError, not a Response, so it is caught and reclassified as transient the same as a 503 would
+// be — neither one says anything about the document being filed.
+async function graphRequest(url: string, init: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new TransientGraphError(`could not reach Microsoft Graph: ${message}`);
+  }
+}
+
+export async function getGraphAccessToken(db: Db): Promise<string> {
+  const [tenant, clientId, clientSecret] = await Promise.all([
+    readCredential(db, "GRAPH_TENANT_ID"),
+    readCredential(db, "GRAPH_CLIENT_ID"),
+    readCredential(db, "GRAPH_CLIENT_SECRET"),
+  ]);
+
+  const res = await graphRequest(`https://login.microsoftonline.com/${tenant}/oauth2/v2.0/token`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      grant_type: "client_credentials",
+      client_id: clientId,
+      client_secret: clientSecret,
+      scope: "https://graph.microsoft.com/.default",
+    }),
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    const message = `Graph token exchange failed (${res.status}): ${body.slice(0, 300)}`;
+    if (RETRYABLE_STATUS.has(res.status)) throw new TransientGraphError(message);
+    throw new Error(message);
+  }
+  const data = (await res.json()) as { access_token?: string };
+  if (!data.access_token) throw new Error("Graph token exchange succeeded but returned no access_token.");
+  return data.access_token;
+}
+
+interface ParsedBinding {
+  driveId: string;
+  itemId: string;
+}
+
+// `driveId!itemId`, split on the LAST separator — a drive id can itself contain one. Mirrors
+// book-keeping's own graph_drive.py::file, the proven-live reference for this binding shape.
+export function parseBinding(binding: string): ParsedBinding {
+  const sep = binding.lastIndexOf("!");
+  if (sep <= 0 || sep === binding.length - 1) {
+    throw new Error(`${binding} is not a document-library destination (driveId!itemId)`);
+  }
+  return { driveId: binding.slice(0, sep), itemId: binding.slice(sep + 1) };
+}
+
+function escapedName(name: string): string {
+  return encodeURIComponent(name.replaceAll("'", "''"));
+}
+
+interface DriveItem {
+  id: string;
+  webUrl?: string;
+}
+
+// One PUT, no upload session — every outgoing-invoice PDF is well under Graph's 4 MB simple-upload
+// limit. `conflictBehavior=fail` refuses to overwrite silently; a 409 means that name already
+// exists in the folder, surfaced as NameTaken so the caller can decide what that means.
+export async function uploadFileToDrive(
+  token: string,
+  binding: string,
+  filename: string,
+  bytes: Uint8Array,
+): Promise<{ id: string; webUrl: string }> {
+  const { driveId, itemId } = parseBinding(binding);
+  const url =
+    `${GRAPH_BASE}/drives/${driveId}/items/${itemId}:/${escapedName(filename)}:/content` +
+    "?@microsoft.graph.conflictBehavior=fail";
+
+  const res = await graphRequest(url, {
+    method: "PUT",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
+    body: bytes as BodyInit,
+  });
+  if (res.status === 409) throw new NameTaken(`${filename} already exists in that folder`);
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    const message = `Graph upload of ${filename} failed (${res.status}): ${body.slice(0, 300)}`;
+    if (RETRYABLE_STATUS.has(res.status)) throw new TransientGraphError(message);
+    throw new Error(message);
+  }
+  const item = (await res.json()) as DriveItem;
+  return { id: item.id, webUrl: item.webUrl ?? "" };
+}
+
+// Resolves a NameTaken conflict: finds the item already sitting under that exact name, so a prior
+// successful attempt (crashed before it could record the result) reads as success, not failure.
+export async function findDriveItemByName(
+  token: string,
+  binding: string,
+  filename: string,
+): Promise<{ id: string; webUrl: string } | null> {
+  const { driveId, itemId } = parseBinding(binding);
+  const url = `${GRAPH_BASE}/drives/${driveId}/items/${itemId}:/${escapedName(filename)}`;
+  const res = await graphRequest(url, { headers: { Authorization: `Bearer ${token}` } });
+  if (res.status === 404) return null;
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    const message = `Graph lookup of ${filename} failed (${res.status}): ${body.slice(0, 300)}`;
+    if (RETRYABLE_STATUS.has(res.status)) throw new TransientGraphError(message);
+    throw new Error(message);
+  }
+  const item = (await res.json()) as DriveItem;
+  return { id: item.id, webUrl: item.webUrl ?? "" };
+}
+
+// Retries ONLY a transient failure (network, timeout, 429/5xx) — anything else (a bad binding, a
+// real permission refusal, NameTaken) is the caller's to decide about immediately, not something
+// three more attempts would fix. Exponential backoff, same shape as lexoffice-client.ts's own.
+export async function withGraphRetry<T>(attempt: () => Promise<T>): Promise<T> {
+  let lastError: unknown;
+  for (let i = 0; i < MAX_ATTEMPTS; i++) {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (!(error instanceof TransientGraphError)) throw error;
+      lastError = error;
+      if (i < MAX_ATTEMPTS - 1) await sleep(RETRY_BASE_DELAY_MS * 2 ** i);
+    }
+  }
+  throw lastError;
+}

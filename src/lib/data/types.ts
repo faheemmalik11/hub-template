@@ -1837,6 +1837,10 @@ export interface OutgoingInvoice {
     property_label: string | null;
     property: { external_id: string | null } | null;
   } | null;
+  // Optional PostgREST-embedded relation (select "*, filing:outgoing_invoice_files(...)").
+  filing?: OutgoingInvoiceFile[] | null;
+  // Optional PostgREST-embedded relation (select "*, company:companies(...)").
+  company?: { outgoing_invoice_filing_binding: string | null } | null;
 }
 
 // One stored file per uploaded outgoing invoice — table `outgoing_invoice_files` (migration 0085).
@@ -1849,6 +1853,11 @@ export interface OutgoingInvoiceFile {
   storage_bucket: string;
   storage_path: string;
   checksum_sha256: string | null;
+  // Where the filed copy sits, when it was filed to a drive as well (migration 20261208160000).
+  external_id: string | null;
+  web_url: string | null;
+  filing_requested_at: string | null;
+  filing_error: string | null;
   created_by: string | null;
   created_at: string;
 }
