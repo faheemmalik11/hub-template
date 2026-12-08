@@ -357,6 +357,7 @@ function filingSource(
 
 function uploadSource(
   channelKey: string | undefined,
+  hasFilingDestination: boolean,
   runs: PipelineRun[],
   runRequest: SourceRunRequest | undefined,
   t: Translate,
@@ -365,6 +366,7 @@ function uploadSource(
     id: "upload",
     kind: "upload",
     channelKey,
+    hasExtra: Boolean(channelKey) && hasFilingDestination,
     name: t("sources.upload.name"),
     detail: t("sources.upload.detail"),
     icon: Upload,
@@ -382,6 +384,7 @@ function uploadSource(
 
 function portalSource(
   view: SourceView,
+  hasFilingDestination: boolean,
   runs: PipelineRun[],
   actor: SourceActor | string | null,
   runRequest: SourceRunRequest | undefined,
@@ -392,6 +395,7 @@ function portalSource(
     id: "portal",
     kind: "portal",
     channelKey: view.channelKey,
+    hasExtra: Boolean(view.channelKey) && hasFilingDestination,
     name: isGetMyInvoices ? t("sources.portal.name") : view.provider,
     detail: isGetMyInvoices ? t("sources.portal.detail") : "—",
     icon: isGetMyInvoices ? GetMyInvoicesIcon : GenericMailIcon,
@@ -407,6 +411,7 @@ function portalSource(
 export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
   const { t } = useTranslation();
   const { can } = useAuth();
+  const hasFilingDestination = can(PERMISSIONS.sourcesFilingDestination);
   // One store, read once. `kind` is the stable word; the keys (microsoft_365, dropbox,
   // hub_upload here) belong to the admin panel and must never be hardcoded.
   const channelsQuery = useChannels();
@@ -552,9 +557,24 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
                   ),
                 ]
               : []),
-            uploadSource(uploadChannelKey, runs, runRequestFor("upload", runRequests, t), t),
+            uploadSource(
+              uploadChannelKey,
+              hasFilingDestination,
+              runs,
+              runRequestFor("upload", runRequests, t),
+              t,
+            ),
             ...(portalView
-              ? [portalSource(portalView, runs, actor, runRequestFor("portal", runRequests, t), t)]
+              ? [
+                  portalSource(
+                    portalView,
+                    hasFilingDestination,
+                    runs,
+                    actor,
+                    runRequestFor("portal", runRequests, t),
+                    t,
+                  ),
+                ]
               : []),
           ],
     [
@@ -563,6 +583,7 @@ export function useDocumentSourcesAdapter(): DocumentSourcesAdapter {
       filingView,
       portalView,
       uploadChannelKey,
+      hasFilingDestination,
       mailFolders,
       filingFolders,
       storedFolderNames,

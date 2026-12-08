@@ -84,6 +84,8 @@ export interface DocumentSource {
   kind: SourceKind;
   // The real channels.key this source is stored under, unlike id which is a fixed per-kind label.
   channelKey?: string;
+  // True when renderExtra has something to show even though fields is empty, so the row still opens.
+  hasExtra?: boolean;
   name: string;
   detail: string;
   icon: SourceIcon;
