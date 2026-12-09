@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { CodeInput } from "@/components/auth/code-input";
 import { TwoFactorPanel } from "@/components/auth/two-factor-dialog";
@@ -101,29 +102,27 @@ function AppSkeleton() {
         </div>
         <div className="flex flex-col gap-1.5">
           {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="h-8 w-full rounded-md bg-muted/50" />
+            <Skeleton key={i} className="h-8 w-full" />
           ))}
         </div>
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-14 shrink-0 items-center gap-2 border-b border-border/80 px-4">
-          <div className="size-5 rounded bg-muted/50" />
-          <div className="h-4 w-40 rounded-md bg-muted/50" />
+          <Skeleton className="size-5" />
+          <Skeleton className="h-4 w-40" />
         </div>
         <div className="w-full min-w-0 px-4 py-4 sm:px-6">
           <div className="grid gap-3 lg:grid-cols-3">
-            <div className="min-w-0 rounded-2xl bg-brand-wash p-4 lg:col-span-2">
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                {Array.from({ length: 3 }).map((_, i) => (
-                  <div key={i} className="h-28 rounded-xl bg-card" />
-                ))}
-              </div>
+            <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3 lg:col-span-2">
+              {Array.from({ length: 3 }).map((_, i) => (
+                <Skeleton key={i} className="h-28 rounded-xl" />
+              ))}
             </div>
-            <div className="h-full min-h-56 rounded-2xl bg-brand-wash" />
+            <Skeleton className="h-full min-h-56 rounded-2xl" />
           </div>
           <div className="mt-3 grid gap-3 lg:grid-cols-3">
-            <div className="h-48 rounded-2xl bg-brand-wash lg:col-span-2" />
-            <div className="h-48 rounded-2xl bg-brand-wash" />
+            <Skeleton className="h-48 rounded-2xl lg:col-span-2" />
+            <Skeleton className="h-48 rounded-2xl" />
           </div>
         </div>
       </div>
