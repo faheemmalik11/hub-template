@@ -4,6 +4,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { NotificationItem } from "@/components/notifications/types";
 import { useAuth } from "@/lib/auth";
 import { useNotificationSettings, useSaveNotificationSettings } from "@/data";
+import { ASSIGNED_KEY_PREFIX, REFERRER_ADDRESS_KEY_PREFIX } from "./use-notification-items";
+
+// Keys built from one record's own id, so dismissing one never grows past the number of records
+// that have ever carried this alert. Once the record no longer needs the alert (paid, assigned
+// elsewhere, address filled in) its key is gone from `items` for good, and the dismissal recorded
+// for it serves no further purpose -- left alone, bell_ack would gain one permanent entry per
+// invoice and per referrer this account has ever dealt with.
+const PRUNABLE_KEY_PREFIXES = [ASSIGNED_KEY_PREFIX, REFERRER_ADDRESS_KEY_PREFIX];
 
 /**
  * PER-ROW acknowledgement, shared by every alert surface (bell, dashboard strip, notifications
@@ -48,13 +56,24 @@ export function useNotificationAcks(items: NotificationItem[]): {
   );
 
   useEffect(() => {
-    const lowered: Record<string, number> = {};
+    const currentKeys = new Set(items.map((item) => item.key));
+    const next = { ...acked };
+    let changed = false;
     for (const item of items) {
       if (item.ack) continue;
       const a = acked[item.key];
-      if (a !== undefined && item.count < a) lowered[item.key] = item.count;
+      if (a !== undefined && item.count < a) {
+        next[item.key] = item.count;
+        changed = true;
+      }
     }
-    if (Object.keys(lowered).length > 0) write({ ...acked, ...lowered });
+    for (const key of Object.keys(acked)) {
+      if (currentKeys.has(key)) continue;
+      if (!PRUNABLE_KEY_PREFIXES.some((prefix) => key.startsWith(prefix))) continue;
+      delete next[key];
+      changed = true;
+    }
+    if (changed) write(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items]);
 

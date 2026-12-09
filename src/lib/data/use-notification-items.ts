@@ -25,10 +25,12 @@ const PING_KEY_PREFIX = "ping:id:";
 const PING_SENT_PREFIX = "ping:sent:";
 const PING_HISTORY = 5;
 // One key per assigned receipt, so the bell can link each to its own document. All of them share
-// the single "assigned" toggle on /benachrichtigungen.
-const ASSIGNED_KEY_PREFIX = "zuweisung:id:";
+// the single "assigned" toggle on /benachrichtigungen. Exported so useNotificationAcks can prune
+// an acked key once its document is no longer assigned, instead of keeping one entry per document
+// this account has ever dismissed, forever.
+export const ASSIGNED_KEY_PREFIX = "zuweisung:id:";
 // One key per referrer, same reasoning as assigned receipts above: each links to its own customer.
-const REFERRER_ADDRESS_KEY_PREFIX = "tippgeber-adresse:id:";
+export const REFERRER_ADDRESS_KEY_PREFIX = "tippgeber-adresse:id:";
 
 /**
  * The one source for "what needs attention right now". The bell, the dashboard alert strip and
