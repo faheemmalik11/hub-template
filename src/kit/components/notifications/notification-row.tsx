@@ -12,27 +12,21 @@ const TONE_ICON: Record<NotificationTone, ComponentType<{ className?: string }>>
 };
 
 const TONE_ICON_WRAP: Record<NotificationTone, string> = {
-  default: "bg-brand-wash text-brand",
-  warn: "bg-amber-50 text-amber-600",
-  danger: "bg-red-50 text-red-600",
-};
-
-const TONE_UNREAD_BG: Record<NotificationTone, string> = {
-  default: "bg-sky-50/60 hover:bg-sky-50",
-  warn: "bg-amber-50/60 hover:bg-amber-50",
-  danger: "bg-red-50/60 hover:bg-red-50",
+  default: "bg-brand-tint text-brand-dark",
+  warn: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
 };
 
 const TONE_UNREAD_BAR: Record<NotificationTone, string> = {
-  default: "bg-sky-600",
-  warn: "bg-amber-600",
-  danger: "bg-red-600",
+  default: "bg-brand-dark",
+  warn: "bg-warning",
+  danger: "bg-danger",
 };
 
 const TONE_UNREAD_BADGE: Record<NotificationTone, string> = {
-  default: "bg-sky-100 text-sky-700",
-  warn: "bg-amber-100 text-amber-800",
-  danger: "bg-red-100 text-red-700",
+  default: "bg-brand-tint text-brand-dark",
+  warn: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
 };
 
 export function NotificationRow({
@@ -73,7 +67,7 @@ export function NotificationRow({
     <div
       className={cn(
         "group relative flex items-start gap-3 px-4 py-3 transition-colors",
-        unread ? TONE_UNREAD_BG[tone] : link && "hover:bg-muted/40",
+        unread ? "bg-muted/40 hover:bg-muted/60" : link && "hover:bg-muted/40",
         className,
       )}
     >

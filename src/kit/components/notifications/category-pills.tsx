@@ -2,9 +2,9 @@ import { cn } from "../../lib/class-names";
 import type { NotificationTone } from "./types";
 
 const TONE_BADGE: Record<NotificationTone, string> = {
-  default: "bg-sky-500 text-white",
-  warn: "bg-amber-500 text-white",
-  danger: "bg-red-500 text-white",
+  default: "bg-brand text-primary-foreground",
+  warn: "bg-warning text-primary-foreground",
+  danger: "bg-danger text-primary-foreground",
 };
 
 export interface CategoryPillOption {
