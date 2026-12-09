@@ -10,10 +10,10 @@ export const notificationChannels = [
 export const notificationSettings = [
   {
     user_id: team[0].id,
-    bell_events: ["assigned", "query", "rejected"],
-    bell_ack: true,
+    bell_events: { assigned: true, query: true, rejected: true },
+    bell_ack: {},
     digest_enabled: false,
-    digest_events: [],
+    digest_events: {},
     digest_channel: null,
     digest_time: null,
     timezone: "Europe/Berlin",

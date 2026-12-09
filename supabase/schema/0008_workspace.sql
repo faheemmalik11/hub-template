@@ -228,7 +228,9 @@ create table if not exists public.notification_settings (
     -- Which events reach the bell, and which reach a digest: event type -> enabled, read and
     -- written as a plain object everywhere (the settings form, notify-dispatch), never an array.
     bell_events jsonb not null default '{}'::jsonb,
-    bell_ack boolean not null default false,
+    -- Row key -> the count/timestamp it was last acknowledged at, read and written as a plain
+    -- object everywhere (useNotificationAcks), never a flag.
+    bell_ack jsonb not null default '{}'::jsonb,
     digest_enabled boolean not null default false,
     digest_events jsonb not null default '{}'::jsonb,
     digest_channel text,
