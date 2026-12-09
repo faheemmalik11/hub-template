@@ -123,7 +123,13 @@ export function normalize(s: DocumentsSearch): NormalizedSearch {
   };
 }
 
+// The router keeps the address bar synced to this return value, so it goes through
+// carryListSearch too: the same defaults as the detail route's back link, never two lists to keep in step.
 export function validateSearch(input: Record<string, unknown>): DocumentsSearch {
+  return carryListSearch(validateSearchRaw(input));
+}
+
+function validateSearchRaw(input: Record<string, unknown>): DocumentsSearch {
   const str = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v : undefined);
   const posInt = (v: unknown, d: number) => {
     const n = Number(v);
@@ -217,8 +223,8 @@ export function carryListSearch(s: DocumentsSearch): DocumentsSearch {
 /**
  * Reads the carried list state back off a route that is not the list itself (the detail route).
  * Validating here as well means a hand-edited or stale link cannot push a bogus filter onto the
- * list, and the result is already stripped of defaults so it can go straight into a `<Link>`.
+ * list; `validateSearch` already strips defaults, so the result goes straight into a `<Link>`.
  */
 export function pickListSearch(input: Record<string, unknown>): DocumentsSearch {
-  return carryListSearch(validateSearch(input));
+  return validateSearch(input);
 }
