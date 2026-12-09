@@ -200,14 +200,15 @@ function IncomingInvoicesPage() {
     });
   };
 
-  // Merge a patch into the URL search params. Filter changes reset to page 1.
+  // Merge a patch into the URL search params. Filter changes reset to page 1; carryListSearch
+  // strips the result back to non-default values, since validateSearch only cleans a URL on read.
   const setSearch = (patch: Partial<DocumentsSearch>, resetPage = true) => {
     navigate({
       replace: true,
       search: (prev: DocumentsSearch) => {
         const next = { ...prev, ...patch };
         if (resetPage && patch.page === undefined) next.page = 1;
-        return next;
+        return carryListSearch(next);
       },
     });
   };
@@ -452,7 +453,8 @@ function IncomingInvoicesPage() {
         tone: spec.tone,
         icon: spec.icon,
         to: spec.to,
-        search: targetSearch,
+        // Same reason as setSearch above: a card's Link writes this straight to the address bar.
+        search: carryListSearch(targetSearch as DocumentsSearch),
         active,
       };
     });
