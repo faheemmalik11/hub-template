@@ -323,6 +323,15 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   `private_hold` is real Postgres RLS but nothing yet sets it automatically; two counter-example
   documents remain genuinely unexplained after exhausting code/data/triggers, reported as such. See
   `open-items/2026-12-08-documents-without-a-company-ux-and-private-hold.md`.
+- Acted on that same evening, not just documented: added "Lea van Oepen"/"Robin van Oepen" as
+  active Private aliases live via the real Company > Private tab, then dry-ran and committed
+  `bookkeeping reprocess` against the 13 real documents addressed to Lea. Result, verified by
+  direct query: 12 of 13 now have `private_hold = true`. The 13th (an Amazon order confirmation,
+  not an invoice) has the private name only in free running text, not in any of the three
+  structured fields `_private_party_named_on()` checks -- a genuine, narrow resolver gap, not a
+  reprocess failure, left unpatched deliberately since it's shared book-keeping code (a `dev`-first
+  change, not a one-off). That one document needs the manual "Private person -> Unassigned"
+  assignment instead.
 - Fabian's 8 Dec 16:17 message (tax adviser confirmations: account 5900, net calculation, referrer
   declaration form) filed and worked through; the net/gross judgment call on the referrer credit
   note is now fully closed, only the Lexware sequence number is still outstanding.

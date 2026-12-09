@@ -74,3 +74,38 @@ strengthens the case for the already-deferred
 [[2026-12-03-mandatory-referrer-turnover-question-before-payout]] (moving the question onto the
 referrer contact after go-live): carrying the answer forward is backed by the referrer's own
 contractual duty to report changes, not just convenience.
+
+Fabian, 9 Dec 2026 (see `.dev/client/conversation/2026-12-09-1045-client.md`): supplied the real
+numbers, answering the "owed by Fabian" blocker above. Last issued referrer credit note: `2026-13`
+(15 Oct, Christian Weyhofen, EUR1,750), cross-checked by him against `2026-12` (Martina Kranenburg,
+same day) and `2026-07` (February) -- ordering holds. Format is `YYYY-NN`, two-digit zero-padded,
+and the counter resets per year: last number in 2025 was `2025-05`, last in 2026 is `2026-13`. His
+explicit instruction: do not simply set the sequence to 14 -- credit notes stay off until after
+go-live, so the first one the Hub ever issues almost certainly falls in 2027 and must read
+`2027-01`, not a continuation of 2026's count.
+
+Status: numbers received, annual-reset counter build in progress (separate piece of this session's
+work, not yet complete as of this entry) -- `referrer_credit_note_number_seq` cannot simply be
+"set to start at 14" as the 8 Dec note above assumed; it needs a year-keyed reset, not a single
+starting value. Not yet marked resolved.
+
+Built and applied live, 9 Dec 2026: new migration
+`20261209110000_referrer_credit_note_number_resets_per_year.sql` /
+`supabase/schema/0120_referrer_credit_note_number_resets_per_year.sql`. Replaced the flat,
+never-resetting `referrer_credit_note_number_seq` (which also never matched judgment call #1's
+"keep her existing format" answer -- it produced `GS-<year>-<00000>`, five digits with a prefix,
+not her real `YYYY-NN`) with a `referrer_credit_note_counters(year, last_number)` table, seeded
+with both known years (`2025 -> 5`, `2026 -> 13`), and a `next_referrer_credit_note_number()`
+security-definer helper that increments the current year's row (inserting a fresh `0` row the
+first time a new year is seen) and formats `YYYY-NN`. `create_referrer_credit_note` now calls this
+instead of the old sequence. Verified live: called the function directly, got back `2026-14`
+(correctly continuing the real range), then reverted the counter back to `13` since that call was
+a test, not a real credit note -- nothing was left consumed. No frontend code depends on the old
+`GS-` format (checked, only one call site, `src/data/deal-referrer-bonuses/deal-referrer-bonuses.ts`,
+calls the RPC by name with no knowledge of the number shape). The old sequence object itself was
+left in place, unused, rather than dropped -- harmless, and safer than risking a drop against
+something else possibly referencing it.
+
+Status: all three judgment calls now fully answered and built. Only remaining step before
+`CREDIT_NOTE_CREATION_ENABLED` can go to "yes" for a real referrer is switching that flag on when
+the business is ready -- nothing technical is left outstanding.

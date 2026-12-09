@@ -170,6 +170,20 @@ proven against Fabian's own bar: (1) the `Sites.Selected`-alone test, same block
 and (2) a decision from him on the flat-folder-vs-full-tree scope question, now that it's surfaced
 rather than silently shipped.
 
+Found and fixed, 9 Dec 2026: `outgoing_invoice_filing_folder_id` was still live on production
+despite being explicitly dropped by `20261207103000_outgoing_invoice_filing_target.sql` two days
+earlier -- a third occurrence of the exact same bug class as D-014/D-015 (migration tracked as
+applied, DDL never ran), this time on the drop rather than the add. Fixed the same proven way
+(`migration repair --status reverted` + `db push --include-all`); column confirmed gone, real
+filing data on the real company confirmed untouched. See
+[D-016](../decisions/D-016-third-migration-tracked-as-applied-ddl-never-ran-drop-outgoing-invoice-filing-folder-id.md).
+Also confirmed live, same session: van Oepen's own `channels` table has exactly three rows
+(`email_imap`, `hub`, `getmyinvoices`) -- no Dropbox channel exists for this client, and the
+mailbox channel's own `filing_destination` setting is already `"graph"` (SharePoint), not Dropbox.
+`companies.filing_folder` (separate from the outgoing-invoice columns, a Dropbox provider folder
+id read by the Hub's own company/property edit screens) is therefore correctly empty for this
+client -- not a gap, the feature it belongs to is simply not used here.
+
 Independently re-tested live, 8 Dec 2026 (a second, separate run of the full chain, not trusting
 the account above at face value either): a throwaway `kind: "coaching"` invoice was created for
 the real company, a real PDF uploaded to storage, and a matching `outgoing_invoice_files` row
@@ -329,3 +343,16 @@ a synthetic harness. Fully cleaned up after: the SharePoint test folder deleted 
 204), the test DB rows deleted, the test storage object deleted, and the company's
 `outgoing_invoice_filing_binding` reverted to the real production folder -- confirmed back to its
 original value. Nothing test-shaped left anywhere.
+
+Fabian, 9 Dec 2026 (see `.dev/client/conversation/2026-12-09-1045-client.md`): again claimed the
+filing folder is empty/lost, citing `companies.filing_folder` and
+`outgoing_invoice_filing_folder_id` both being `NULL`. Checked live before acting on it: both
+genuinely are `NULL` -- but they are the dead/unused columns, exactly the same confusion as his 8
+Dec message already documented above (`filing_folder` is the incoming/Dropbox column, not outgoing;
+`outgoing_invoice_filing_folder_id` is the newer structured column the upload code never reads or
+writes). The columns the live `outgoing-invoice-filing` function actually resolves against --
+`outgoing_invoice_filing_site_id`, `_site_name`, `_path`, `_binding` -- are all still populated for
+Immobilien van Oepen GbR, confirmed live, unchanged since the 8 Dec test cleanup reverted them to
+their real production value. Nothing was touched; filing remains working. A correction was drafted
+back to him rather than making any change here -- see
+`.dev/client/conversation/draft-reply-2026-12-09-1045.md`.

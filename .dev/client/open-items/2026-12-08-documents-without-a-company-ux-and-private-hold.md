@@ -87,3 +87,78 @@ rows remains unexplained after checking live data, live function/trigger definit
 repos' code. Recommend telling Fabian exactly that, with the option to just quietly fix these 2
 rows by hand (clear `company_id` to match their 18 siblings) rather than keep chasing a 5-day-old
 anomaly with no audit trail.
+
+Acted on 1.2's own recommendation the same evening, live, not just documented: added "Lea van
+Oepen" and "Robin van Oepen" as active Private aliases via the real Company > Private tab UI
+(`entity_aliases`, `entity_type = 'private'`, `entity_code = 'TENANT'`), confirmed no extra
+case-variant aliases are needed (`assignment_resolver.py::normalize()` lowercases both sides before
+comparing). Dry-ran `bookkeeping reprocess --tenant vanopen --ids <the 13> --dry-run` first --
+13/13 re-read cleanly, 0 failed, 12 of 13 reasons explicitly said "Lea van Oepen is on the private
+list -- held for review, not filed" -- then committed for real (same command, no `--dry-run`).
+
+**Result, verified by direct query after the real commit: 12 of 13, not all 13.** One document
+(`c10018e2-5c53-43c0-a544-95d7edf484f1`, the 23.14 EUR Amazon order) still has `private_hold =
+false`. Root cause, checked directly against its own `extracted` jsonb, not guessed: this one is an
+Amazon *order confirmation* ("Auftraggeber Lea van Oepen" in the running text, "Bestelldatum ...
+Bestellnummer ..."), not an invoice-shaped document like its 12 siblings -- the AI extraction left
+`empfaenger_name`, `rechnungssteller` and `absender_name` all empty for it.
+`_private_party_named_on()` only ever checks those three structured fields, never the free running
+text, so a private name that only appears in body text and not in a structured field is invisible
+to this check. This is a genuine, narrow gap in the resolver's private-match, not a reprocess
+failure -- confirmed by re-reading the dry-run log line for this specific document, which (unlike
+all 12 siblings) never mentioned the private list at all, meaning the decision itself never found
+the match, at either pass.
+
+Deliberately not patched: `_private_party_named_on` is book-keeping's own shared resolver code, so
+a change there is a `dev`-first change, not a one-off fix mid-session on one tenant. For this one
+document today, the manual path already built covers it: assign it by hand via the Hub's own
+Incoming Invoices -> "Private person -> Unassigned" filter and per-row assignment control. Internal
+tracking only -- not raised to Fabian, a one-document edge case in automatic matching is not
+client-facing material.
+
+Fabian, 9 Dec 2026 (see `.dev/client/conversation/2026-12-09-1045-client.md`): confirmed both
+outstanding decisions -- yes to hand-correcting the two documents addressed to Lea and Robin by
+hand, yes to leaving `requireCompanyBeforeFinalApprove` off for the first week.
+
+Acted on, 9 Dec 2026, not just documented -- but not identically for both, since the two
+counter-examples turned out not to be the same kind of document on inspection:
+
+- **Lea's** (`104d45d7-ee97-4b82-b54a-365aef725cab`, a Logitech mouse via Amazon, EUR25.17):
+  genuinely personal. `company_id` cleared to null and `private_hold` set to true, via the real
+  Incoming Invoices UI (company field) plus a direct DB write for `private_hold` -- no manual
+  `private_hold` toggle exists anywhere in the Hub's UI; the only mechanism is book-keeping's own
+  private-alias resolver, which isn't reachable from here, so this one had to be set directly, the
+  same way the other 12 of 13 were fixed on 8 Dec.
+- **Robin's** (`f7b76cc6-45aa-4a6f-aeaf-36147b5c147c`): checked the actual invoice before touching
+  it, not assumed to match Lea's -- it's a "Canva Teams" subscription billed to his company email
+  (`robin.vanoepen@immobilien-vanoepen.de`), a plausible real business expense, not a personal
+  purchase. Left unchanged (`company_id` still `IVO`, `private_hold` still `false`). This is a
+  correction to Fabian's own assumption that both should be treated the same way, not a silent
+  deviation -- needs to go back to him. It's still sitting in the catch-all "Sonstiges" category and
+  needs a real account/category from him, not a private-hold fix.
+
+Status: the Lea/Robin correction (1.3's two counter-examples) is now resolved for Lea, open for
+Robin pending Fabian's re-confirmation. `company_assignment_source` and the root-cause-unexplained
+write path (1.3) stand exactly as recorded above -- untouched today.
+
+Fabian, 9 Dec 2026, 17:22 (see `.dev/client/conversation/2026-12-09-1722-client.md`): reversed his
+own 8 Dec instruction on Lea's document. He had counted the private-hold documents without reading
+them; having now read the recipient line, Lea's invoice is addressed to "Immobilien van Oepen GbR"
+with Lea named as the delivery contact, not a personal purchase -- the original automatic
+assignment to IVO was correct, the 8 Dec "correction" was the actual mistake.
+
+Reverted live the same evening, verified against the document's own OCR text before touching
+anything (`extracted.ocr_fulltext` literally reads "Geschäftsadresse Immobilien van Oepen GbR ...
+Lieferadresse Lea van Oepen Immobilien van Oepen GbR", confirming Fabian's read independently, not
+taken on his word alone): `104d45d7-ee97-4b82-b54a-365aef725cab` restored to `company_id` = IVO,
+`company_code` = "IVO" (a separate stored column from `company_id`, not synced automatically --
+the 8 Dec write had correctly set both to their "unassigned" values together, so the revert had to
+set both back together too, caught after the first patch left `company_code` at "NZO"),
+`private_hold` = false, `private_owner_user_id` = null, `company_assignment_source` = "human" (the
+correction is itself a human confirmation of the company, the exact case that column exists for).
+
+Robin's Canva document needs no change -- it was never touched on 8 Dec (left as IVO, not private,
+per this file's own 9 Dec entry above), which is exactly the state Fabian now confirms is correct.
+Fabian is separately asking Ayla whether it's a real business expense; not a Hub question.
+
+Status: both counter-examples now sit in their correct, final state. Closed.

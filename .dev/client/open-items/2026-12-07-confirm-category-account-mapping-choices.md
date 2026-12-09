@@ -16,3 +16,15 @@ Two things need Ayla's or the client's own confirmation, not a guess:
 
 Source: this session's own work filling category_account_mapping, 7 Dec 2026.
 Status: new
+
+Fabian, 9 Dec 2026 (see `.dev/client/conversation/2026-12-09-1045-client.md`): stated "all ten
+categories have an account." Verified live against `category_account_mapping`: true -- all 10 rows
+now carry a real `account_number`. PROPERTY and COACHING (question 1 above) were filled in later on
+7 Dec itself, after this file was first written: `5900 Fremdleistungen` and `4200 Erlöse`
+respectively, both explicitly marked provisional per Fabian's own 7 Dec note and not yet confirmed
+(`confirmed_at`/`confirmed_by` both still `null`, same as several of the question-2 picks: 6815,
+6837).
+
+Status: still `new` -- "an account exists" and "the account is confirmed" are separate questions.
+Only the first is answered. The five question-2 picks and the two provisional 7 Dec additions all
+still await the bookkeeper's (Ayla's) or the client's explicit confirmation.
