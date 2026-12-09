@@ -866,8 +866,42 @@ function IncomingInvoicesPage() {
   const activeFurtherFilter = furtherFilter.filter((f) => !!f.value);
   const hasFilterChips =
     !!search.company || activeFurtherFilter.length > 0 || search.period !== ALL;
+  // The list view's loaded, successful state has its own "Showing X-Y of Z" line to read the
+  // chips against; every other state (kanban, loading, errored) has no such line, so the chips
+  // stay in their usual place above the toolbar there, exactly as before.
+  const listShowsRowCount = isList && !(listQ.isError && !backendErr) && !listQ.isLoading;
   const furtherFilterLabel = (f: FurtherFilter) =>
     f.options.find((o) => o.value === f.value)?.label ?? f.value ?? "";
+
+  const filterChipsRow = hasFilterChips && (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      {search.company && (
+        <FilterChip
+          // "NZO" is the code that stands for "assigned to none". As a chip label it says
+          // nothing to anyone reading it, so show what the filter option itself is called.
+          label={
+            search.company === COMPANY_WITHOUT
+              ? t("documents.list.filter.ohneGesellschaft")
+              : search.company
+          }
+          onClear={() => setSearch({ company: undefined })}
+        />
+      )}
+      {activeFurtherFilter.map((f) => (
+        <FilterChip
+          key={f.key}
+          label={`${f.label}: ${furtherFilterLabel(f)}`}
+          onClear={() => f.onChange(undefined)}
+        />
+      ))}
+      {search.period !== ALL && (
+        <FilterChip
+          label={t("documents.list.filter.zeitraum")}
+          onClear={() => setSearch({ period: ALL, fromDate: undefined, toDate: undefined })}
+        />
+      )}
+    </div>
+  );
 
   const aiLabels: AiSearchLabels = {
     title: t("documents.list.nlSearch.titel"),
@@ -1232,39 +1266,11 @@ function IncomingInvoicesPage() {
         )}
       </div>
 
-      {/* Aktive Filter-Chips — derived from the same weitereFilter array the popover renders, so a
-          chip can never go missing for an axis the popover offers (the old hand-written block here
-          had no chip for `ampel` at all). Gesellschaft and Zeitraum keep their own chip logic since
-          they're not part of the popover. */}
-      {hasFilterChips && (
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          {search.company && (
-            <FilterChip
-              // "NZO" is the code that stands for "assigned to none". As a chip label it says
-              // nothing to anyone reading it, so show what the filter option itself is called.
-              label={
-                search.company === COMPANY_WITHOUT
-                  ? t("documents.list.filter.ohneGesellschaft")
-                  : search.company
-              }
-              onClear={() => setSearch({ company: undefined })}
-            />
-          )}
-          {activeFurtherFilter.map((f) => (
-            <FilterChip
-              key={f.key}
-              label={`${f.label}: ${furtherFilterLabel(f)}`}
-              onClear={() => f.onChange(undefined)}
-            />
-          ))}
-          {search.period !== ALL && (
-            <FilterChip
-              label={t("documents.list.filter.zeitraum")}
-              onClear={() => setSearch({ period: ALL, fromDate: undefined, toDate: undefined })}
-            />
-          )}
-        </div>
-      )}
+      {/* Active filter chips — derived from the same furtherFilter array the popover renders, so a
+          chip can never go missing for an axis the popover offers. Company and period keep their
+          own chip logic since they're not part of the popover. Shown here for every state except
+          the loaded list, which reads them against its own "Showing X-Y of Z" line instead. */}
+      {!listShowsRowCount && filterChipsRow}
 
       {isList ? (
         listQ.isError && !backendErr ? (
@@ -1281,6 +1287,8 @@ function IncomingInvoicesPage() {
               {t("documents.list.pagination.showing", { from: fromRow, to: toRow, total })}
               {isForegroundPageFetch(listQ) && ` · ${t("documents.list.updating")}`}
             </p>
+
+            {filterChipsRow}
 
             {/* Only with something ticked, so the everyday list is unchanged for everyone who is
                 not acting on a batch right now. */}
