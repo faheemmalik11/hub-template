@@ -74,8 +74,8 @@ exception
   -- A row this can't reach yet fails loudly to an administrator instead of silently every night.
   when others then
     perform public.notify_administrators(
-      'The nightly demo-data cleanup failed: ' || sqlerrm,
-      '/administration', 'purge_stale_demo_data');
+      'demoCleanupFailed', '/administration', 'purge_stale_demo_data',
+      p_note_params => jsonb_build_object('error', sqlerrm));
 end;
 $$;
 

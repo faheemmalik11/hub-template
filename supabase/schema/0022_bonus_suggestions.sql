@@ -62,10 +62,9 @@ language plpgsql security definer set search_path to 'public'
 as $$
 begin
   perform public.notify_administrators(
-    'Neuer Bonus zur Prüfung: ' || public.bonus_type_label(new.bonus_type) || ', '
-      || replace(to_char(new.amount, 'FM999999990.00'), '.', ',') || ' €',
-    '/broker-bonuses', 'bonus', new.broker_user_id,
-    coalesce((select coalesce(name, email) from public.app_users where id = new.broker_user_id), 'Hub'));
+    'bonusSubmitted', '/broker-bonuses', 'bonus', new.broker_user_id,
+    coalesce((select coalesce(name, email) from public.app_users where id = new.broker_user_id), 'Hub'),
+    jsonb_build_object('type', new.bonus_type, 'amount', new.amount));
   return null;
 end;
 $$;
@@ -86,10 +85,8 @@ as $$
 begin
   if new.broker_user_id is distinct from public.current_app_user_id() then
     perform public.send_system_ping(
-      new.broker_user_id, 'Hub',
-      'Bonus zur Bestätigung: ' || public.bonus_type_label(new.bonus_type) || ', '
-        || replace(to_char(new.amount, 'FM999999990.00'), '.', ',') || ' €',
-      '/broker-bonuses', 'bonus');
+      new.broker_user_id, 'Hub', 'bonusSuggested', '/broker-bonuses', 'bonus',
+      jsonb_build_object('type', new.bonus_type, 'amount', new.amount));
   end if;
   return null;
 end;

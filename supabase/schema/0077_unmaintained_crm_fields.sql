@@ -62,9 +62,8 @@ begin
   end if;
 
   perform public.notify_administrators(
-    case when v_count = 1 then 'Bei einem Verkauf fehlen Felder aus PropStack'
-         else 'Bei ' || v_count || ' Verkäufen fehlen Felder aus PropStack' end,
-    '/unmaintained-fields', 'reminder');
+    'unmaintainedCrmFields', '/unmaintained-fields', 'reminder',
+    p_note_params => jsonb_build_object('count', v_count));
 
   update public.deals set crm_fields_notified_at = now() where id = any (v_ids);
 

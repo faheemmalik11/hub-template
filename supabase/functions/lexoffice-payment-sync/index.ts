@@ -129,7 +129,7 @@ async function syncAndRecord(db: Db) {
       .eq("key", JOB_KEY);
     if (before?.last_status !== "failed") {
       await db.rpc("notify_administrators", {
-        p_note: "Der Lexware-Zahlungsabgleich ist fehlgeschlagen.",
+        p_note_key: "lexwareSyncFailed",
         p_path: "/incoming-invoices",
         p_source: "sync",
       });

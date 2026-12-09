@@ -960,7 +960,11 @@ export interface PingEvent {
     document_id?: string;
     /** Set instead of document_id when the ping is about a bank transaction. */
     transaction_id?: string;
+    /** A person's own free-text note, read as-is. */
     note?: string;
+    /** A system ping's template name and the values it needs; translated at render time. */
+    note_key?: string;
+    note_params?: Record<string, unknown>;
     from_name?: string;
   };
   created_at: string;

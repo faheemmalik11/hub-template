@@ -114,10 +114,9 @@ declare
 begin
   select name into v_referrer_name from public.customers where id = new.referrer_customer_id;
   perform public.notify_administrators(
-    'Tippgeber-Bonus vorgeschlagen: ' || coalesce(v_referrer_name, 'Tippgeber') || ', '
-      || replace(to_char(new.amount, 'FM999999990.00'), '.', ',') || ' €',
-    '/commission-deals/' || new.deal_id, 'referrer_bonus', new.created_by,
-    coalesce((select coalesce(name, email) from public.app_users where id = new.created_by), 'Hub'));
+    'referrerBonusSuggested', '/commission-deals/' || new.deal_id, 'referrer_bonus', new.created_by,
+    coalesce((select coalesce(name, email) from public.app_users where id = new.created_by), 'Hub'),
+    jsonb_build_object('name', v_referrer_name, 'amount', new.amount));
   return null;
 end;
 $$;

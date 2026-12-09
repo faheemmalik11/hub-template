@@ -16,7 +16,7 @@ import {
   useReferrersWithMissingAddress,
   useSentPings,
 } from "@/data";
-import { formatDateTimeShort, formatRelativeTime } from "@/lib/data/format";
+import { formatDateTimeShort, formatEUR, formatRelativeTime } from "@/lib/data/format";
 import { readNotificationTarget, targetLabelKey } from "@/lib/data/notification-target";
 import { useTranslation } from "@/lib/i18n";
 
@@ -31,6 +31,26 @@ const PING_HISTORY = 5;
 export const ASSIGNED_KEY_PREFIX = "zuweisung:id:";
 // One key per referrer, same reasoning as assigned receipts above: each links to its own customer.
 export const REFERRER_ADDRESS_KEY_PREFIX = "tippgeber-adresse:id:";
+
+// A system ping's note is a template key + params (send_system_ping, 0020_system_notifications.sql),
+// translated here so an English-UI reader never sees German prose. A person's own ping still
+// carries a plain `note` string and is read as-is; rows written before this migration are the same
+// shape, so this reads both.
+function readPingNote(
+  payload: { note?: string; note_key?: string; note_params?: Record<string, unknown> },
+  t: (key: string, params?: Record<string, unknown>) => string,
+): string | undefined {
+  if (!payload.note_key) return payload.note?.trim();
+  const params: Record<string, unknown> = { ...payload.note_params };
+  if (typeof params.amount === "number") params.amount = formatEUR(params.amount);
+  if (typeof params.type === "string") params.type = t(`brokerBonuses.types.${params.type}`);
+  if ("name" in params && !params.name) params.name = t("notifications.sys.unknownReferrer");
+  const key =
+    payload.note_key === "bonusDecidedRejected" && params.note
+      ? "bonusDecidedRejectedWithNote"
+      : payload.note_key;
+  return t(`notifications.sys.${key}`, params);
+}
 
 /**
  * The one source for "what needs attention right now". The bell, the dashboard alert strip and
@@ -174,7 +194,7 @@ export function useNotificationItems(): {
     }
     for (const ping of recentPings) {
       const sender = ping.payload.from_name?.trim();
-      const note = ping.payload.note?.trim();
+      const note = readPingNote(ping.payload, t);
       // WHICH SCREEN IT IS ABOUT. The message says who wants what; without this it does not say
       // what the thing IS, so a row in the bell reads the same whether it points at an invoice, a
       // supplier or a payment. Resolved from the target rather than from a column per record type
