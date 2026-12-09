@@ -11,6 +11,7 @@ export {
   useDeals,
   useDealsList,
   useDealsWithCrmChanges,
+  usePeriodCommissionTotal,
   useSaveDeal,
 } from "./deals";
 export { useDealsWithUnmaintainedFields } from "./unmaintained-fields";

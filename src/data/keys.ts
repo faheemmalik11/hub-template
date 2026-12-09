@@ -52,6 +52,10 @@ export const queryKeys = {
     dealsWithCrmChanges: ["deals", "with-crm-changes"] as const,
     activeForProperty: (propertyId: string) =>
       ["deals", "active-for-property", propertyId] as const,
+    periodCommissionTotal: (
+      fromDate: string | null | undefined,
+      toDate: string | null | undefined,
+    ) => ["deals", "period-commission-total", fromDate, toDate] as const,
   },
   categories: { all: ["categories"] as const },
   bank: {

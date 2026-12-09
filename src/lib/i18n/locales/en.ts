@@ -1618,6 +1618,7 @@ const en = {
       outgoing: "Outgoing invoices",
       count: "{{n}} invoices",
       grossProfit: "Profit (gross)",
+      commission: "Commission",
     },
     // The blockers strip (components/home/system-blockers.tsx).
     blockers: {

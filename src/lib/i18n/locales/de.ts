@@ -1704,6 +1704,7 @@ const de = {
       outgoing: "Ausgangsrechnungen",
       count: "{{n}} Rechnungen",
       grossProfit: "Gewinn (Rohertrag)",
+      commission: "Provision",
     },
     // The blockers strip (components/home/system-blockers.tsx).
     blockers: {

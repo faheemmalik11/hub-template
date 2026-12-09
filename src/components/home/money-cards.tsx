@@ -1,8 +1,16 @@
 import { useMemo } from "react";
-import { ArrowDownRight, ArrowUpRight, BarChart3, FileOutput, FileText } from "lucide-react";
+import {
+  ArrowDownRight,
+  ArrowUpRight,
+  BarChart3,
+  FileOutput,
+  FileText,
+  Handshake,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { KpiCard } from "@/components/dashboard/kpi-card";
+import { Sparkline } from "@/components/dashboard/sparkline";
 import { CHIP } from "@/components/dashboard/stat-tile";
 import type { OverviewPeriod } from "@/components/dashboard/periods";
 import { PeriodPicker, useStoredPeriod } from "@/components/home/period-picker";
@@ -12,7 +20,7 @@ import {
   overviewPeriodRange,
   previousPeriodRange,
 } from "@/lib/data/format";
-import { useOutgoingInvoices, useOverviewInvoices } from "@/data";
+import { useOutgoingInvoices, useOverviewInvoices, usePeriodCommissionTotal } from "@/data";
 import { COSTANALYSIS_SCOPE_ALL, useCostAnalysisScope } from "@/lib/data/use-bwa-scope";
 import { PERMISSIONS } from "@/config/permissions";
 import { useAuth } from "@/lib/auth";
@@ -33,7 +41,7 @@ import { cn } from "@/lib/utils";
  * on spending more. And no delta renders when the previous period is zero, because a percentage
  * against nothing is either infinite or meaningless and "+100%" reads as a real trend.
  */
-type CardKey = "incoming" | "outgoing" | "grossProfit";
+type CardKey = "incoming" | "outgoing" | "grossProfit" | "commission";
 
 const CARDS: {
   key: CardKey;
@@ -64,12 +72,48 @@ const CARDS: {
     iconTint: CHIP.brand,
     higherIsBetter: true,
   },
+  {
+    key: "commission",
+    icon: Handshake,
+    to: "/commission-deals",
+    iconTint: CHIP.brand,
+    higherIsBetter: true,
+  },
 ];
+
+function dailyTrend(
+  items: { date: string | null | undefined; amount: number }[],
+  fromDate?: string | null,
+  toDate?: string | null,
+): number[] {
+  if (!fromDate || !toDate) return [];
+  const start = Date.parse(`${fromDate}T00:00:00Z`);
+  const end = Date.parse(`${toDate}T00:00:00Z`);
+  const totalDays = Math.round((end - start) / 86_400_000) + 1;
+  if (!Number.isFinite(totalDays) || totalDays <= 1) return [];
+  const bucketCount = Math.min(60, totalDays);
+  const bucketSize = Math.ceil(totalDays / bucketCount);
+  const buckets = new Array(Math.ceil(totalDays / bucketSize)).fill(0);
+  for (const item of items) {
+    if (!item.date) continue;
+    const offset = Math.round(
+      (Date.parse(`${item.date.slice(0, 10)}T00:00:00Z`) - start) / 86_400_000,
+    );
+    if (offset < 0 || offset >= totalDays) continue;
+    buckets[Math.floor(offset / bucketSize)] += item.amount;
+  }
+  return buckets;
+}
 
 export function MoneyCards() {
   const { can } = useAuth();
-  const canSeeRevenue = can(PERMISSIONS.reportsRevenueRead);
-  const cards = CARDS.filter((c) => c.key !== "grossProfit" || canSeeRevenue);
+  const canSeeRevenue = can(PERMISSIONS.reportsRevenueRead) && can(PERMISSIONS.pageReports);
+  const canSeeCommission =
+    can(PERMISSIONS.dealsCommissionRead) && can(PERMISSIONS.pageCommissionDeals);
+  const cards = CARDS.filter(
+    (c) =>
+      (c.key !== "grossProfit" || canSeeRevenue) && (c.key !== "commission" || canSeeCommission),
+  );
   return (
     <div className="grid h-full gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {cards.map((c) => (
@@ -109,6 +153,8 @@ function MoneyCard({ config }: { config: (typeof CARDS)[number] }) {
       [before],
     ),
   );
+  const commissionQ = usePeriodCommissionTotal(range.fromDate, range.toDate);
+  const commissionBeforeQ = usePeriodCommissionTotal(before.fromDate, before.toDate);
 
   // Issued only, for the count AND the sum: a draft was never sent and a voided one was cancelled,
   // so neither is money anybody owes.
@@ -129,7 +175,9 @@ function MoneyCard({ config }: { config: (typeof CARDS)[number] }) {
       ? rows.reduce((s, r) => s + (r.amount_gross ?? 0), 0)
       : config.key === "outgoing"
         ? outgoingTotal(range.fromDate, range.toDate)
-        : (costAnalysis.rowByKey.get("gross_profit")?.amount ?? 0);
+        : config.key === "commission"
+          ? (commissionQ.data ?? 0)
+          : (costAnalysis.rowByKey.get("gross_profit")?.amount ?? 0);
 
   // The sum answers "how much", the count answers "how many": both belong to the same card.
   const count =
@@ -146,14 +194,39 @@ function MoneyCard({ config }: { config: (typeof CARDS)[number] }) {
         ? rowsBefore.reduce((s, r) => s + (r.amount_gross ?? 0), 0)
         : config.key === "outgoing"
           ? outgoingTotal(before.fromDate, before.toDate)
-          : (costAnalysisBefore.rowByKey.get("gross_profit")?.amount ?? undefined);
+          : config.key === "commission"
+            ? commissionBeforeQ.data
+            : (costAnalysisBefore.rowByKey.get("gross_profit")?.amount ?? undefined);
 
   const loading =
     config.key === "outgoing"
       ? outgoingQ.isLoading
       : config.key === "grossProfit"
         ? costAnalysis.isLoading
-        : invoicesQ.isLoading;
+        : config.key === "commission"
+          ? commissionQ.isLoading
+          : invoicesQ.isLoading;
+
+  const trendValues = useMemo(() => {
+    if (config.key === "incoming") {
+      return dailyTrend(
+        rows.map((r) => ({ date: r.document_date, amount: r.amount_gross ?? 0 })),
+        range.fromDate,
+        range.toDate,
+      );
+    }
+    if (config.key === "outgoing") {
+      return dailyTrend(
+        outgoingRows(range.fromDate, range.toDate).map((r) => ({
+          date: r.invoice_date,
+          amount: r.amount_gross ?? 0,
+        })),
+        range.fromDate,
+        range.toDate,
+      );
+    }
+    return [];
+  }, [config.key, rows, outgoingQ.data, range]);
 
   return (
     <KpiCard
@@ -163,6 +236,15 @@ function MoneyCard({ config }: { config: (typeof CARDS)[number] }) {
       to={config.to}
       loading={loading}
       value={formatEUR(value)}
+      trend={
+        trendValues.length >= 2 ? (
+          <Sparkline
+            values={trendValues}
+            color={config.key === "incoming" ? "var(--color-chart-1)" : "var(--color-chart-2)"}
+            className="h-full w-full"
+          />
+        ) : undefined
+      }
       delta={
         <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
           {count !== undefined && (

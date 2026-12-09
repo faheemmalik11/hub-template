@@ -18,6 +18,7 @@ export function KpiCard({
   loading,
   value,
   delta,
+  trend,
   headerRight,
   className,
 }: {
@@ -30,6 +31,7 @@ export function KpiCard({
   loading: boolean;
   value: ReactNode;
   delta?: ReactNode;
+  trend?: ReactNode;
   headerRight?: ReactNode;
   /** Extra classes on the card itself, e.g. a grid span in the host's layout. */
   className?: string;
@@ -62,7 +64,7 @@ export function KpiCard({
         </span>
         {headerRight && <span className="relative z-10 shrink-0">{headerRight}</span>}
       </div>
-      <div className="flex flex-1 flex-col justify-center gap-1 py-2">
+      <div className={cn("flex flex-1 flex-col gap-1 py-2", trend ? "" : "justify-center")}>
         {loading ? (
           <Skeleton className="h-8 w-28" />
         ) : (
@@ -71,6 +73,7 @@ export function KpiCard({
               {value}
             </span>
             {delta}
+            {trend && <div className="mt-1 min-h-0 flex-1">{trend}</div>}
           </>
         )}
       </div>
