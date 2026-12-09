@@ -225,11 +225,12 @@ create index if not exists notification_events_recipient
 
 create table if not exists public.notification_settings (
     user_id uuid primary key references public.app_users(id) on delete cascade,
-    -- Which events reach the bell, and which reach a digest.
-    bell_events text[] not null default '{}',
+    -- Which events reach the bell, and which reach a digest: event type -> enabled, read and
+    -- written as a plain object everywhere (the settings form, notify-dispatch), never an array.
+    bell_events jsonb not null default '{}'::jsonb,
     bell_ack boolean not null default false,
     digest_enabled boolean not null default false,
-    digest_events text[] not null default '{}',
+    digest_events jsonb not null default '{}'::jsonb,
     digest_channel text,
     digest_time time,
     timezone text not null default 'UTC',
