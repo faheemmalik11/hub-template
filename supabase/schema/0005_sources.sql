@@ -154,6 +154,8 @@ create table if not exists public.pipeline_runs (
     notes text[]
 );
 
+create index if not exists pipeline_runs_started_at on public.pipeline_runs (started_at desc);
+
 -- One line per item a run touched, including the ones it decided not to keep, with the reason.
 create table if not exists public.processing_log (
     id uuid primary key default gen_random_uuid(),
@@ -177,6 +179,7 @@ create table if not exists public.processing_log (
 
 create index if not exists processing_log_run on public.processing_log (run_id);
 create index if not exists processing_log_document on public.processing_log (document_id);
+create index if not exists processing_log_processed_at on public.processing_log (processed_at desc, id desc);
 
 -- What every model call was for, and what it cost. Priced from a rate somebody entered, never
 -- guessed, so a total can be explained.
