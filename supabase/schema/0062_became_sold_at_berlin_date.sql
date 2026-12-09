@@ -72,15 +72,13 @@ begin
      where id = v_deal.id;
 
     perform public.notify_administrators(
-      'Verkauft im CRM: ' || coalesce(v_deal.property_label, 'Objekt')
-        || '. Die Provision wartet auf Vervollständigung.',
-      '/commission-deals/' || v_deal.id, 'crm', v_deal.acquired_by);
+      'dealSoldInCrm', '/commission-deals/' || v_deal.id, 'crm', v_deal.acquired_by,
+      p_note_params => jsonb_build_object('label', coalesce(v_deal.property_label, 'Objekt')));
     if v_deal.acquired_by is not null then
       perform public.send_system_ping(
-        v_deal.acquired_by, 'Hub',
-        'Verkauft im CRM: ' || coalesce(v_deal.property_label, 'Objekt')
-          || '. Die Provision wartet auf Vervollständigung.',
-        '/commission-deals/' || v_deal.id, 'crm');
+        v_deal.acquired_by, 'Hub', 'dealSoldInCrm',
+        '/commission-deals/' || v_deal.id, 'crm',
+        jsonb_build_object('label', coalesce(v_deal.property_label, 'Objekt')));
     end if;
   end loop;
 
