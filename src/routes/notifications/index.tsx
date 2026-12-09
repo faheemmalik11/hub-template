@@ -136,7 +136,7 @@ function NotificationsPage() {
 function MessagesTab() {
   const { t } = useTranslation();
   const { items, loading } = useNotificationItems();
-  const { isAcked, acknowledge, acknowledgeAll } = useNotificationAcks(items);
+  const { isAcked, acknowledge, acknowledgeAll } = useNotificationAcks(items, loading);
   const setup = useSetupAlerts();
   const [pingOpen, setPingOpen] = useState(false);
   const [category, setCategory] = useState("all");

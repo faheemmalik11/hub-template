@@ -27,7 +27,14 @@ const PRUNABLE_KEY_PREFIXES = [ASSIGNED_KEY_PREFIX, REFERRER_ADDRESS_KEY_PREFIX]
  * the dashboard then wrote that stale copy back and resurrected whatever had been acknowledged in
  * the bell.
  */
-export function useNotificationAcks(items: NotificationItem[]): {
+export function useNotificationAcks(
+  items: NotificationItem[],
+  // Whether any source items is built from is still loading. Pruning reads "not in items" as
+  // "resolved", which a source still loading cannot tell apart from a source that came back
+  // empty -- running it against a partial items list would delete a live key for a document or
+  // referrer that is simply not in yet.
+  loading = false,
+): {
   visible: NotificationItem[];
   isAcked: (item: NotificationItem) => boolean;
   acknowledge: (item: NotificationItem) => void;
@@ -56,6 +63,7 @@ export function useNotificationAcks(items: NotificationItem[]): {
   );
 
   useEffect(() => {
+    if (loading) return;
     const currentKeys = new Set(items.map((item) => item.key));
     const next = { ...acked };
     let changed = false;
@@ -75,7 +83,7 @@ export function useNotificationAcks(items: NotificationItem[]): {
     }
     if (changed) write(next);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [items]);
+  }, [items, loading]);
 
   const ackKey = (item: NotificationItem) => item.ack?.key ?? item.key;
   const ackValue = (item: NotificationItem) => item.ack?.value ?? item.count;
