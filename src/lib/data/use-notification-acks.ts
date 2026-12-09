@@ -67,14 +67,23 @@ export function useNotificationAcks(items: NotificationItem[]): {
     return a !== undefined && ackValue(item) <= a;
   };
 
+  // Several items can share one ack key (every ping shares "ping:at"), so acknowledging has to
+  // raise that key to the highest value seen, never just overwrite it with whichever item happens
+  // to be last -- an older ping acknowledged after a newer one must not regress the cutoff and
+  // bring the newer one back as unread.
+  const raise = (current: Record<string, number>, key: string, value: number) => ({
+    ...current,
+    [key]: current[key] !== undefined ? Math.max(current[key], value) : value,
+  });
+
   return {
     visible: items.filter((item) => !isAcked(item)),
     isAcked,
-    acknowledge: (item) => write({ ...acked, [ackKey(item)]: ackValue(item) }),
+    acknowledge: (item) => write(raise(acked, ackKey(item), ackValue(item))),
     acknowledgeAll: (toAck) => {
       if (toAck.length === 0) return;
-      const next = { ...acked };
-      for (const item of toAck) next[ackKey(item)] = ackValue(item);
+      let next = { ...acked };
+      for (const item of toAck) next = raise(next, ackKey(item), ackValue(item));
       write(next);
     },
   };
