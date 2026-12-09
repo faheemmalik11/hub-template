@@ -877,6 +877,11 @@ function applyDocumentsFilter(query: any, f: DocumentsFilter) {
     query = query.eq("private_hold", true).is("private_owner_user_id", null);
   } else if (f.privateOwner) {
     query = query.eq("private_hold", true).eq("private_owner_user_id", f.privateOwner);
+  } else {
+    // A private_hold document is personal spending someone deliberately kept out of the company's
+    // books (invoice_queue_kpis() excludes it the same way). It must never surface in the everyday
+    // queue inviting a company assignment; the privateOwner filter above is its own, separate path.
+    query = query.eq("private_hold", false);
   }
   return query;
 }

@@ -1561,7 +1561,8 @@ CREATE OR REPLACE FUNCTION public.invoices_kpis(p_q text DEFAULT NULL::text, p_g
     and (p_faellig_von is null or due_date >= p_faellig_von)
     and (p_faellig_bis is null or due_date <= p_faellig_bis)
     and (p_direct_debit is null or public.is_direct_debit(payment_method) = p_direct_debit)
-    and not_relevant_at is null;
+    and not_relevant_at is null
+    and not private_hold;
 $$;
 
 CREATE OR REPLACE FUNCTION public.invoices_search_ids(p_where text DEFAULT NULL::text, p_archived boolean DEFAULT false) RETURNS SETOF uuid
