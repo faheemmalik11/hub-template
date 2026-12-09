@@ -32,7 +32,7 @@ export function VolumeChart({
   fromDate?: string | null;
   toDate?: string | null;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const config = useMemo(
     () =>
       ({
@@ -87,7 +87,7 @@ export function VolumeChart({
     return [...buckets.entries()]
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([k, v]) => ({ k, label: proTag ? formatDayShort(k) : formatMonthShort(k), ...v }));
-  }, [invoices, outgoing, fromDate, toDate, proTag]);
+  }, [invoices, outgoing, fromDate, toDate, proTag, i18n.language]);
 
   if (invoicesQ.isLoading || outgoingQ.isLoading) {
     return <Skeleton className="h-[190px] w-full rounded-xl" />;
