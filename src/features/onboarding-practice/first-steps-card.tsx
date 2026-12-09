@@ -44,11 +44,11 @@ export function FirstStepsCard({ alwaysShow = false }: { alwaysShow?: boolean })
           <p className="mt-0.5 text-xs text-muted-foreground">{t("home.firstSteps.subtitle")}</p>
         </div>
       </div>
-      <ul className="mt-3 space-y-2">
+      <ul className="mt-3 divide-y divide-border overflow-hidden rounded-xl border border-border">
         {entries.map(({ task, state }) => (
           <li
             key={task.id}
-            className="flex flex-col gap-3 rounded-xl border border-border bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="min-w-0">
               <p className="flex items-center gap-2 text-sm font-medium text-foreground">
