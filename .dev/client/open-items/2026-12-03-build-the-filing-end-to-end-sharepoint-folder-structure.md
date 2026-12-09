@@ -356,3 +356,43 @@ Immobilien van Oepen GbR, confirmed live, unchanged since the 8 Dec test cleanup
 their real production value. Nothing was touched; filing remains working. A correction was drafted
 back to him rather than making any change here -- see
 `.dev/client/conversation/draft-reply-2026-12-09-1045.md`.
+
+Fabian, 9 Dec 2026, 17:22 (see `.dev/client/conversation/2026-12-09-1722-client.md`): the archive
+is moving off the current site entirely, to the real team site "Immobilien van Oepen GbR" --
+Robin's personal OneDrive turned out to be where their real archive actually lives, and the
+current destination (the root communication site) was neither place the client meant. Robin is
+making the move himself; Fabian said not to change anything until he confirms it is done.
+
+Checked three things before the switch, all verified directly against live code and data, not
+assumed:
+- Private_hold documents do NOT currently bypass filing going forward -- `receipt_store.py`'s
+  `pending_publication()` already has `and not i.private_hold`. But the 13 that exist were filed
+  by the normal run at 10:00 on 8 Dec, four hours before the private-alias reprocess flagged them
+  at 14:02 that same day -- confirmed from each document's own `document_files`/`processing_log`
+  timestamps. Fixed live: deleted all 13 SharePoint copies via a direct Graph call, verified gone
+  with a follow-up GET (404 on every one), and soft-deleted the matching `document_files` rows.
+  The original copies in the Hub's own storage were never touched.
+- What remembers the destination is not just `channels.settings` (3 rows) and the company's own
+  `outgoing_invoice_filing_*` columns. `channel_folders` (one row per channel: `email_imap`,
+  `getmyinvoices`, `hub_upload`, role `'filed'`) holds the actual resolved `driveId!itemId` that
+  `filing_targets.py::channel_root()` reads -- confirmed by reading that function directly, it
+  never touches `channels.settings` at all. Changing the settings alone does nothing; this table
+  is the one thing that actually decides where a document goes.
+- The Hub/book-keeping auto-creates the year/month/direction subfolders on an already-bound root
+  (proven by the 8 Dec live test above), but never discovers or creates the top-level root folder
+  itself -- that still has to be picked by hand on the new site, the same one-time step as before.
+
+Replied to Fabian (`.dev/client/conversation/2026-12-09-1857-reply.md`) that he and Robin only
+need to update the three channel settings and the company row; the `channel_folders` piece is on
+us, not something Robin has to touch.
+
+**Open commitment, not yet done**: once Fabian confirms Robin has picked the new folder, update
+all three `channel_folders` rows (role `'filed'`) to the new `driveId!itemId`, and remove the old
+rows so nothing is left pointing at the old site. Longer term, raised with the user this session:
+book-keeping currently has no single source of truth for this destination (`channels.settings` is
+a label nothing reads, `channel_folders` is the only thing that matters, and nothing keeps them in
+sync) -- the proper fix is making the incoming-filing destination follow the same Hub-side column
+the outgoing side already uses (`companies.filing_binding`, the "company library" strategy),
+instead of the channel-based path van Oepen is on today, which depends entirely on book-keeping's
+own admin panel and has no Hub-side equivalent at all. Not started; this is its own piece of work
+in the book-keeping repo, not a Hub change.

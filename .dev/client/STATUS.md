@@ -5,7 +5,7 @@ this file each session rather than appending to it. Session-by-session history l
 `status/`, one dated file per session, see `status/README.md`, consulted only when searching old
 history. Verify against the actual code before relying on any line here.
 
-Last updated: 2026-12-08. Originally migrated from this worktree's own
+Last updated: 2026-12-09. Originally migrated from this worktree's own
 `planning/communication/sessions/` log on 2026-11-30.
 
 ## Who and what
@@ -331,7 +331,11 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   structured fields `_private_party_named_on()` checks -- a genuine, narrow resolver gap, not a
   reprocess failure, left unpatched deliberately since it's shared book-keeping code (a `dev`-first
   change, not a one-off). That one document needs the manual "Private person -> Unassigned"
-  assignment instead.
+  assignment instead. **Superseded 9 Dec, see below**: the 13th document was in fact assigned by
+  hand since this was written, and one of the original 12 (Lea's Logitech-mouse invoice) was
+  reverted back to not-private on 9 Dec -- it was genuinely a company purchase, Fabian's own later
+  correction, confirmed independently against the invoice's own OCR text. 12 private_hold documents
+  is the current, correct count, not 13 or "12 of 13".
 - Fabian's 8 Dec 16:17 message (tax adviser confirmations: account 5900, net calculation, referrer
   declaration form) filed and worked through; the net/gross judgment call on the referrer credit
   note is now fully closed, only the Lexware sequence number is still outstanding.
@@ -386,6 +390,77 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   (`fabiantscheu-ship-it/vanoepen.git`, `main`). Confirmed live on `vanoepen.vercel.app` by direct
   browser check (company address and the new country picker both render correctly from production).
 
+## Implemented, 9 Dec
+
+- Incoming invoices: the "Company missing" KPI card and the "14 invoices have no company" banner
+  disagreed. Root cause, confirmed live: all 14 (now 12, see below) were `private_hold` documents;
+  `invoice_queue_kpis()` already excluded them, the plain list/banner (`applyDocumentsFilter`) and
+  the older `invoices_kpis()` RPC did not. Fixed both (generic, template-wide, `dev` first) to
+  exclude `private_hold` by default, the same rule everywhere. Committed, merged, pushed, confirmed
+  live on `vanoepen.vercel.app`.
+- Incoming invoices: the URL carried all seven filter defaults even on a bare, unfiltered load, and
+  every queue-card click/filter change rewrote them back in. Fixed in two places (`dev` first):
+  `validateSearch` now strips defaults on read, and every write site (`setSearch`, the queue cards'
+  `targetSearch`) now runs through `carryListSearch` before reaching the address bar. Verified live:
+  bare load is a clean URL, a single filter produces exactly one query param.
+- Incoming invoices: the "Filters" popover silently did nothing for four of its fields (document
+  type, payment, traffic light, the private-person filter) -- each field's internal `key` did not
+  match the actual search-state property name the popover's Apply button writes by. Renamed all
+  four keys to match. Verified live in both EN and DE: picking "Not assigned yet" under "Private
+  post: person" now correctly filters to the private documents, where before it silently did
+  nothing.
+- Incoming invoices: moved the active-filter-chip row to read against the "Showing X-Y of Z" line
+  in the loaded list view (kanban/loading/error states keep the old position, they have no such
+  line to anchor to).
+- Found and fixed a real privacy gap, not just root-caused it: all 13 (then 14, see above) private
+  purchases were in fact filed into the shared company SharePoint archive, same folder as every
+  ordinary document -- confirmed `document_files.role = 'filed'` rows existed for all of them with
+  real SharePoint ids. Not a code bug: `receipt_store.py`'s `pending_publication()` already has
+  `and not i.private_hold`, confirmed by reading the source. The 13 were filed at 10:00 on 8 Dec,
+  four hours before that afternoon's private-alias reprocess flagged them at 14:02 -- the guard had
+  nothing to block at filing time. Fixed live: deleted all 13 SharePoint copies via a direct Graph
+  call, verified gone with a follow-up GET (404 on every one), and soft-deleted the matching
+  `document_files` rows with a clear reason. The original copies in the Hub's own storage were
+  never touched.
+- Reversed Fabian's own 8 Dec instruction on Lea's document (`104d45d7`), per his later correction:
+  he had counted the private documents without reading them; the recipient line in fact names both
+  Lea and "Immobilien van Oepen GbR" together, a genuine company purchase, not personal. Verified
+  independently against the document's own OCR text before touching anything, not taken on his word
+  alone. Reverted live: `company_id` back to IVO, `company_code` back to "IVO" (a separate stored
+  column, caught after the first patch left it at "NZO"), `private_hold` back to `false`,
+  `company_assignment_source` set to `"human"`. Robin's Canva document needed no change, it was
+  never touched in the first place.
+- Found and cleaned up a leftover test document (`da059389`, "Vattenfall Energievertrieb GmbH",
+  addressed to the Northwind demo company): one of this session's own earlier test uploads, not a
+  real client document. Soft-deleted and marked not relevant.
+- `companies.filing_folder`/`outgoing_invoice_filing_folder_id` (Fabian's 8 Dec-morning "filing
+  folder is empty" claim): both genuinely stale/dead, confirmed via his own follow-up correction --
+  the real destination (`outgoing_invoice_filing_binding` etc.) was already set on the 8th, before
+  he even sent that message. No action needed there.
+- The real SharePoint destination is changing again, this time off the current site entirely:
+  Robin's actual archive lives in his personal OneDrive, and the current destination (the root
+  "Kommunikationswebsite" site) was neither place the client meant. Decided (Fabian, not us): the
+  archive moves to the real team site "Immobilien van Oepen GbR". Robin is making the move himself;
+  explicitly told not to change anything until he confirms it is done. Checked three things before
+  the switch, all against live code/data: the destination is remembered in three places, not two --
+  `channel_folders` (one row per channel, book-keeping-admin-only, confirmed by reading
+  `channel_root()` directly: it never touches `channels.settings`) is the one that actually decides
+  where a document files; the Hub auto-builds year/month/direction subfolders but never the
+  top-level root folder itself, that still has to be picked by hand on the new site. Full account
+  in `open-items/2026-12-03-build-the-filing-end-to-end-sharepoint-folder-structure.md`.
+- Added a new script, `scripts/db/check-migration-drift.sh` (generic, `dev` first): fails loudly
+  when a client's live migration state disagrees with what's in `supabase/migrations/`, the same
+  bug class as D-014/D-015/D-016, now something that can be checked in one command instead of
+  reading `supabase migration list`'s two columns by eye. Tested clean against van Oepen (108
+  migrations, no drift).
+- Replied to Fabian covering both his messages from today, see
+  `conversation/2026-12-09-1857-reply.md`.
+- Investigation started, not yet concluded: whether book-keeping's incoming-filing destination can
+  be made to follow a Hub-editable column (the same way the outgoing side already does), instead of
+  the book-keeping-admin-only `channel_folders` table, without touching any other tenant's own
+  configuration (book-keeping is shared/multi-tenant). No code written yet, see the filing open item
+  above for the plan once it lands.
+
 ## In progress
 
 - §4.4's PropStack half (a new custom field vs staying Hub-native) still needs Fabian's decision
@@ -404,16 +479,22 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   header/footer were also fixed to stay fixed while only the body scrolls, instead of the whole
   dialog including the Save button scrolling off screen. Committed on `dev` (`a8d6f28`), merged
   here, pushed to origin and to the client's own deployed repo (`vanopen@9518200`). Live feature
-  flag currently `true` for van Oepen. Phase 2 (the actual SharePoint upload) still not started,
-  blocked on the same Microsoft grant as the book-keeping half.
+  flag currently `true` for van Oepen. **This bullet was stale**: Phase 2 (the actual SharePoint
+  upload) was in fact built and live-tested on 8 Dec, not "still not started" -- see
+  `.dev/plans/features/outgoing-invoice-filing.md` and the 8 Dec section above. As of 9 Dec the
+  whole destination is changing again regardless, see the new filing section above -- whatever is
+  connected now is moving to a different SharePoint site, Robin doing the move himself.
 - The 50-document dry-run verifying `check_own_company_as_issuer`'s real effect: finished and
   confirmed correct. 36/36 re-read, 0 failed; 4 documents carried `relevance verdict: review
   (outgoing invoice (own company is the issuer) -- not this pipeline's job)`, exactly the
   richtung-correction behaviour intended.
-- Remaining K-list items genuinely blocked, not just slow: the live SharePoint filing move itself
-  (blocked on Robin/IT adding the Microsoft permission above); the 3 referrer-credit-note judgment
-  calls (need Fabian/adviser sign-off); two referrers on one property (explicitly after go-live,
-  not before). K.4's field-wiring is no longer in this list, see Implemented above.
+- Remaining K-list items genuinely blocked, not just slow: all three referrer-credit-note judgment
+  calls are now fully answered and built (9 Dec, per-year counter live, confirmed exactly right by
+  Fabian) -- archived, see `open-items/2026-12-04-confirm-three-judgment-calls-on-the-compliant-
+  referrer-credit-note.md`; two referrers on one property (explicitly after go-live, not before).
+  The SharePoint filing move is no longer blocked on a Microsoft permission -- it is blocked on
+  Robin physically moving the archive folder to the new site, see the 9 Dec section above. K.4's
+  field-wiring is no longer in this list, see Implemented above.
 
 ## Known issues
 
