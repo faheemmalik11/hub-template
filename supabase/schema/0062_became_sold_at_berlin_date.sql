@@ -68,7 +68,7 @@ begin
      where d.id = v_deal.id;
 
     update public.deals
-       set note = 'Provisionssätze aus dem CRM übernommen (Bruttosätze auf netto umgerechnet). Bitte prüfen.'
+       set note_key = 'crmRatesImported'
      where id = v_deal.id;
 
     perform public.notify_administrators(

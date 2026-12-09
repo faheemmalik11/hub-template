@@ -39,6 +39,8 @@ begin
          purchase_price_due_date = nullif(p_deal->>'purchase_price_due_date', '')::date,
          vat_rate = coalesce((p_deal->>'vat_rate')::numeric, 19),
          note = nullif(p_deal->>'note', ''),
+         note_key = nullif(p_deal->>'note_key', ''),
+         note_params = coalesce(p_deal->'note_params', '{}'::jsonb),
          acquired_by = nullif(p_deal->>'acquired_by', '')::uuid,
          handled_by = nullif(p_deal->>'handled_by', '')::uuid,
          own_lead = coalesce((p_deal->>'own_lead')::boolean, false),

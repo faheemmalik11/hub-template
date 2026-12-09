@@ -75,6 +75,20 @@ export function formatDecimal(value: number | null | undefined): string {
     : value.toLocaleString("de-DE", { maximumFractionDigits: 3 });
 }
 
+/**
+ * A CRM-imported deal's note starts as `note_key` instead of frozen prose, so it reads in the
+ * viewer's own language until someone actually writes their own note over it (see `saveInputOf`
+ * callers, which clear `note_key` the moment `note` itself changes).
+ */
+export function readDealNote(
+  deal: Pick<Deal, "note" | "note_key" | "note_params">,
+  t: (key: string, params?: Record<string, unknown>) => string,
+): string {
+  return deal.note_key
+    ? t(`commissionDeals.autoNote.${deal.note_key}`, deal.note_params)
+    : (deal.note ?? "");
+}
+
 function emptySide(enabled: boolean): SideForm {
   return {
     enabled,
@@ -102,7 +116,10 @@ function sideFormOf(side: DealSide | undefined): SideForm {
   };
 }
 
-export function dealFormOf(deal: Deal): DealForm {
+export function dealFormOf(
+  deal: Deal,
+  t?: (key: string, params?: Record<string, unknown>) => string,
+): DealForm {
   const sideOf = (side: CommissionSide) => deal.deal_sides.find((s) => s.side === side);
   const isNew = deal.deal_sides.length === 0;
   return {
@@ -111,7 +128,7 @@ export function dealFormOf(deal: Deal): DealForm {
     purchasePrice: formatDecimal(deal.purchase_price),
     purchasePriceDueDate: deal.purchase_price_due_date ?? "",
     vatRate: formatDecimal(deal.vat_rate) || "19",
-    note: deal.note ?? "",
+    note: t ? readDealNote(deal, t) : (deal.note ?? ""),
     acquiredBy: deal.acquired_by,
     handledBy: deal.handled_by,
     ownLead: deal.own_lead,
@@ -205,6 +222,8 @@ export function saveInputOf(form: DealForm): {
       purchase_price_due_date: form.purchasePriceDueDate || null,
       vat_rate: parseDecimal(form.vatRate) ?? 19,
       note: form.note.trim() || null,
+      note_key: null,
+      note_params: {},
       acquired_by: form.acquiredBy,
       handled_by: form.handledBy,
       own_lead: form.ownLead,

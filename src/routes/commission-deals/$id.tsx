@@ -61,6 +61,7 @@ import {
   dealFormOf,
   invoiceInputsOf,
   parseDecimal,
+  readDealNote,
   saveInputOf,
   type DealForm,
 } from "@/components/commission/deal-form";
@@ -206,8 +207,8 @@ function DealEditor({ deal }: { deal: Deal }) {
   const syncsDealValues = useFeature(PERMISSIONS.propstackDealValuesSync);
   const showsUnmaintainedFields = useFeature(PERMISSIONS.propstackUnmaintainedFields);
   const [activeTab, setActiveTab] = useTabParam(DEAL_TABS, "dealDetails");
-  const [form, setForm] = useState<DealForm>(() => dealFormOf(deal));
-  const [savedForm, setSavedForm] = useState(() => JSON.stringify(dealFormOf(deal)));
+  const [form, setForm] = useState<DealForm>(() => dealFormOf(deal, t));
+  const [savedForm, setSavedForm] = useState(() => JSON.stringify(dealFormOf(deal, t)));
   const [dueDate, setDueDate] = useState(deal.property?.payment_due_date ?? "");
   const [dueDateNote, setDueDateNote] = useState(deal.property?.payment_due_date_note ?? "");
   const [savedDueDate, setSavedDueDate] = useState(deal.property?.payment_due_date ?? "");
@@ -241,10 +242,10 @@ function DealEditor({ deal }: { deal: Deal }) {
   }, [formUnsaved, dueDateUnsaved]);
 
   const resetFormToDeal = useCallback(() => {
-    const fresh = dealFormOf(deal);
+    const fresh = dealFormOf(deal, t);
     setForm(fresh);
     setSavedForm(JSON.stringify(fresh));
-  }, [deal]);
+  }, [deal, t]);
 
   const resetDueDateToDeal = useCallback(() => {
     setDueDate(deal.property?.payment_due_date ?? "");
@@ -478,9 +479,18 @@ function DealEditor({ deal }: { deal: Deal }) {
     savingRef.current = true;
     setSavedForm(JSON.stringify(formToSave));
 
+    const noteUntouched =
+      deal.note_key !== null && formToSave.note.trim() === readDealNote(deal, t).trim();
+    const saveInput = saveInputOf(formToSave);
+    if (noteUntouched) {
+      saveInput.deal.note = null;
+      saveInput.deal.note_key = deal.note_key;
+      saveInput.deal.note_params = deal.note_params;
+    }
+
     const sequence = (async () => {
       try {
-        await save.mutateAsync({ ...saveInputOf(formToSave), complete: result.ok });
+        await save.mutateAsync({ ...saveInput, complete: result.ok });
       } catch (error) {
         if (stillOnTheSameDeal()) setSavedForm(savedFormBeforeSave);
         throw error;
