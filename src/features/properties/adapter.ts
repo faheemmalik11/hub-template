@@ -124,8 +124,7 @@ export {
 //
 // this client's `properties` has no `reviewed_at` and no `ownership_type`, so `stammdatenPruefung` and
 // `eigentum` are false in the route's config and none of the controls behind them are rendered.
-// `driveOrdner` is off too, for a different reason: the column here is `filing_folder`, a Dropbox
-// path used by the pipeline for filing, not a link anybody opens.
+// `driveOrdner` is off too: it expects a `drive_folder_url` column, which this schema never had.
 //
 // Archiving IS supported: deleted_at / deleted_by / delete_reason are on the table and `properties`
 // is already in trash_eligible_tables() (migration 0062).

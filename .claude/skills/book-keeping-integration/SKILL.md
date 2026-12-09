@@ -96,6 +96,35 @@ To check a filing fix end to end, from this side:
    `driveId!itemId` binding (`channel_folders.external_id`, role `filed`) in that tenant's own
    database — the file has to actually be there, named by the convention.
 
+## A second "same word, different feature" trap: `filing_folder` vs `filing_binding`
+
+`companies`/`properties` carry two more filing-shaped columns, easy to assume are a matched pair —
+they are not.
+
+- **`filing_binding`** is real and book-keeping-native: defined in book-keeping's **own** schema
+  (`schema/0003_master_data.sql`, not just the vendored `schema/hub/` mirror) and read directly by
+  `adapters/outbound/filing_targets.py::company_library()` — a registered filing-target strategy
+  (`company_library`, `company_library_or_the_channels_folder`, set per-tenant via
+  `storage.filing_targets`, same mechanism as the "Filing target layout" section of book-keeping's
+  own `codebase-map` skill). Never remove it; a tenant using either of those two strategies depends
+  on it.
+- **`filing_folder`** is hub-template-only: it does **not** appear in book-keeping's own
+  `schema/0003_master_data.sql` at all, only in the vendored `schema/hub/` copy
+  (`sync_hub_schema.py`'s own docstring: "a tenant database is defined in hub-template, not here").
+  Grepped book-keeping's entire Python source for the literal column name: zero hits. The Hub's own
+  company/property edit screens read and write it (a readable-path breadcrumb over a raw Dropbox
+  folder id), but nothing downstream ever consumes it, and nothing bridges it to `filing_binding`
+  either — picking a folder in that picker has no effect on where anything actually gets filed, for
+  any client, today. Confirmed and removed from hub-template 9 Dec 2026 (the UI, the type, the
+  column); book-keeping's `schema/hub/` mirror picks up the removal next time someone runs
+  `sync_hub_schema.py`, not something to hand-edit on that side.
+
+The lesson, not just the specific columns: two columns that *look* like a pair (same table, same
+"filing" prefix, selected together in `src/data/properties/properties.ts`) can have completely
+different owners and completely different reality. Check which repo's own native schema (not a
+vendored mirror) defines a column, and grep for the literal column name in the pipeline's actual
+source, before assuming either half of a pair is used the way the other is.
+
 ## The one channel a Hub has to ask book-keeping anything
 
 The Hub writes a row in its own database (`pipeline_run_requests`, via the `ask_for_a_run` RPC);

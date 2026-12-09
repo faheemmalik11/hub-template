@@ -18,9 +18,7 @@ create table if not exists public.companies (
     name text not null,
     -- Whether this company books on the invoice date or on the payment date.
     booking_basis text not null default 'invoice_date',
-    -- Where a filed copy of this company's documents lands: the path, the provider's own id for
-    -- that folder, and how the two were bound together.
-    filing_folder text,
+    -- The company_library filing-target strategy's own folder binding (filing_targets.py).
     filing_binding text,
     -- What a client calls its parts of the business, if it has any. The names are that client's data.
     area text,
@@ -35,8 +33,7 @@ create table if not exists public.companies (
     delete_reason text,
     constraint companies_booking_basis_known check (booking_basis in ('invoice_date', 'payment_date')),
     constraint companies_overhead_cost_centre_positive
-        check (overhead_cost_centre is null or overhead_cost_centre > 0),
-    constraint companies_filing_folder_shape check (public.is_folder_path(filing_folder))
+        check (overhead_cost_centre is null or overhead_cost_centre > 0)
 );
 
 create index if not exists companies_is_demo_idx on public.companies (demo_owner_user_id) where is_demo;
@@ -48,8 +45,7 @@ create table if not exists public.properties (
     address text,
     -- How VAT is handled for this property, which the rules read when they decide deductibility.
     vat_status text,
-    -- Where a filed copy lands: the path, the provider's own id for that folder, and the binding.
-    filing_folder text,
+    -- The company_library filing-target strategy's own folder binding (filing_targets.py).
     filing_binding text,
     -- A row a person is trying out in practice mode, never a real property. See 0010_access.sql.
     is_demo boolean not null default false,
@@ -85,7 +81,6 @@ create table if not exists public.properties (
     deleted_at timestamptz,
     deleted_by text,
     delete_reason text,
-    constraint properties_filing_folder_shape check (public.is_folder_path(filing_folder)),
     constraint properties_source_external_id unique (source, external_id)
 );
 

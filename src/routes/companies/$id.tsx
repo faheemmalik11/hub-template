@@ -77,7 +77,6 @@ import {
   useProperties,
   usePropertyCompanies,
   useUpdateCompany,
-  useFilingFolders,
   useRemovePropertyCompanyLink,
 } from "@/data";
 import { useAuth } from "@/lib/auth";
@@ -99,7 +98,6 @@ import { countryOptions } from "@/lib/data/countries";
 import type { Company, PropertyCompany } from "@/lib/data/types";
 import { pageTitle } from "@/config/brand";
 import { PERMISSIONS } from "@/config/permissions";
-import { FolderTreePicker } from "@/components/inbox/folder-tree-picker";
 import { FilingTargetPicker } from "@/components/companies/filing-target-picker";
 
 export const Route = createFileRoute("/companies/$id")({
@@ -123,7 +121,6 @@ type GForm = {
   name: string;
   area: string;
   bookingBasis: NonNullable<Company["booking_basis"]>;
-  filingFolder: string;
   outgoingInvoiceFilingSiteId: string;
   outgoingInvoiceFilingBinding: string;
   outgoingInvoiceFilingPath: string;
@@ -145,7 +142,6 @@ function gFormFrom(g: Company): GForm {
     // The same fallback the Kostenanalyse applies when the column is NULL (use-bwa-scope.ts), so
     // the form opens showing the rule that is actually in force rather than an empty control.
     bookingBasis: g.booking_basis ?? "payment_date",
-    filingFolder: g.filing_folder ?? "",
     outgoingInvoiceFilingSiteId: g.outgoing_invoice_filing_site_id ?? "",
     outgoingInvoiceFilingBinding: g.outgoing_invoice_filing_binding ?? "",
     outgoingInvoiceFilingPath: g.outgoing_invoice_filing_path ?? "",
@@ -180,7 +176,6 @@ function CompanyDetailPage() {
   const companyQ = useCompany(id);
   const companyCode = companyQ.data?.code;
   const propertiesQ = useProperties();
-  const filingFoldersQ = useFilingFolders(can(PERMISSIONS.sourcesDropbox));
   const propertyCompaniesQ = usePropertyCompanies();
   const allCompaniesQ = useCompanies();
   const updateG = useUpdateCompany(id);
@@ -293,30 +288,6 @@ function CompanyDetailPage() {
   }, [propertyCompaniesQ.data, id]);
   const propertiesReady = propertiesQ.data !== undefined && propertyCompaniesQ.data !== undefined;
 
-  // The filing folder as a readable path rather than the raw Dropbox id.
-  //
-  // filing_folder holds a provider id ("id:aBc123…"), which is what the page used to print. That
-  // is unreadable, unverifiable and identical in shape for every company, so the one field telling
-  // you where this company's documents land said nothing at all. Falls back to the id when the
-  // folder list has not loaded or the folder no longer exists, since a stale id is still better
-  // than an empty field, and an id that resolves to nothing is itself worth seeing.
-  const filingPath = useMemo(() => {
-    const folderId = companyQ.data?.filing_folder;
-    if (!folderId) return null;
-    const byId = new Map((filingFoldersQ.data ?? []).map((f) => [f.id, f]));
-    const parts: string[] = [];
-    let current = byId.get(folderId);
-    // Guarded against a cycle in the provider's parent chain: a malformed list would otherwise
-    // walk for ever here.
-    const seen = new Set<string>();
-    while (current && !seen.has(current.id)) {
-      seen.add(current.id);
-      parts.unshift(current.name);
-      current = current.parentId ? byId.get(current.parentId) : undefined;
-    }
-    return parts.length > 0 ? parts.join(" / ") : folderId;
-  }, [companyQ.data?.filing_folder, filingFoldersQ.data]);
-
   // id -> code, so the mismatch hint can name the company that actually owns the property
   // rather than showing a bare uuid.
   const companyCodeById = useMemo(
@@ -415,9 +386,6 @@ function CompanyDetailPage() {
           ? String(g.overhead_cost_centre)
           : t("companies.detail.field.overheadCentreMissing"),
     },
-    ...(can(PERMISSIONS.sourcesDropbox)
-      ? [{ label: t("companies.detail.field.folder"), value: filingPath, wide: true }]
-      : []),
     ...(can(PERMISSIONS.outgoingInvoicesSharepointFiling)
       ? [
           {
@@ -478,8 +446,6 @@ function CompanyDetailPage() {
     // never had one set is not a change and must not be written as one.
     if (f.bookingBasis !== (g.booking_basis ?? "payment_date"))
       changes.booking_basis = f.bookingBasis;
-    const folder = f.filingFolder.trim() || null;
-    if (folder !== (g.filing_folder ?? null)) changes.filing_folder = folder;
     const outgoingSiteId = f.outgoingInvoiceFilingSiteId.trim() || null;
     if (outgoingSiteId !== (g.outgoing_invoice_filing_site_id ?? null))
       changes.outgoing_invoice_filing_site_id = outgoingSiteId;
@@ -1199,25 +1165,6 @@ function CompanyDetailPage() {
                 {t("companies.detail.field.overheadCentreHint")}
               </p>
             </div>
-            {can(PERMISSIONS.sourcesDropbox) ? (
-              <div className="space-y-1">
-                <Label>{t("companies.detail.field.folder")}</Label>
-                <FolderTreePicker
-                  folders={filingFoldersQ.data}
-                  value={f.filingFolder ? [f.filingFolder] : []}
-                  onChange={(ids) => setF("filingFolder", ids[0] ?? "")}
-                  multi={false}
-                  placeholder={
-                    filingFoldersQ.isLoading
-                      ? t("documentSources.folder.loading")
-                      : t("companies.detail.field.folderPlaceholder")
-                  }
-                />
-                <p className="text-xs text-muted-foreground">
-                  {t("companies.detail.field.folderHint")}
-                </p>
-              </div>
-            ) : null}
             {can(PERMISSIONS.outgoingInvoicesSharepointFiling) ? (
               <div className="space-y-1">
                 <FilingTargetPicker

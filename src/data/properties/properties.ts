@@ -15,7 +15,7 @@ import type { Company, Property, PropertyCompany } from "@/lib/data/types";
 // `objekte` (Migration 0004) is newer than the generated Database type, so it isn't known to the
 // typed client — reads go through the untyped `sb` cast, like the writes.
 const PROPERTY_COLUMNS =
-  "id, code, name, address, vat_status, filing_folder, filing_binding, source, " +
+  "id, code, name, address, vat_status, filing_binding, source, " +
   "external_id, created_at, updated_at, deleted_at, deleted_by, delete_reason";
 
 export interface PropertyChoice {

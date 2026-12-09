@@ -21,7 +21,7 @@ begin;
 -- break-glass account that cannot be assigned, deactivated or deleted. Neither is a name, so a
 -- client can rename or add roles without a migration.
 insert into public.roles (name, label, assignable, administers, protected, sort_order) values
-  ('super_admin', 'Entwickler',   false, true,  true,  10),
+  ('super_admin', 'Support',      false, true,  true,  10),
   ('admin',       'Geschäftsführung', true, true,  false, 20),
   ('supervisor',  'Freigabe',     true,  false, false, 30),
   ('assistant',   'Buchhaltung',  true,  false, false, 40)
