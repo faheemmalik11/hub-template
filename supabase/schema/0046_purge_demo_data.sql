@@ -41,6 +41,14 @@ begin
   delete from public.deals where id = any (v_demo_deal_ids);
   delete from public.customers where id = any (v_demo_customer_ids);
 
+  -- A deal suggesting a referrer bonus pings every recipient with a link to it. The target is a
+  -- JSON path, not a foreign key, so deleting the deal above leaves that ping pointing at nothing.
+  delete from public.notification_events
+   where type = 'ping'
+     and (payload -> 'target' ->> 'path') = any (
+       select '/commission-deals/' || id::text from unnest(v_demo_deal_ids) as id
+     );
+
   delete from public.manual_bookings mb
    where exists (select 1 from public.properties p where p.id = mb.property_id and p.is_demo and p.created_at < v_cutoff)
       or exists (select 1 from public.companies co where co.id = mb.company_id and co.is_demo and co.created_at < v_cutoff);
