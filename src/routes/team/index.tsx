@@ -840,7 +840,9 @@ function PermissionCount({ employee }: { employee: Employee }) {
   if (!total) return <>—</>;
   if (employee.role_name === "super_admin")
     return <>{t("team.list.rightsCount", { n: total, total })}</>;
-  return <>{t("team.list.rightsCount", { n: employee.permissions.length, total })}</>;
+  const livePermissionKeys = new Set(catalogueQ.data!.map((permission) => permission.key));
+  const n = employee.permissions.filter((key) => livePermissionKeys.has(key)).length;
+  return <>{t("team.list.rightsCount", { n, total })}</>;
 }
 
 /**
