@@ -11,8 +11,8 @@ import { useTranslation } from "@/lib/i18n";
  */
 export function AppNotificationBell() {
   const { t } = useTranslation();
-  const { items } = useNotificationItems();
-  const { visible, acknowledge } = useNotificationAcks(items);
+  const { items, loading } = useNotificationItems();
+  const { visible, acknowledge } = useNotificationAcks(items, loading);
   const { unseenCount, markAllSeen } = useNotificationSeen(visible);
 
   return (
