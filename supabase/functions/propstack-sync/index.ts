@@ -143,7 +143,7 @@ async function syncAndRecord(db: Db, full: boolean) {
       .eq("key", "propstack_sync");
     if (before?.last_status !== "failed") {
       await db.rpc("notify_administrators", {
-        p_note: "Der CRM-Abgleich ist fehlgeschlagen.",
+        p_note_key: "crmSyncFailed",
         p_path: "/properties",
         p_source: "sync",
       });

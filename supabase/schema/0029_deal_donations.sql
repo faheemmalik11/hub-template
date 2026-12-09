@@ -92,10 +92,9 @@ language plpgsql security definer set search_path to 'public'
 as $$
 begin
   perform public.notify_administrators(
-    'Spende vorgeschlagen: ' || new.organisation || ', '
-      || replace(to_char(new.amount, 'FM999999990.00'), '.', ',') || ' €',
-    '/commission-deals/' || new.deal_id, 'donation', new.created_by,
-    coalesce((select coalesce(name, email) from public.app_users where id = new.created_by), 'Hub'));
+    'donationSuggested', '/commission-deals/' || new.deal_id, 'donation', new.created_by,
+    coalesce((select coalesce(name, email) from public.app_users where id = new.created_by), 'Hub'),
+    jsonb_build_object('organisation', new.organisation, 'amount', new.amount));
   return null;
 end;
 $$;

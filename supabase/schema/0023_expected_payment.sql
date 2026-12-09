@@ -56,9 +56,8 @@ begin
   end if;
 
   perform public.notify_administrators(
-    case when v_count = 1 then 'Eine Provisionsrechnung ist überfällig'
-         else v_count || ' Provisionsrechnungen sind überfällig' end,
-    '/outgoing-invoices', 'payment');
+    'commissionInvoiceOverdue', '/outgoing-invoices', 'payment',
+    p_note_params => jsonb_build_object('count', v_count));
   update public.outgoing_invoices set overdue_notified_at = now() where id = any (v_ids);
   return v_count;
 end;

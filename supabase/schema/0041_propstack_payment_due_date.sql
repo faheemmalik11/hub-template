@@ -38,11 +38,8 @@ begin
   end if;
 
   perform public.notify_administrators(
-    case when v_count = 1
-           then format('Eine Provision wartet seit mehr als %s Tagen auf ein Zahlungsziel', v_reminder_days)
-         else format('%s Provisionen warten seit mehr als %s Tagen auf ein Zahlungsziel', v_count, v_reminder_days)
-    end,
-    '/commission-deals', 'reminder');
+    'paymentDueOverdue', '/commission-deals', 'reminder',
+    p_note_params => jsonb_build_object('count', v_count, 'days', v_reminder_days));
 
   update public.properties
      set payment_due_date_notified_at = now()

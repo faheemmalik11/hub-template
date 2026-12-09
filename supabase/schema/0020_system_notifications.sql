@@ -13,8 +13,14 @@ as $$
    where u.is_active and r.administers;
 $$;
 
+-- p_note_key names a translation template (src/lib/i18n/locales, notifications.sys.*); the sentence
+-- is composed at render time, never here, so an English-UI reader does not get German prose.
+-- p_note_params carries only the dynamic values that template needs. Old rows written before this
+-- carry a plain `note` string instead; the reader handles both, see readPingNote.
+drop function if exists public.send_system_ping(uuid, text, text, text, text);
 create or replace function public.send_system_ping(
-    p_recipient uuid, p_from text, p_note text, p_path text, p_source text)
+    p_recipient uuid, p_from text, p_note_key text, p_path text, p_source text,
+    p_note_params jsonb default '{}'::jsonb)
 returns void
 language sql security definer set search_path to 'public'
 as $$
@@ -22,13 +28,16 @@ as $$
   values ('ping',
           jsonb_build_object(
             'from_name', p_from,
-            'note', p_note,
+            'note_key', p_note_key,
+            'note_params', p_note_params,
             'target', jsonb_build_object('kind', 'page', 'path', p_path)),
           p_recipient, p_source);
 $$;
 
+drop function if exists public.notify_administrators(text, text, text, uuid, text);
 create or replace function public.notify_administrators(
-    p_note text, p_path text, p_source text, p_except uuid default null, p_from text default 'Hub')
+    p_note_key text, p_path text, p_source text, p_except uuid default null, p_from text default 'Hub',
+    p_note_params jsonb default '{}'::jsonb)
 returns integer
 language plpgsql security definer set search_path to 'public'
 as $$
@@ -38,7 +47,7 @@ declare
 begin
   for v_recipient in select public.administrator_ids() loop
     if v_recipient is distinct from p_except then
-      perform public.send_system_ping(v_recipient, p_from, p_note, p_path, p_source);
+      perform public.send_system_ping(v_recipient, p_from, p_note_key, p_path, p_source, p_note_params);
       v_sent := v_sent + 1;
     end if;
   end loop;
@@ -47,9 +56,9 @@ end;
 $$;
 
 revoke execute on function public.administrator_ids() from public, anon, authenticated;
-revoke execute on function public.send_system_ping(uuid, text, text, text, text) from public, anon, authenticated;
-revoke execute on function public.notify_administrators(text, text, text, uuid, text) from public, anon, authenticated;
-grant execute on function public.notify_administrators(text, text, text, uuid, text) to service_role;
+revoke execute on function public.send_system_ping(uuid, text, text, text, text, jsonb) from public, anon, authenticated;
+revoke execute on function public.notify_administrators(text, text, text, uuid, text, jsonb) from public, anon, authenticated;
+grant execute on function public.notify_administrators(text, text, text, uuid, text, jsonb) to service_role;
 
 create or replace function public.notify_deal_status_changed() returns trigger
 language plpgsql security definer set search_path to 'public'
@@ -65,10 +74,12 @@ begin
 
   if new.status = 'ready' then
     perform public.notify_administrators(
-      'Provision zur Freigabe: ' || v_label, '/commission-deals/' || new.id, 'deal', v_actor, v_actor_name);
+      'commissionReadyForApproval', '/commission-deals/' || new.id, 'deal', v_actor, v_actor_name,
+      jsonb_build_object('label', v_label));
   elsif new.status = 'approved' and v_owner is not null and v_owner is distinct from v_actor then
     perform public.send_system_ping(
-      v_owner, v_actor_name, 'Provision freigegeben: ' || v_label, '/commission-deals/' || new.id, 'deal');
+      v_owner, v_actor_name, 'commissionApproved', '/commission-deals/' || new.id, 'deal',
+      jsonb_build_object('label', v_label));
   end if;
   return null;
 end;
@@ -79,6 +90,8 @@ create trigger deals_notify_status_changed after update of status on public.deal
     for each row when (old.status is distinct from new.status)
     execute function public.notify_deal_status_changed();
 
+-- No longer called from a ping (the frontend translates bonus_type directly via brokerBonuses.types);
+-- left in place rather than dropped, in case something else outside this repo still calls it.
 create or replace function public.bonus_type_label(p_type text) returns text
 language sql immutable
 as $$
@@ -98,24 +111,24 @@ as $$
 declare
   v_actor uuid := public.current_app_user_id();
   v_actor_name text;
-  v_what text;
+  v_note_key text;
 begin
   if new.broker_user_id is not distinct from v_actor then
     return null;
   end if;
   select coalesce(name, email) into v_actor_name from public.app_users where id = v_actor;
 
-  v_what := public.bonus_type_label(new.bonus_type) || ', '
-            || replace(to_char(new.amount, 'FM999999990.00'), '.', ',') || ' €';
+  v_note_key := case new.status
+    when 'approved' then 'bonusDecidedApproved'
+    when 'rejected' then 'bonusDecidedRejected'
+    else 'bonusDecidedPaid' end;
   perform public.send_system_ping(
     new.broker_user_id,
     coalesce(v_actor_name, 'Hub'),
-    case new.status
-      when 'approved' then 'Bonus freigegeben: ' || v_what
-      when 'rejected' then 'Bonus abgelehnt: ' || v_what
-                           || coalesce(' (' || nullif(btrim(new.review_note), '') || ')', '')
-      else 'Bonus ausgezahlt: ' || v_what end,
-    '/broker-bonuses', 'bonus');
+    v_note_key,
+    '/broker-bonuses', 'bonus',
+    jsonb_build_object(
+      'type', new.bonus_type, 'amount', new.amount, 'note', nullif(btrim(new.review_note), '')));
   return null;
 end;
 $$;
