@@ -32,7 +32,8 @@ const SIDEBAR_WIDTH_STORAGE_KEY = "sidebar_width";
 function readStoredWidth(): number {
   if (typeof window === "undefined") return SIDEBAR_WIDTH_DEFAULT;
   const stored = Number(window.localStorage.getItem(SIDEBAR_WIDTH_STORAGE_KEY));
-  return Number.isFinite(stored) && stored > 0 ? stored : SIDEBAR_WIDTH_DEFAULT;
+  if (!Number.isFinite(stored) || stored <= 0) return SIDEBAR_WIDTH_DEFAULT;
+  return Math.min(Math.max(stored, SIDEBAR_WIDTH_MIN), window.innerWidth / 2);
 }
 
 type SidebarContextProps = {
