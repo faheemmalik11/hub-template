@@ -1827,7 +1827,7 @@ const en = {
     uploadDocument: "Upload document",
     uploadOutgoingInvoice: "Upload outgoing invoice",
     vatReserve: "Tax reserve",
-    vatRules: "VAT rules & tax reserve",
+    vatRules: "VAT rules",
   },
   documents: {
     upload: {
