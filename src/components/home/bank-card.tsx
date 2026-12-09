@@ -4,6 +4,8 @@ import { CheckCircle2, EyeOff, Landmark, Link2Off, Search } from "lucide-react";
 import { DashboardPanel } from "@/components/dashboard/panel";
 import { CHIP, StatRow } from "@/components/dashboard/stat-tile";
 import { useBankMatchingCounts } from "@/data";
+import { useFeature } from "@/data/use-feature";
+import { PERMISSIONS } from "@/config/permissions";
 import { useTranslation } from "@/lib/i18n";
 
 /**
@@ -13,9 +15,10 @@ import { useTranslation } from "@/lib/i18n";
  */
 export function BankCard() {
   const { t } = useTranslation();
+  const canViewBankTransactions = useFeature(PERMISSIONS.pageBankTransactions);
   const countsQ = useBankMatchingCounts();
 
-  if (countsQ.isError) return null;
+  if (!canViewBankTransactions || countsQ.isError) return null;
 
   const loading = countsQ.isLoading;
   const c = countsQ.data;
