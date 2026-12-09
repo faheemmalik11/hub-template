@@ -18,15 +18,15 @@ import type { NotificationItem, NotificationTone } from "./types";
  */
 const TONE_CHIP: Record<NotificationTone, string> = {
   default: "border-brand-soft bg-brand-wash text-brand-dark hover:border-brand",
-  warn: "border-amber-200 bg-amber-50 text-amber-900 hover:border-amber-300",
-  danger: "border-red-200 bg-red-50 text-red-800 hover:border-red-300",
+  warn: "border-warning/30 bg-warning-soft text-foreground hover:border-warning/50",
+  danger: "border-danger/30 bg-danger-soft text-foreground hover:border-danger/50",
 };
 
 /** Count pill per tone, same palette the bell rows use. */
 const TONE_BADGE: Record<NotificationTone, string> = {
   default: "bg-brand-wash text-brand-dark",
-  warn: "bg-amber-100 text-amber-800",
-  danger: "bg-red-100 text-red-700",
+  warn: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
 };
 
 const TONE_ORDER: Record<NotificationTone, number> = { danger: 0, warn: 1, default: 2 };
@@ -51,8 +51,8 @@ const TONE_ICON: Record<NotificationTone, typeof Info> = {
 
 const TONE_ICON_CLS: Record<NotificationTone, string> = {
   default: "text-brand",
-  warn: "text-amber-600",
-  danger: "text-red-600",
+  warn: "text-warning",
+  danger: "text-danger",
 };
 
 function ToneIcon({

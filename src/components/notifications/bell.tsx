@@ -20,8 +20,8 @@ import type { NotificationItem } from "./types";
  */
 const TONE_CLS: Record<string, string> = {
   default: "bg-brand-wash text-brand-dark",
-  warn: "bg-amber-100 text-amber-800",
-  danger: "bg-red-100 text-red-700",
+  warn: "bg-warning-soft text-warning",
+  danger: "bg-danger-soft text-danger",
 };
 
 export function NotificationBell({

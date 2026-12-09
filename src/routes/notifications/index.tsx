@@ -745,7 +745,7 @@ function SettingsTab() {
                             className={
                               lastRunQ.data.ok
                                 ? "mt-0.5 text-xs text-muted-foreground"
-                                : "mt-0.5 text-xs font-medium text-red-600"
+                                : "mt-0.5 text-xs font-medium text-danger"
                             }
                           >
                             {t(
