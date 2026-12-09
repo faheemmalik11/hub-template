@@ -747,7 +747,7 @@ function IncomingInvoicesPage() {
     ...(documentTypeOptions.length > 0
       ? [
           {
-            key: "belegart",
+            key: "documentType",
             label: t("documents.list.filter.belegart"),
             value: search.documentType,
             options: [
@@ -759,7 +759,7 @@ function IncomingInvoicesPage() {
         ]
       : []),
     {
-      key: "zahlung",
+      key: "payment",
       label: t("documents.list.filter.zahlung"),
       value: search.payment,
       options: [
@@ -828,7 +828,7 @@ function IncomingInvoicesPage() {
       // Recognition traffic light. Its own filter because it is its own axis: the pipeline flags
       // a yellow receipt for a human nod while still leaving status='recognised', so without this
       // there is no way to list the yellow ones at all.
-      key: "ampel",
+      key: "trafficLight",
       label: t("documents.list.filter.ampel"),
       value: search.trafficLight,
       options: [
@@ -846,7 +846,7 @@ function IncomingInvoicesPage() {
     ...(isAdmin
       ? [
           {
-            key: "privatPerson",
+            key: "privateOwner",
             label: t("documents.list.filter.privatPerson"),
             value: search.privateOwner,
             options: [
