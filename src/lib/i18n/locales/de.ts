@@ -1865,7 +1865,7 @@ const de = {
     uploadDocument: "Beleg hochladen",
     uploadOutgoingInvoice: "Ausgangsrechnung hochladen",
     vatReserve: "Steuerrücklage",
-    vatRules: "USt-Regeln & Steuerrücklage",
+    vatRules: "USt-Regeln",
   },
   documents: {
     upload: {
