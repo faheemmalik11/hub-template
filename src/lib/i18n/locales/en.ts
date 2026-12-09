@@ -5355,6 +5355,10 @@ const en = {
       vatHint:
         "VAT applied to the commission. Left blank or unreadable, this is automatically treated as 19%.",
     },
+    autoNote: {
+      crmRatesImported:
+        "Commission rates were taken over from the CRM (gross rates converted to net). Please check them.",
+    },
     review: {
       title: "What still needs to be completed?",
       notBlockingTitle: "Still to complete. This does not block invoicing.",

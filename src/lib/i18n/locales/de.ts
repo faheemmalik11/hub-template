@@ -5547,6 +5547,10 @@ const de = {
       vatHint:
         "Mehrwertsteuer, die auf die Provision aufgeschlagen wird. Leer oder ein ungültiger Wert wird automatisch als 19 % behandelt.",
     },
+    autoNote: {
+      crmRatesImported:
+        "Provisionssätze aus dem CRM übernommen (Bruttosätze auf netto umgerechnet). Bitte prüfen.",
+    },
     review: {
       title: "Was muss noch ausgefüllt werden?",
       notBlockingTitle: "Noch zu ergänzen. Das blockiert die Abrechnung nicht.",
