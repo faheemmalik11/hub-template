@@ -586,8 +586,11 @@ function SettingsTab() {
         </CardHeader>
         <CardContent className="flex flex-1 flex-col">
           <div>
-            {BELL_GROUPS.map((group) => (
-              <div key={group.key}>
+            {BELL_GROUPS.map((group, index) => (
+              <div
+                key={group.key}
+                className={index > 0 ? "mt-2 border-t border-border" : undefined}
+              >
                 <p className="pt-5 pb-1 text-xs font-medium tracking-wide text-muted-foreground uppercase">
                   {t(`settings.bell.gruppe.${group.key}`)}
                 </p>
