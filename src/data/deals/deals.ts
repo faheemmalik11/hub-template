@@ -179,6 +179,25 @@ export function useDeals() {
   });
 }
 
+export function usePeriodCommissionTotal(
+  fromDate: string | null | undefined,
+  toDate: string | null | undefined,
+) {
+  return useQuery({
+    queryKey: queryKeys.deals.periodCommissionTotal(fromDate, toDate),
+    staleTime: STALE,
+    enabled: Boolean(fromDate && toDate),
+    queryFn: async (): Promise<number> => {
+      const { data, error } = await sb.rpc("period_commission_total", {
+        p_from: fromDate,
+        p_to: toDate,
+      });
+      if (error) throw error;
+      return (data as number) ?? 0;
+    },
+  });
+}
+
 export interface DealsListFilter {
   search?: string;
   status?: DealStatus | "";
