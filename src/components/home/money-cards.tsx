@@ -10,11 +10,12 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import { KpiCard } from "@/components/dashboard/kpi-card";
-import { Sparkline } from "@/components/dashboard/sparkline";
+import { TrendChart, type TrendPoint } from "@/components/dashboard/trend-chart";
 import { CHIP } from "@/components/dashboard/stat-tile";
 import type { OverviewPeriod } from "@/components/dashboard/periods";
 import { PeriodPicker, useStoredPeriod } from "@/components/home/period-picker";
 import {
+  formatDayShort,
   formatEUR,
   inDateRange,
   overviewPeriodRange,
@@ -85,7 +86,7 @@ function dailyTrend(
   items: { date: string | null | undefined; amount: number }[],
   fromDate?: string | null,
   toDate?: string | null,
-): number[] {
+): TrendPoint[] {
   if (!fromDate || !toDate) return [];
   const start = Date.parse(`${fromDate}T00:00:00Z`);
   const end = Date.parse(`${toDate}T00:00:00Z`);
@@ -93,16 +94,19 @@ function dailyTrend(
   if (!Number.isFinite(totalDays) || totalDays <= 1) return [];
   const bucketCount = Math.min(60, totalDays);
   const bucketSize = Math.ceil(totalDays / bucketCount);
-  const buckets = new Array(Math.ceil(totalDays / bucketSize)).fill(0);
+  const amounts = new Array(Math.ceil(totalDays / bucketSize)).fill(0);
   for (const item of items) {
     if (!item.date) continue;
     const offset = Math.round(
       (Date.parse(`${item.date.slice(0, 10)}T00:00:00Z`) - start) / 86_400_000,
     );
     if (offset < 0 || offset >= totalDays) continue;
-    buckets[Math.floor(offset / bucketSize)] += item.amount;
+    amounts[Math.floor(offset / bucketSize)] += item.amount;
   }
-  return buckets;
+  return amounts.map((amount, i) => {
+    const bucketDate = new Date(start + i * bucketSize * 86_400_000).toISOString().slice(0, 10);
+    return { label: formatDayShort(bucketDate), amount };
+  });
 }
 
 export function MoneyCards() {
@@ -207,7 +211,7 @@ function MoneyCard({ config }: { config: (typeof CARDS)[number] }) {
           ? commissionQ.isLoading
           : invoicesQ.isLoading;
 
-  const trendValues = useMemo(() => {
+  const trendPoints = useMemo(() => {
     if (config.key === "incoming") {
       return dailyTrend(
         rows.map((r) => ({ date: r.document_date, amount: r.amount_gross ?? 0 })),
@@ -237,11 +241,12 @@ function MoneyCard({ config }: { config: (typeof CARDS)[number] }) {
       loading={loading}
       value={formatEUR(value)}
       trend={
-        trendValues.length >= 2 ? (
-          <Sparkline
-            values={trendValues}
+        trendPoints.length >= 2 ? (
+          <TrendChart
+            data={trendPoints}
+            label={t(`home.money.${config.key}`)}
             color={config.key === "incoming" ? "var(--color-chart-1)" : "var(--color-chart-2)"}
-            className="h-full w-full"
+            formatValue={formatEUR}
           />
         ) : undefined
       }
