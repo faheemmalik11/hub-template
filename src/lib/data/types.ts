@@ -1895,7 +1895,9 @@ export interface Employee {
 }
 
 // Papierkorb (Briefing Screen 18) -- one row per soft-deleted record, from the v_trash view
-// (migration 0047), which normalizes across every trash-eligible table.
+// (migration 0047), which normalizes across every trash-eligible table. `parts` only ever carries
+// the keys documented in 0012_views.sql for that table_name; a document's own duplicate_of* keys
+// are absent unless book-keeping actually flagged it a duplicate of another document.
 export interface TrashRecord {
   table_name: string;
   id: string;
@@ -1903,6 +1905,12 @@ export interface TrashRecord {
   deleted_at: string;
   deleted_by: string | null;
   delete_reason: string | null;
+  parts: {
+    duplicate_of?: string;
+    duplicate_of_issuer?: string;
+    duplicate_of_amount?: number;
+    duplicate_of_date?: string;
+  } | null;
 }
 
 // ---- Manual SEPA payment file (supabase/schema/0024_payment_files.sql) ----

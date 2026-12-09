@@ -55,7 +55,7 @@ import { PAGE_SIZES, TablePagination } from "@/components/data-table/table-pagin
 import { useAuth } from "@/lib/auth";
 import { PERMISSIONS } from "@/config/permissions";
 import { usePurgeRecord, useRestoreRecord, useTrash, useTrashTables } from "@/data";
-import { errorText, formatDateTime } from "@/lib/data/format";
+import { errorText, formatDateTime, formatDate, formatEUR } from "@/lib/data/format";
 import type { TrashRecord } from "@/lib/data/types";
 import { useTranslation } from "@/lib/i18n";
 import { useMemo, useState } from "react";
@@ -490,20 +490,49 @@ function Age({ deletedAt }: { deletedAt: string }) {
  * reading was the one you could not read, and on a touch screen the tooltip cannot be opened at
  * all. The text now wraps to two lines, and anything longer gets an explicit control that opens it
  * in full (ISSUES.md #10).
+ *
+ * A document book-keeping flagged a duplicate carries the original it matched
+ * (`parts.duplicate_of*`, resolved server-side in v_trash) — shown as a second, linked line so a
+ * person can open that original and actually compare before restoring or leaving it retired.
  */
-function ReasonCell({ reason }: { reason: string | null }) {
+function ReasonCell({
+  reason,
+  duplicateOf,
+}: {
+  reason: string | null;
+  duplicateOf?: TrashRecord["parts"];
+}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const text = (reason ?? "").trim();
-  if (!text) return <span className="text-muted-foreground">—</span>;
+  const dup = duplicateOf?.duplicate_of ? duplicateOf : null;
+  if (!text && !dup) return <span className="text-muted-foreground">—</span>;
   const lang = text.length > 80;
   return (
     <div className="max-w-xs">
-      <p
-        className={`whitespace-pre-wrap break-words text-sm text-muted-foreground ${lang ? "line-clamp-2" : ""}`}
-      >
-        {text}
-      </p>
+      {text && (
+        <p
+          className={`whitespace-pre-wrap break-words text-sm text-muted-foreground ${lang ? "line-clamp-2" : ""}`}
+        >
+          {text}
+        </p>
+      )}
+      {dup && (
+        <Link
+          to="/incoming-invoices/$nr"
+          params={{ nr: dup.duplicate_of! }}
+          className="mt-1 block text-xs text-brand hover:underline"
+        >
+          {t("trash.reason.duplicateOf", {
+            issuer: dup.duplicate_of_issuer ?? t("trash.reason.duplicateOfUnknownIssuer"),
+            amount:
+              dup.duplicate_of_amount != null
+                ? formatEUR(dup.duplicate_of_amount)
+                : t("trash.reason.duplicateOfUnknownAmount"),
+            date: dup.duplicate_of_date ? ` (${formatDate(dup.duplicate_of_date)})` : "",
+          })}
+        </Link>
+      )}
       {lang && (
         <>
           <Button
@@ -878,7 +907,7 @@ function TrashRow({
       </TableCell>
       <TableCell className="text-sm text-muted-foreground">{record.deleted_by ?? "—"}</TableCell>
       <TableCell className="text-sm text-muted-foreground">
-        <ReasonCell reason={record.delete_reason} />
+        <ReasonCell reason={record.delete_reason} duplicateOf={record.parts} />
       </TableCell>
       <TableCell>
         <TrashActions record={record} purgeable={purgeable} />
@@ -930,7 +959,7 @@ function TrashCard({
         {record.delete_reason && (
           <div>
             <span className="mr-1">{t("trash.col.reason")}:</span>
-            <ReasonCell reason={record.delete_reason} />
+            <ReasonCell reason={record.delete_reason} duplicateOf={record.parts} />
           </div>
         )}
       </div>

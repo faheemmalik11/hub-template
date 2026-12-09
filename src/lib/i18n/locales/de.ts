@@ -8980,6 +8980,11 @@ const de = {
       someNotPurgeable:
         "Von der Auswahl können {{count}} Datensätze nicht endgültig gelöscht werden; sie bleiben im Papierkorb.",
     },
+    reason: {
+      duplicateOf: "Mögliches Duplikat von: {{issuer}} · {{amount}}{{date}}",
+      duplicateOfUnknownIssuer: "unbekannter Lieferant",
+      duplicateOfUnknownAmount: "unbekannter Betrag",
+    },
     reasonFull: { more: "Ganzen Grund anzeigen", title: "Löschgrund", close: "Schließen" },
     guard: {
       title: "Kein Zugriff auf den Papierkorb",

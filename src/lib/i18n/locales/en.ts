@@ -8607,6 +8607,11 @@ const en = {
       someNotPurgeable:
         "{{count}} of the selected records cannot be permanently deleted; they stay in the trash.",
     },
+    reason: {
+      duplicateOf: "Possible duplicate of: {{issuer}} · {{amount}}{{date}}",
+      duplicateOfUnknownIssuer: "unknown supplier",
+      duplicateOfUnknownAmount: "unknown amount",
+    },
     reasonFull: { more: "Show the full reason", title: "Deletion reason", close: "Close" },
     guard: {
       title: "No access to the trash",
