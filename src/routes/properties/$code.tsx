@@ -62,9 +62,8 @@ function PropertyDetailPage() {
       openNew: (c) => navigate({ to: "/properties", search: { new: c } }),
       discardNewParam: () => navigate({ to: "/properties", search: {}, replace: true }),
       openCompany: (id) => navigate({ to: "/companies/$id", params: { id } }),
-      // Archiving is supported; the review date and the ownership type are not columns here, and
-      // filing_folder is a Dropbox path for the pipeline rather than a link anybody opens. See
-      // the capability table in features/properties/PORTING.md.
+      // Archiving is supported; the review date, ownership type and drive-folder link are not
+      // columns here. See the capability table in features/properties/PORTING.md.
       companies: !crmLed,
       bookedDocuments: !crmLed,
       recordDates: !crmLed,

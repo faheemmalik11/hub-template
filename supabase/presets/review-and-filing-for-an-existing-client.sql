@@ -49,7 +49,6 @@ create table if not exists public.filing_placements (
 );
 
 alter table public.properties
-    add column if not exists filing_folder text,
     add column if not exists source text,
     add column if not exists external_id text;
 

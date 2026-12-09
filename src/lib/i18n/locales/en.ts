@@ -3696,8 +3696,6 @@ const en = {
         area: "Area",
         areaAll: "All areas",
         areaNone: "No area",
-        folder: "Dropbox folder",
-        withoutFolder: "Without folder ({{count}})",
       },
       new: {
         button: "New",
@@ -3762,10 +3760,6 @@ const en = {
         overheadCentreHint:
           "Every invoice of this company booked to overhead costs carries this number. Leave empty if there is none.",
         overheadCentreInvalid: "Please enter a positive whole number.",
-        folder: "Dropbox folder",
-        folderPlaceholder: "No folder chosen",
-        folderHint:
-          "Documents for this company are filed here. Without a folder, nothing is filed.",
         filingSite: "SharePoint site",
         filingRefresh: "Refresh",
         filingLoading: "Loading …",

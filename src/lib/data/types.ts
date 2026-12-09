@@ -141,14 +141,10 @@ export interface Company {
   // Area of responsibility for approval routing (migration 0087) -- NULL if not yet assigned.
   // See ApprovalArea and docs/APPROVAL_ROUTING.md.
   area: ApprovalArea | null;
-  // Dropbox folder this company's documents are filed into (migration 20260831170000). NULL means
-  // not configured; the pipeline files nothing on a guess.
-  filing_folder: string | null;
-  // Where this company's own OUTGOING invoices file to, in SharePoint, separate provider and
-  // root from filing_folder above (Dropbox). driveId!itemId binding, not a typed path, so a
-  // rename in SharePoint doesn't break it; the site is stored alongside since the folder list
-  // can't be reloaded without it, and the path is stored so the screen can show it without
-  // resolving the id (20261207103000).
+  // Where this company's own OUTGOING invoices file to, in SharePoint. driveId!itemId binding,
+  // not a typed path, so a rename in SharePoint doesn't break it; the site is stored alongside
+  // since the folder list can't be reloaded without it, and the path is stored so the screen can
+  // show it without resolving the id (20261207103000).
   outgoing_invoice_filing_site_id: string | null;
   outgoing_invoice_filing_binding: string | null;
   outgoing_invoice_filing_path: string | null;

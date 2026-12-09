@@ -3835,8 +3835,6 @@ const de = {
         area: "Bereich",
         areaAll: "Alle Bereiche",
         areaNone: "Ohne Bereich",
-        folder: "Dropbox-Ordner",
-        withoutFolder: "Ohne Ordner ({{count}})",
       },
       new: {
         button: "Neu",
@@ -3901,10 +3899,6 @@ const de = {
         overheadCentreHint:
           "Diese Nummer tragen alle Belege dieser Gesellschaft, die auf Gemeinkosten gebucht sind. Leer lassen, wenn es keine gibt.",
         overheadCentreInvalid: "Bitte eine positive ganze Zahl eingeben.",
-        folder: "Dropbox-Ordner",
-        folderPlaceholder: "Kein Ordner gewählt",
-        folderHint:
-          "Belege dieser Gesellschaft werden hier abgelegt. Ohne Ordner wird nichts abgelegt.",
         filingSite: "SharePoint-Site",
         filingRefresh: "Aktualisieren",
         filingLoading: "Lädt …",

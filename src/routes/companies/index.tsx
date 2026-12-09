@@ -72,7 +72,6 @@ function CompaniesPage() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>(STATUS_DEFAULT);
   const [area, setArea] = useState<string>(AREA_ALL);
-  const [onlyWithoutFiling, setOnlyWithoutFiling] = useState(false);
 
   const companiesQ = useCompanies({ includeArchived: status !== "aktiv" });
   const totalsQ = useCompanyDocumentTotals();
@@ -89,30 +88,22 @@ function CompaniesPage() {
     [totalsQ.data],
   );
 
-  // How many companies file nowhere. Without a Dropbox folder the pipeline files nothing for them,
-  // and until now that was invisible: no column, no count, no way to work through them.
-  const withoutFilingTotal = useMemo(
-    () => companies.filter((g) => !g.filing_folder?.trim()).length,
-    [companies],
-  );
-
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return companies.filter((g) => {
       if (status === "archived" && !g.deleted_at) return false;
       if (area === AREA_WITHOUT && g.area) return false;
       if (area !== AREA_ALL && area !== AREA_WITHOUT && g.area !== area) return false;
-      if (onlyWithoutFiling && g.filing_folder?.trim()) return false;
       return !q || `${g.code} ${g.name}`.toLowerCase().includes(q);
     });
-  }, [companies, search, status, area, onlyWithoutFiling]);
+  }, [companies, search, status, area]);
 
   const view = useTableView(filtered, {
     // By code, not by last-updated. The code is how everyone here refers to a company, and it is
     // the only column with a stable order people already carry in their heads.
     initialSort: "code",
     initialDir: "asc",
-    resetKey: `${search}|${status}|${area}|${onlyWithoutFiling}`,
+    resetKey: `${search}|${status}|${area}`,
     sortValue: (g, key) => {
       switch (key) {
         case "name":
@@ -170,16 +161,6 @@ function CompaniesPage() {
         { value: AREA_WITHOUT, label: t("companies.list.filter.areaNone") },
       ],
       onChange: setArea,
-    },
-    {
-      kind: "toggle",
-      key: "ohneAblage",
-      fieldLabel: t("companies.list.filter.folder"),
-      // Kept offered even at zero: inside the popover it costs no surface area, and a filter that
-      // appears and disappears is harder to trust than one that comes back empty.
-      label: t("companies.list.filter.withoutFolder", { count: withoutFilingTotal }),
-      value: onlyWithoutFiling,
-      onChange: setOnlyWithoutFiling,
     },
   ];
 
