@@ -22,3 +22,4 @@ never a client's name or data.
 | [2026-11-23](open-items/2026-11-23-bank-sync-still-calls-getbanksapi-directly.md) | ASK | bank-sync itself still calls getBanksapi() directly, not through the resolver | open |
 | [2026-11-23](open-items/2026-11-23-transaction-dedup-now-global-across-accounts.md) | QUESTION | Transaction dedup is now global across accounts instead of per-account | open |
 | [2026-11-30](open-items/2026-11-30-docs-files-still-name-old-source-hub-project-ref.md) | ASK | 8 files under docs/ (now .dev/plans/) still name the old source Hub's project ref in text | open |
+| [2026-12-09](open-items/2026-12-09-invoices-kpis-rpc-still-uses-german-parameter-names.md) | ASK | invoices_kpis RPC still uses German parameter names | new |
