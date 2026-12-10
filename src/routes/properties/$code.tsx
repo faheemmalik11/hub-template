@@ -27,10 +27,12 @@ import { useAuth } from "@/lib/auth";
 import { PERMISSIONS } from "@/config/permissions";
 import { pageTitle } from "@/config/brand";
 import { useTranslation } from "@/lib/i18n";
+import { tabSearch } from "@/lib/use-tab-param";
 
 export const Route = createFileRoute("/properties/$code")({
   head: () => ({ meta: [{ title: pageTitle("Objekt") }] }),
   staticData: { titleKey: "property" },
+  validateSearch: tabSearch,
   component: PropertyDetailPage,
 });
 
@@ -72,6 +74,7 @@ function PropertyDetailPage() {
       archiving: !crmLed,
       ownership: false,
       driveFolder: false,
+      tabs: crmLed,
       assignmentEditor: (property) => (
         <AssignmentEditor
           property={property}

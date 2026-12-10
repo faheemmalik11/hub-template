@@ -106,6 +106,9 @@ export { FactList } from "@/components/records/fact-list";
 export type { Fact } from "@/components/records/fact-list";
 export { SectionSkeleton } from "@/components/records/section-skeleton";
 
+export { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+export { useTabParam, tabSearch } from "@/lib/use-tab-param";
+
 export { FilterPopover } from "@/components/data-table/filter-popover";
 export { FilterPills } from "@/components/data-table/filter-pills";
 export type { FilterField } from "@/components/data-table/filter-fields";

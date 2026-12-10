@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
   Archive,
@@ -74,6 +74,11 @@ import {
   PERIOD_CUSTOM,
   periodArea,
   PeriodPicker,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  useTabParam,
 } from "./adapter";
 import type { Fact } from "./adapter";
 import type { PropertyData, PropertyAssignment, PropertiesConfig } from "./config";
@@ -105,12 +110,20 @@ function oFormFrom(o: PropertyData): OForm {
 }
 
 const PROPERTY_CODE_MAX_LENGTH = 32;
+const PROPERTY_DETAIL_TABS = ["overview", "allFields"] as const;
+type PropertyDetailTab = (typeof PROPERTY_DETAIL_TABS)[number];
 
 export function PropertyDetail({ code, config }: { code: string; config: PropertiesConfig }) {
   const { t } = useTranslation();
   const propertiesQ = useProperties();
   const suppliersQ = useSuppliers();
   const assignment = usePropertyCompanyIndex();
+
+  const [tab, setTab] = useTabParam(PROPERTY_DETAIL_TABS, "overview");
+  const [visitedTabs, setVisitedTabs] = useState<Set<PropertyDetailTab>>(() => new Set([tab]));
+  useEffect(() => {
+    setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
+  }, [tab]);
 
   // Typed as the shared shape, not the Hub's own Objekt: the optional fields below are read
   // through the capability flags, and a Hub whose table lacks a column must still compile.
@@ -388,7 +401,10 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             <SelectableUnit className="font-mono">{code}</SelectableUnit>
             {property?.name ? (
-              <SelectableUnit className="ml-2 font-sans">{property.name}</SelectableUnit>
+              <>
+                {" · "}
+                <SelectableUnit className="font-sans">{property.name}</SelectableUnit>
+              </>
             ) : null}
           </h1>
           {/* Skeleton rather than nothing: an empty chip row on a property that HAS companies is a
@@ -574,11 +590,22 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
           </div>
         )}
 
+      {config.tabs && (
+        <Tabs value={tab} onValueChange={setTab} className="mt-6">
+          <TabsList>
+            <TabsTrigger value="overview">{t("properties.detail.tab.overview")}</TabsTrigger>
+            <TabsTrigger value="allFields">{t("properties.detail.tab.allFields")}</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      )}
       {/* Explicit columns rather than letting a 2-column grid flow: with several cards on the left,
           grid rows would align each one against the invoice list and leave gaps wherever the two
           sides disagree on height. */}
-      <div data-tour="property-detail-content" className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-        <div className="space-y-6">
+      <div
+        data-tour="property-detail-content"
+        className={cn("grid gap-6", config.tabs ? "mt-4" : "mt-6 lg:grid-cols-[1fr_1.1fr]")}
+      >
+        <div className={cn("space-y-6", config.tabs && tab !== "overview" && "hidden")}>
           {propertiesQ.isLoading ? (
             <SectionSkeleton className="h-72" />
           ) : !property ? (
@@ -711,7 +738,7 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
           {config.details?.(code)}
         </div>
 
-        <div className="space-y-6">
+        <div className={cn("space-y-6", config.tabs && tab !== "allFields" && "hidden")}>
           {/* The section is ALWAYS rendered, with its heading, its period picker and its table
               header, even when the property has nothing booked. Replacing the whole block with a
               bare "no invoices" box made the controls disappear along with the rows, so a period

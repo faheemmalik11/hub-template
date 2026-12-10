@@ -5075,6 +5075,10 @@ const de = {
         booked: "Auf dieses Objekt verbucht",
         companies: "Gesellschaften",
       },
+      tab: {
+        overview: "Übersicht",
+        allFields: "Alle Felder",
+      },
       field: {
         code: "Code",
         name: "Name",
