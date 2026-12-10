@@ -11,6 +11,7 @@ const PROPERTY_TYPES = [
   "GARAGE",
   "INVESTMENT",
   "SHORT_TERM_ACCOMODATION",
+  "SPECIAL_PURPOSE",
 ] as const;
 
 const MARKETING_TYPES = ["BUY", "RENT"] as const;

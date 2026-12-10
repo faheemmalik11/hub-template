@@ -5244,6 +5244,7 @@ const de = {
       GARAGE: "Garage/Stellplatz",
       INVESTMENT: "Anlageobjekt",
       SHORT_TERM_ACCOMODATION: "Ferienimmobilie",
+      SPECIAL_PURPOSE: "Sonderimmobilie",
     },
     marketingTypes: {
       BUY: "Kauf",
