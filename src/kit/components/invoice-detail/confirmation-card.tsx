@@ -198,7 +198,7 @@ export function ConfirmationCard({
   return (
     <section
       data-confirmed={showConfirmedLook}
-      className="group rounded-xl border border-amber-300 bg-amber-100 p-5 transition-colors data-[confirmed=true]:border-emerald-300 data-[confirmed=true]:bg-emerald-50/40"
+      className="group rounded-xl border border-amber-300 bg-amber-50/60 p-5 transition-colors data-[confirmed=true]:border-emerald-300 data-[confirmed=true]:bg-emerald-50/40"
     >
       <h2 className="mb-4 flex items-center gap-1.5 text-base font-semibold text-amber-800 group-data-[confirmed=true]:text-emerald-900">
         {showConfirmedLook ? (

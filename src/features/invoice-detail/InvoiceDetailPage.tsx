@@ -3526,7 +3526,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
             )}
 
             {lexofficeReadinessIssues.length > 0 && (
-              <section className="rounded-xl border border-amber-300 bg-amber-100 p-5">
+              <section className="rounded-xl border border-amber-300 bg-amber-50/60 p-5">
                 <h2 className="flex items-center gap-1.5 text-base font-semibold text-amber-800">
                   <AlertTriangle className="size-4 shrink-0" />
                   {t("documents.detail.lexoffice.readiness.title")}
