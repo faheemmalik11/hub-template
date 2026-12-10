@@ -583,3 +583,40 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   the existing `change_history` audit trail (`useUpdateChannel`/`useSaveChannelFolders` had
   imported the helper months ago and never called it) -- the exact kind of unaudited change that
   caused the private-document exposure incident now leaves a trail.
+- Filing-failure card reworked: the raw pipeline reason is no longer shown inline on the document
+  (no engine/developer text on a Hub screen); a link takes a person to the activity log instead,
+  which gained a detail dialog and URL-driven deep links to support it. A real bug found in the
+  process -- a cast inside the log's own search filter is not valid in PostgREST's embedded
+  logic-tree syntax, which broke the Changes tab's search entirely, not just document-id lookups --
+  fixed with a guarded exact match instead.
+- A genuine "Retry filing" action built for incoming documents, scoped to the single-target
+  `channel_root_by_direction_year_and_month` strategy only (the two-target `company_library`
+  strategy would mean re-implementing a second piece of book-keeping's own routing logic here, a
+  real duplication risk, refused deliberately). New edge function
+  (`supabase/functions/incoming-document-filing`), gated behind a new off-by-default permission,
+  client-side feature-gated to match. Any skip or failure reports a plain message; the raw reason
+  never reaches a toast. Live-tested on van Oepen: the "already filed" self-heal path and the
+  "unsupported naming convention" skip path (van Oepen has a custom naming convention configured,
+  so the real upload path is not reachable here by design -- confirmed, not assumed).
+- A filed-success badge added to the document header, same pattern as the existing Lexware "sent"
+  badge -- until now a successful filing was invisible, only a failure ever showed anything.
+- **Real bug found and fixed in the self-service site/folder picker**
+  (`src/components/inbox/filing-destination-section.tsx`): `onSiteChange` discarded the real Graph
+  site id and stored only the URL's hostname, which every SharePoint site on a tenant shares, so
+  picking a different site silently fell back to the tenant's default site instead of the one
+  actually chosen. This meant Fabian/Robin could not actually have self-served the team-site switch
+  today, despite the screen existing and looking connected. Confirmed live by reproducing it against
+  the real new team site, then fixed, merged, pushed to `dev` and `van-oepen`, both origin and the
+  client's own repo.
+- Derisked the pending site switch directly rather than only reasoning about it: pointed the real
+  `hub_upload` destination at a disposable test folder on the real new team site, ran the real
+  book-keeping pipeline against a disposable test document, confirmed via the resulting
+  `document_files.web_url` that it filed correctly on the first try, then fully reverted the live
+  binding and settings back to the original value and cleaned up every other trace. One leftover:
+  a single test file on the new site's own default folder could not be deleted from here (Graph
+  credentials are encrypted, not decryptable without the server-side key) -- harmless, clearly
+  named for deletion by whoever has access.
+- Replied to Fabian, 19:54 (`.dev/client/conversation/2026-12-10-1954-reply.md`): covers all four
+  points of his 10:47 message plus the final-validation flag, states plainly that the filing
+  mechanism itself is proven (including against the real new site, not just reasoned about), and
+  that the one remaining step depends on Robin's folder, not on anything left to build here.

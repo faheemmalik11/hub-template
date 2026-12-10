@@ -109,3 +109,23 @@ quietly fixed and left unmentioned.
 Status: open still -- the mechanism itself is now fully proven, live, through the real pipeline.
 What remains is exactly what Fabian asked for: the same proof, against the real (post-switch)
 destination, once Robin confirms the move.
+
+Found and fixed, same day: the self-service site/folder picker (`src/components/inbox/
+filing-destination-section.tsx`) had a real bug -- its `onSiteChange` discarded the real Graph
+site id and stored only the URL's hostname, which every SharePoint site on this tenant shares, so
+picking a different site silently fell back to the tenant's default site instead. Confirmed live by
+reproducing it, then fixed, merged, pushed. Also derisked the pending site switch directly: pointed
+`hub_upload`'s real destination at a disposable test folder on the real new team site, ran the real
+book-keeping pipeline against a disposable test document, confirmed via `document_files.web_url`
+that it filed correctly into that site on the first try, then fully reverted the live binding and
+cleaned up everything except one leftover test file on the new site's own default folder (could not
+delete it directly -- Graph credentials are encrypted and not decryptable from this side; harmless,
+clearly named for deletion).
+
+Replied to Fabian, 10 Dec 2026 19:54 (see `.dev/client/conversation/2026-12-10-1954-reply.md`):
+covers all four points plus the final-validation flag, stated plainly that the mechanism itself is
+proven (including the live site-switch test above, not just reasoned about), and that the one
+remaining step depends on Robin's folder, not on anything left to build here.
+
+Status: open -- waiting on Robin to move the real folder before the final validation against it can
+run.
