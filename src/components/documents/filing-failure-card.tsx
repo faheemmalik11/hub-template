@@ -41,8 +41,8 @@ function FilingFailureRow({
   const { t } = useTranslation();
 
   return (
-    <div className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-base text-foreground">
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-destructive/10 text-destructive">
+    <div className="flex items-start gap-3 rounded-xl border border-danger/40 bg-danger-soft p-4 text-base text-foreground">
+      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-danger/10 text-danger">
         <AlertTriangle className="size-5" />
       </span>
       <div className="min-w-0 flex-1">
@@ -99,8 +99,8 @@ export function FilingFailureCell({
 
   return (
     <div className="flex w-[280px] items-start gap-2">
-      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
-      <p className="min-w-0 text-sm font-medium text-destructive">
+      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-danger" />
+      <p className="min-w-0 text-sm font-medium text-danger">
         {t("documents.list.filingFailure.notFiled")}
       </p>
     </div>
