@@ -34,6 +34,16 @@ export function useApprovalRulesLabels(): ApprovalRulesLabels {
         onlyMatch: t("approvalRules.lead.test.onlyOne"),
         none: t("approvalRules.lead.test.none"),
         noneWhy: (chain) => t("approvalRules.lead.test.noneWhy", { chain }),
+        winReasonCatchAll: t("approvalRules.lead.test.winReasonCatchAll"),
+        winReasonDimensions: (dimensionNames) =>
+          t("approvalRules.lead.test.winReasonDimensions", { dimensionNames }),
+        winReasonDimensionsWithAmount: (dimensionNames) =>
+          t("approvalRules.lead.test.winReasonDimensionsWithAmount", { dimensionNames }),
+        winReasonAmountThreshold: t("approvalRules.lead.test.winReasonAmountThreshold"),
+        loseReasonDimensions: (dimensionNames) =>
+          t("approvalRules.lead.test.loseReasonDimensions", { dimensionNames }),
+        loseReasonAmountThreshold: t("approvalRules.lead.test.loseReasonAmountThreshold"),
+        loseReasonRecency: t("approvalRules.lead.test.loseReasonRecency"),
       },
       summary: {
         active: (count) => t("approvalRules.lead.overview.active", { count }),
