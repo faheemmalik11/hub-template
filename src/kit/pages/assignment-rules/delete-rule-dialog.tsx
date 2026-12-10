@@ -18,11 +18,13 @@ export function DeleteRuleDialog({
   open,
   onOpenChange,
   labels,
+  isDeleting,
   onConfirm,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   labels: AssignmentRulesLabels;
+  isDeleting?: boolean;
   onConfirm: (reason: string) => void;
 }) {
   const [reason, setReason] = useState("");
@@ -50,13 +52,16 @@ export function DeleteRuleDialog({
           />
         </div>
         <AlertDialogFooter>
-          <AlertDialogCancel>{labels.remove.cancel}</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>{labels.remove.cancel}</AlertDialogCancel>
           <AlertDialogAction
-            disabled={!reason.trim()}
+            disabled={!reason.trim() || isDeleting}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            onClick={() => onConfirm(reason.trim())}
+            onClick={(event) => {
+              event.preventDefault();
+              onConfirm(reason.trim());
+            }}
           >
-            {labels.remove.confirm}
+            {isDeleting ? labels.remove.deleting : labels.remove.confirm}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

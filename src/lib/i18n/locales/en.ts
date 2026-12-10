@@ -7058,6 +7058,7 @@ const en = {
         grund: "Reason for deleting",
         reasonPlaceholder: "Reason",
         confirm: "Delete",
+        deleting: "Deleting …",
         cancel: "Cancel",
       },
       toast: {

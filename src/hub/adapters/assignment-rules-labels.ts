@@ -76,6 +76,7 @@ export function useAssignmentRulesLabels(): AssignmentRulesLabels {
         reason: t("approvalRules.lead.delete.grund"),
         reasonPlaceholder: t("approvalRules.lead.delete.reasonPlaceholder"),
         confirm: t("approvalRules.lead.delete.confirm"),
+        deleting: t("approvalRules.lead.delete.deleting"),
         cancel: t("approvalRules.lead.delete.cancel"),
       },
       tester: {
