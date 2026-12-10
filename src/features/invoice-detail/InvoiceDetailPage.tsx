@@ -3531,15 +3531,18 @@ function DocumentDetail({ doc }: { doc: Document }) {
                   <AlertTriangle className="size-4 shrink-0" />
                   {t("documents.detail.lexoffice.readiness.title")}
                 </h2>
-                <ul className="mt-3 list-disc space-y-2 pl-5 text-sm text-amber-900">
+                <ul className="mt-4 list-disc space-y-2.5 pl-5 text-sm text-amber-900">
                   {lexofficeReadinessIssues.map((issue) => (
-                    <li key={issue.text} className="flex flex-wrap items-center gap-1.5">
+                    <li
+                      key={issue.text}
+                      className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
+                    >
                       <span>{issue.text}</span>
                       {issue.onFix && (
                         <button
                           type="button"
                           onClick={issue.onFix}
-                          className="inline-flex items-center gap-0.5 text-xs font-medium underline-offset-4 hover:underline"
+                          className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-brand-dark underline-offset-4 hover:underline"
                         >
                           {t("documents.detail.review.beheben")}
                           <ArrowRight className="size-3" />
@@ -3548,7 +3551,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                       {issue.linkTo && (
                         <Link
                           to={issue.linkTo}
-                          className="inline-flex items-center gap-0.5 text-xs font-medium underline-offset-4 hover:underline"
+                          className="inline-flex shrink-0 items-center gap-0.5 text-xs font-medium text-brand-dark underline-offset-4 hover:underline"
                         >
                           {t("documents.detail.review.beheben")}
                           <ArrowRight className="size-3" />
