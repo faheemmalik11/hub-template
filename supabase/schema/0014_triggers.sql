@@ -33,6 +33,14 @@ create trigger notification_events_dispatch_now
   for each row
   execute function public.notify_dispatch_now();
 
+-- from 20261208160000_outgoing_invoice_filing_trigger.sql
+drop trigger if exists outgoing_invoice_files_filing_push on public.outgoing_invoice_files;
+create trigger outgoing_invoice_files_filing_push
+  after insert or update of storage_path on public.outgoing_invoice_files
+  for each row
+  when (new.external_id is null)
+  execute function public.outgoing_invoice_filing_push_now();
+
 -- from 20260817150000_property_code_rename_cascade.sql
 drop trigger if exists properties_code_rename_cascade on public.properties;
 create trigger properties_code_rename_cascade
