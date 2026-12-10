@@ -43,7 +43,20 @@ import { useTranslation } from "@/lib/i18n";
 import { pageTitle } from "@/config/brand";
 import type { ProcessingLog } from "@/lib/data/types";
 
+const TABS = ["verarbeitung", "aenderungen"] as const;
+type ActivityLogTab = (typeof TABS)[number];
+
+interface ActivityLogSearch {
+  tab: ActivityLogTab;
+  search: string;
+}
+
 export const Route = createFileRoute("/activity-log/")({
+  validateSearch: (input: Record<string, unknown>): ActivityLogSearch => {
+    const tab = TABS.find((value) => value === input.tab) ?? "verarbeitung";
+    const search = typeof input.search === "string" ? input.search.slice(0, 200) : "";
+    return { tab, search };
+  },
   head: () => ({ meta: [{ title: pageTitle("Protokoll") }] }),
   staticData: { titleKey: "activityLog" },
   component: ActivityLogGuard,
@@ -100,6 +113,9 @@ const STATUS_STYLE: Record<string, string> = {
 
 function ActivityLogPage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { tab, search } = Route.useSearch();
+
   return (
     <div>
       <div data-tour="log-header" className="flex flex-wrap items-end justify-between gap-4">
@@ -114,7 +130,14 @@ function ActivityLogPage() {
           pipeline, while change_history — role changes, restores, purges, deletions with their
           reasons — had no screen anywhere in the app (audit issue #10). Anyone looking for "who
           changed what" arrives here first, so this is where it belongs. */}
-      <Tabs defaultValue="verarbeitung" className="mt-6">
+      {/* tab/search also come from the URL, so an outside link can deep-link into a filtered view. */}
+      <Tabs
+        value={tab}
+        onValueChange={(value) =>
+          void navigate({ to: "/activity-log", search: { tab: value as ActivityLogTab, search } })
+        }
+        className="mt-6"
+      >
         <TabsList data-tour="log-tabs">
           <TabsTrigger value="verarbeitung">{t("activityLog.tabs.processing")}</TabsTrigger>
           <TabsTrigger value="aenderungen">{t("activityLog.tabs.changes")}</TabsTrigger>
@@ -123,7 +146,7 @@ function ActivityLogPage() {
           <ProcessingLogTab />
         </TabsContent>
         <TabsContent value="aenderungen" className="mt-4">
-          <ChangeLogTab />
+          <ChangeLogTab initialSearch={tab === "aenderungen" ? search : ""} />
         </TabsContent>
       </Tabs>
     </div>
@@ -762,12 +785,20 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 // Tab 2 — the change history (audit issue #10)
 // ---------------------------------------------------------------------------------------------
 
-function ChangeLogTab() {
+function ChangeLogTab({ initialSearch = "" }: { initialSearch?: string }) {
   const { t } = useTranslation();
-  const [search, setSearch] = useState("");
-  const [suchTerm, setSuchTerm] = useState("");
+  const [search, setSearch] = useState(initialSearch);
+  const [suchTerm, setSuchTerm] = useState(initialSearch);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
+  /** The entry open in the detail dialog -- same fix as ProcessingLogTab's own DetailDialog. */
+  const [detail, setDetail] = useState<ChangeHistoryEntry | null>(null);
+
+  // Keeps following a changed deep-link search term after the first render, not just on mount.
+  useEffect(() => {
+    setSearch(initialSearch);
+    setSuchTerm(initialSearch);
+  }, [initialSearch]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSuchTerm(search.trim()), 300);
@@ -836,7 +867,7 @@ function ChangeLogTab() {
               </TableHeader>
               <TableBody>
                 {rows.map((r: ChangeHistoryEntry) => (
-                  <TableRow key={r.id}>
+                  <TableRow key={r.id} className="cursor-pointer" onClick={() => setDetail(r)}>
                     <TableCell className="whitespace-nowrap text-sm text-muted-foreground tabular-nums">
                       {formatDateTime(r.at)}
                     </TableCell>
@@ -851,10 +882,7 @@ function ChangeLogTab() {
                     <TableCell className="text-sm text-muted-foreground">
                       {r.table_name ?? "—"}
                     </TableCell>
-                    <TableCell
-                      className="max-w-[360px] truncate text-sm text-muted-foreground"
-                      title={r.text ?? ""}
-                    >
+                    <TableCell className="max-w-[360px] truncate text-sm text-muted-foreground">
                       {r.text ?? "—"}
                     </TableCell>
                   </TableRow>
@@ -872,7 +900,11 @@ function ChangeLogTab() {
 
           <div className="mt-3 space-y-3 sm:hidden">
             {rows.map((r: ChangeHistoryEntry) => (
-              <div key={r.id} className="rounded-xl border border-border bg-card p-4">
+              <div
+                key={r.id}
+                className="cursor-pointer rounded-xl border border-border bg-card p-4"
+                onClick={() => setDetail(r)}
+              >
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 flex-1 text-sm font-medium text-foreground">
                     {r.text ?? "—"}
@@ -909,6 +941,58 @@ function ChangeLogTab() {
           )}
         </>
       )}
+
+      <ChangeDetailDialog entry={detail} onClose={() => setDetail(null)} />
     </div>
+  );
+}
+
+function ChangeDetailDialog({
+  entry,
+  onClose,
+}: {
+  entry: ChangeHistoryEntry | null;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const navigate = useNavigate();
+  if (!entry) return null;
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent className="max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{t("activityLog.changes.detail.title")}</DialogTitle>
+          <DialogDescription>{formatDateTime(entry.at)}</DialogDescription>
+        </DialogHeader>
+
+        <dl className="space-y-4 text-sm">
+          <Field label={t("activityLog.changes.detail.user")}>{entry.actor ?? "—"}</Field>
+          <Field label={t("activityLog.changes.detail.type")}>{entry.type ?? "—"}</Field>
+          <Field label={t("activityLog.changes.detail.table")}>{entry.table_name ?? "—"}</Field>
+          <Field label={t("activityLog.changes.detail.text")}>
+            <span className="break-words">{entry.text ?? "—"}</span>
+          </Field>
+          {entry.table_name === "documents" && entry.record_id && (
+            <Field label={t("activityLog.changes.col.record")}>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  onClose();
+                  navigate({
+                    to: "/incoming-invoices/$nr",
+                    params: { nr: entry.record_id! },
+                  });
+                }}
+              >
+                {t("activityLog.changes.detail.openDocument")}
+              </Button>
+            </Field>
+          )}
+        </dl>
+      </DialogContent>
+    </Dialog>
   );
 }
