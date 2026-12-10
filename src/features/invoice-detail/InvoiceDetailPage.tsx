@@ -148,6 +148,7 @@ import {
   useProcessingLogForDocument,
   useFeature,
   useApprovalSettings,
+  useFilingSuccess,
 } from "@/data";
 import { resolveCostCentre, type CostCentre } from "@/lib/data/cost-centre";
 import {
@@ -546,6 +547,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
   const companiesQ = useCompanies();
   const assignsProperties = useFeature(PERMISSIONS.documentsPropertyAssignment);
   const lexofficeDocumentSyncOn = useFeature(PERMISSIONS.lexofficeDocumentSync);
+  const filingSuccessQ = useFilingSuccess(doc.id);
   // Whichever external bookkeeping system owns payment tracking and the tax-firm handover for
   // this tenant today (only Lexware so far) — add it here with `||`, every check below reads
   // this, none of them read a specific integration's flag directly.
@@ -3233,6 +3235,24 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     </TooltipTrigger>
                     <TooltipContent className="max-w-[18rem]">
                       {t("documents.detail.lexoffice.openInLexware")}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+                {filingSuccessQ.data?.web_url && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <a
+                        href={filingSuccessQ.data.web_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 text-xs font-medium text-brand transition hover:brightness-95"
+                      >
+                        {t("documents.detail.filingFailure.filed")}
+                        <ExternalLink className="size-3" />
+                      </a>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-[18rem]">
+                      {t("documents.detail.filingFailure.openInSharePoint")}
                     </TooltipContent>
                   </Tooltip>
                 )}

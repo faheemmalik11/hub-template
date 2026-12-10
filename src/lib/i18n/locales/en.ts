@@ -2695,6 +2695,8 @@ const en = {
         acknowledgeSuccess: "Marked as resolved.",
         acknowledgeFailed: "Could not be marked: {{error}}",
         viewInLog: "View details in the log",
+        filed: "Filed",
+        openInSharePoint: "Open in SharePoint",
       },
       lexoffice: {
         title: "Lexware",
