@@ -1,6 +1,6 @@
 import type { QueryResult } from "../lib/query-result";
 
-export { ANY_VALUE, DIMENSION_WEIGHT, PINNED_DIMENSION_WEIGHT } from "./rule-scope";
+export { ANY_VALUE, DIMENSION_WEIGHT, PINNED_DIMENSION_WEIGHT } from "./rule-scope.ts";
 export type { DimensionKey, ScopeOption } from "./rule-scope";
 
 import type { DimensionKey, ScopeOption } from "./rule-scope";
