@@ -292,7 +292,7 @@ export function useChangeHistoryPage(filter: { search?: string; page: number; pa
       let query = sb.from(TABLE.changeHistory).select("*", { count: "exact" });
       for (const token of tokens) {
         query = query.or(
-          `actor.ilike.%${token}%,type.ilike.%${token}%,table_name.ilike.%${token}%,text.ilike.%${token}%`,
+          `actor.ilike.%${token}%,type.ilike.%${token}%,table_name.ilike.%${token}%,text.ilike.%${token}%,record_id::text.ilike.%${token}%`,
         );
       }
       const { data, error, count } = await query
