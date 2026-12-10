@@ -5,7 +5,7 @@ this file each session rather than appending to it. Session-by-session history l
 `status/`, one dated file per session, see `status/README.md`, consulted only when searching old
 history. Verify against the actual code before relying on any line here.
 
-Last updated: 2026-12-09. Originally migrated from this worktree's own
+Last updated: 2026-12-10. Originally migrated from this worktree's own
 `planning/communication/sessions/` log on 2026-11-30.
 
 ## Who and what
@@ -555,3 +555,24 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   Still open: the credit-note sequence number (owed by Fabian), commission-category mapping
   (4560 vs 4400, waiting on the bookkeeper), the Hub's own commission-invoice filing path (not
   built), and confirming the SharePoint connection survives `Files.ReadWrite.All` removal.
+
+## Implemented, 10 Dec
+
+- Filing-failure visibility: `filing_failures` table + `mark_sharepoint_filing_failed`/
+  `mark_sharepoint_filing_resolved`/`acknowledge_filing_failure`, built on `dev` (ported from
+  another tenant's own proven implementation after checking all 10 tenants book-keeping knows
+  about, not assumed from this client alone), merged into `van-oepen`. Live-tested directly
+  against van Oepen's real database: forced failure, retry updates the same row rather than
+  duplicating, resolution clears it, an invalid target is rejected, full cleanup confirmed.
+  book-keeping's actual connecting role for this tenant confirmed safely (`postgres`, bypasses
+  grants entirely). Migration history repaired so git and the live database agree. See
+  `.dev/client/plans/features/filing-failure-visibility.md` for the full account.
+  Not yet done: a true end-to-end test through book-keeping's own pipeline run -- deferred to
+  happen together with the site-switch final validation Fabian asked for.
+- `channels.settings`'s filing-related keys marked via schema comment as display-cache-only, not
+  configuration -- resolves the "which table is actually authoritative" confusion that drove
+  several of Fabian's messages this week.
+- Channel filing-destination changes (which site/folder a document gets filed into) now logged to
+  the existing `change_history` audit trail (`useUpdateChannel`/`useSaveChannelFolders` had
+  imported the helper months ago and never called it) -- the exact kind of unaudited change that
+  caused the private-document exposure incident now leaves a trail.
