@@ -54,7 +54,7 @@ function FilingFailureRow({
             to="/activity-log"
             search={{ tab: "aenderungen", search: documentId }}
             target="_blank"
-            className="mt-2 inline-block text-xs text-muted-foreground underline-offset-2 hover:underline"
+            className="mt-2 block w-fit text-xs text-muted-foreground underline-offset-2 hover:underline"
           >
             {t("documents.detail.filingFailure.viewInLog")}
           </Link>

@@ -169,3 +169,10 @@ export function searchTokens(term: string): string[] {
 export function searchWasDropped(term: string): boolean {
   return term.trim().length > 0 && searchTokens(term).length === 0;
 }
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A bare uuid-typed column rejects a non-uuid value outright, so only compare it when this matches. */
+export function isUuid(term: string): boolean {
+  return UUID_PATTERN.test(term);
+}
