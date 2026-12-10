@@ -638,6 +638,20 @@ export interface Document {
   lexoffice_open_amount?: number | null;
 }
 
+// ---- Filing failures (filing_failures, migration 0122) ----
+// An open failure to file a copy of a document into the client's own cloud storage. Written only
+// through mark_sharepoint_filing_failed/mark_sharepoint_filing_resolved (book-keeping's own pipeline)
+// and acknowledge_filing_failure (a person) -- never a direct insert/update from this app.
+export interface FilingFailure {
+  id: string;
+  document_id: string;
+  target: "filed" | "filed_company" | "filed_property";
+  reason: string | null;
+  failed_at: string;
+  acknowledged_at: string | null;
+  acknowledged_by: string | null;
+}
+
 // ---- Open items (view v_open_items, migration 20260819210000) ----
 
 /**
@@ -1268,6 +1282,9 @@ export interface DocumentListRow extends Document {
   // to look. Both false means no bank transaction is linked at all.
   has_suggested_bank_match: boolean;
   has_confirmed_bank_match: boolean;
+  // Embedded filing_failures select (DOCUMENTS_LIST_COLUMNS) -- every row for the document, open
+  // and acknowledged alike; the caller filters to acknowledged_at == null before rendering.
+  filing_failures?: Pick<FilingFailure, "reason" | "acknowledged_at">[] | null;
 }
 
 // All list controls resolved to server-ready values. `von`/`bis` are the beleg_datum

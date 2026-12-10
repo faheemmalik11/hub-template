@@ -150,7 +150,9 @@ create table if not exists public.outgoing_invoice_files (
     external_id text,
     web_url text,
     created_by text,
-    created_at timestamptz not null default now()
+    created_at timestamptz not null default now(),
+    filing_requested_at timestamptz,
+    filing_error text
 );
 
 create table if not exists public.outgoing_invoice_transaction_matches (

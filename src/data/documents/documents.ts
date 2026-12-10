@@ -770,6 +770,10 @@ const DOCUMENTS_LIST_COLUMNS = [
   "private_hold",
   "private_owner_user_id",
   "lexoffice_sync_error",
+  // Embedded, not a plain column -- there is no established pattern in this codebase for filtering
+  // an embedded select to open rows only (acknowledged_at is null), so every filing_failures row for
+  // the document travels and FilingFailureCell's caller filters to the open ones client-side.
+  `filing_failures:${TABLE.filingFailures}(reason, acknowledged_at)`,
 ].join(",");
 
 // Which view a list read should come from.

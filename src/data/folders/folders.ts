@@ -21,6 +21,61 @@ import type { Channel, ChannelFolder, ChannelFolderRole } from "@/lib/data/types
 // Longer than the usual staleTime: a mailbox's folder structure rarely changes within a session.
 const INBOX_FOLDERS_STALE = 5 * 60_000;
 
+/**
+ * A stable, deterministic uuid-shaped value derived from a plain-text key.
+ *
+ * `channels` is keyed on `key text`, and `log_change_history`'s `p_record_id` is a uuid, so a
+ * channel's own key cannot be passed straight through. A fresh `crypto.randomUUID()` per call
+ * would satisfy the type but give the same channel a different id every time it is logged, which
+ * defeats the point: a future per-entity history view needs the same input to always resolve to
+ * the same record_id.
+ */
+async function deterministicUuid(seed: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(seed));
+  const bytes = Array.from(new Uint8Array(digest).slice(0, 16), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  );
+  bytes[6] = ((parseInt(bytes[6], 16) & 0x0f) | 0x50).toString(16).padStart(2, "0");
+  bytes[8] = ((parseInt(bytes[8], 16) & 0x3f) | 0x80).toString(16).padStart(2, "0");
+  const hex = bytes.join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+// Best-effort on purpose, same as every other insertChangeHistory call site in this codebase
+// (see src/data/rules/exclusions.ts's logOposRuleChange): a filing-destination save has already
+// committed by the time this runs, and a logging hiccup must never turn a successful save into a
+// reported failure.
+async function logChannelChange(
+  recordId: string,
+  text: string | null,
+  data: Record<string, unknown> | null,
+) {
+  try {
+    await insertChangeHistory("channels", recordId, "updated", text, data);
+  } catch (e) {
+    console.warn("change_history entry for channel failed", e);
+  }
+}
+
+async function logChannelFolderChange(
+  recordId: string,
+  text: string | null,
+  data: Record<string, unknown> | null,
+) {
+  try {
+    await insertChangeHistory("channel_folders", recordId, "updated", text, data);
+  } catch (e) {
+    console.warn("change_history entry for channel folders failed", e);
+  }
+}
+
+const FILING_FIELD_LABELS: Record<string, string> = {
+  filing_destination: "Ablageziel",
+  filing_account_kind: "Konto-Typ",
+  filing_account: "Ablage-Konto",
+  filing_site_url: "SharePoint-Site",
+};
+
 export function useActorDisplay(email: string | null) {
   return useQuery({
     queryKey: ["actor_display", email],
@@ -86,6 +141,7 @@ export function useUpdateChannel() {
         updated_at: new Date().toISOString(),
       };
       if (args.enabled !== undefined) patch.enabled = args.enabled;
+      let previousSettings: Record<string, unknown> | undefined;
       if (args.settings) {
         const { data: current, error: readError } = await sb
           .from(TABLE.channels)
@@ -93,9 +149,10 @@ export function useUpdateChannel() {
           .eq("key", args.key)
           .maybeSingle();
         if (readError) throw readError;
+        previousSettings = ((current as { settings?: Record<string, unknown> } | null)?.settings ??
+          {}) as Record<string, unknown>;
         patch.settings = {
-          ...(((current as { settings?: Record<string, unknown> } | null)?.settings ??
-            {}) as Record<string, unknown>),
+          ...previousSettings,
           ...args.settings,
         };
       }
@@ -109,6 +166,28 @@ export function useUpdateChannel() {
         throw new Error(
           "Diese Einstellungen dürfen nur Administratoren ändern. Es wurde nichts gespeichert.",
         );
+      }
+
+      if (args.settings && previousSettings) {
+        const changedKeys = Object.keys(args.settings).filter(
+          (key) => previousSettings![key] !== args.settings![key],
+        );
+        if (changedKeys.length > 0) {
+          const vorher: Record<string, unknown> = {};
+          const nachher: Record<string, unknown> = {};
+          for (const key of changedKeys) {
+            vorher[key] = previousSettings[key] ?? null;
+            nachher[key] = args.settings[key];
+          }
+          const text = `Kanal "${args.key}": ${changedKeys
+            .map(
+              (key) =>
+                `${FILING_FIELD_LABELS[key] ?? key} ${vorher[key] ?? "–"} → ${nachher[key] ?? "–"}`,
+            )
+            .join(", ")}`;
+          const recordId = await deterministicUuid(`channel:${args.key}`);
+          await logChannelChange(recordId, text, { vorher, nachher });
+        }
       }
     },
     onSuccess: () => {
@@ -142,11 +221,15 @@ export function useSaveChannelFolders() {
       const actor = await actorEmail();
       const { data: existingRows, error: readError } = await sb
         .from(TABLE.channelFolders)
-        .select("external_id, identity")
+        .select("external_id, identity, display_name")
         .eq("channel_key", args.channelKey)
         .eq("role", args.role);
       if (readError) throw readError;
-      const existing = (existingRows ?? []) as Array<{ external_id: string; identity: string }>;
+      const existing = (existingRows ?? []) as Array<{
+        external_id: string;
+        identity: string;
+        display_name: string | null;
+      }>;
       const identity = existing[0]?.identity ?? "app";
       const have = new Set(existing.map((row) => row.external_id));
       const want = new Set(args.ids);
@@ -163,23 +246,46 @@ export function useSaveChannelFolders() {
       }
 
       const added = args.ids.filter((id) => !have.has(id));
+      let insertedRows: Array<{ id: string; external_id: string }> = [];
       if (added.length > 0) {
-        const { error } = await sb.from(TABLE.channelFolders).insert(
-          added.map((id) => ({
-            channel_key: args.channelKey,
-            identity,
-            role: args.role,
-            external_id: id,
-            display_name: args.names?.[id] ?? null,
-            position: args.ids.indexOf(id),
-            added_at: new Date().toISOString(),
-            added_by: actor,
-          })),
-        );
+        const { data: insertedData, error } = await sb
+          .from(TABLE.channelFolders)
+          .insert(
+            added.map((id) => ({
+              channel_key: args.channelKey,
+              identity,
+              role: args.role,
+              external_id: id,
+              display_name: args.names?.[id] ?? null,
+              position: args.ids.indexOf(id),
+              added_at: new Date().toISOString(),
+              added_by: actor,
+            })),
+          )
+          .select("id, external_id");
         if (error) throw error;
+        insertedRows = (insertedData ?? []) as Array<{ id: string; external_id: string }>;
       }
 
       if (gone.length === 0 && added.length === 0) return;
+
+      const removed = existing.filter((row) => gone.includes(row.external_id));
+      const removedSummary = removed.map((row) => row.display_name ?? row.external_id);
+      const addedSummary = added.map((id) => args.names?.[id] ?? id);
+      const text =
+        `Kanal "${args.channelKey}" (${args.role}): ` +
+        `Ordner entfernt: ${removedSummary.join(", ") || "–"}; ` +
+        `Ordner hinzugefügt: ${addedSummary.join(", ") || "–"}`;
+      const recordId =
+        insertedRows[0]?.id ??
+        (await deterministicUuid(`channel_folder:${args.channelKey}:${args.role}`));
+      await logChannelFolderChange(recordId, text, {
+        vorher: removed.map((row) => ({
+          external_id: row.external_id,
+          display_name: row.display_name,
+        })),
+        nachher: added.map((id) => ({ external_id: id, display_name: args.names?.[id] ?? null })),
+      });
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["channel_folders"] });

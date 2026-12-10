@@ -101,8 +101,9 @@ import {
   BankMatchBadge,
   PaymentBadge,
 } from "@/components/documents/badges";
-import { ErrorState, TableSkeleton } from "@/components/documents/query-states";
+import { FilingFailureCell } from "@/components/documents/filing-failure-card";
 import { LexofficeErrorCell } from "@/components/documents/lexoffice-document-sync-card";
+import { ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { QueueKpiRow } from "@/components/invoice-queue/queue-kpi-row";
 import { NextActionCell } from "@/components/invoice-queue/next-action-cell";
 import { CARD_FILTER_KEYS, QUEUE_CARDS, nextAction } from "@/lib/data/invoice-queue-config";
@@ -1509,7 +1510,15 @@ function IncomingInvoicesPage() {
                             />
                           </TableCell>
                           <TableCell>
-                            {b.lexoffice_sync_error ? (
+                            {(b.filing_failures ?? []).some((f) => f.acknowledged_at == null) ? (
+                              <FilingFailureCell
+                                doc={{
+                                  filing_failures: (b.filing_failures ?? []).filter(
+                                    (f) => f.acknowledged_at == null,
+                                  ),
+                                }}
+                              />
+                            ) : b.lexoffice_sync_error ? (
                               <LexofficeErrorCell doc={b} />
                             ) : (
                               (() => {

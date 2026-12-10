@@ -2583,6 +2583,33 @@ begin
 end;
 $$;
 
+CREATE OR REPLACE FUNCTION public.outgoing_invoice_filing_push_now() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_key text;
+  v_url text;
+begin
+  v_key := public.deployment_secret('service_role_key');
+  v_url := public.deployment_secret('project_url');
+  if v_key is null or v_url is null then
+    return null;
+  end if;
+
+  perform net.http_post(
+    url := rtrim(v_url, '/') || '/functions/v1/outgoing-invoice-filing',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || v_key
+    ),
+    body := jsonb_build_object('outgoing_invoice_id', new.outgoing_invoice_id),
+    timeout_milliseconds := 30000
+  );
+  return null;
+end;
+$$;
+
 CREATE OR REPLACE FUNCTION public.outgoing_invoice_matched_sum(p_outgoing_invoice uuid) RETURNS numeric
     LANGUAGE sql STABLE
     SET search_path TO 'public'
