@@ -2703,7 +2703,7 @@ const en = {
         retrySuccess: "Sent to Lexware.",
         retryFailed: "Could not be sent to Lexware: {{error}}",
         readiness: {
-          title: "Before this can be sent to Lexware",
+          title: "Please fix these before sending to Lexware",
           supplierMissing: "No supplier is set on this document.",
           categoryMissing: "No category is set on this document.",
           categoryNotMapped: 'The category "{{category}}" has no matching Lexware category yet.',

@@ -2803,7 +2803,7 @@ const de = {
         retrySuccess: "An Lexware gesendet.",
         retryFailed: "Konnte nicht an Lexware gesendet werden: {{error}}",
         readiness: {
-          title: "Vor dem Senden an Lexware",
+          title: "Bitte diese Punkte vor dem Senden an Lexware beheben",
           supplierMissing: "Für diesen Beleg ist kein Lieferant eingetragen.",
           categoryMissing: "Für diesen Beleg ist keine Kategorie eingetragen.",
           categoryNotMapped:
