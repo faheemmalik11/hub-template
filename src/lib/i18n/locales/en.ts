@@ -6995,6 +6995,15 @@ const en = {
         onlyOne: "No other rule matches.",
         none: "No rule applies.",
         noneWhy: "The invoice takes the default chain: {{chain}}.",
+        winReasonCatchAll: "Applies to every invoice that no more specific rule picks up first.",
+        winReasonDimensions: "Matches exactly on: {{dimensionNames}}.",
+        winReasonDimensionsWithAmount:
+          "Matches exactly on: {{dimensionNames}}, and the minimum amount.",
+        winReasonAmountThreshold: "Matches because the invoice meets its minimum amount.",
+        loseReasonDimensions: "Loses because the winning rule also matches on: {{dimensionNames}}.",
+        loseReasonAmountThreshold: "Loses because the winning rule has a higher minimum amount.",
+        loseReasonRecency:
+          "Loses only because the winning rule was created more recently; both are otherwise equally specific.",
       },
       overview: {
         active_one: "{{count}} active",

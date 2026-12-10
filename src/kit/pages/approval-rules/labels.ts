@@ -28,6 +28,13 @@ export interface ApprovalRulesLabels {
     onlyMatch: string;
     none: string;
     noneWhy: (chain: string) => string;
+    winReasonCatchAll: string;
+    winReasonDimensions: (dimensionNames: string) => string;
+    winReasonDimensionsWithAmount: (dimensionNames: string) => string;
+    winReasonAmountThreshold: string;
+    loseReasonDimensions: (dimensionNames: string) => string;
+    loseReasonAmountThreshold: string;
+    loseReasonRecency: string;
   };
   summary: {
     active: (count: number) => string;
@@ -134,6 +141,16 @@ export const englishApprovalRulesLabels: ApprovalRulesLabels = {
     onlyMatch: "No other rule matches.",
     none: "No rule applies.",
     noneWhy: (chain) => `The invoice takes the default chain: ${chain}.`,
+    winReasonCatchAll: "Applies to every invoice that no more specific rule picks up first.",
+    winReasonDimensions: (dimensionNames) => `Matches exactly on: ${dimensionNames}.`,
+    winReasonDimensionsWithAmount: (dimensionNames) =>
+      `Matches exactly on: ${dimensionNames}, and the minimum amount.`,
+    winReasonAmountThreshold: "Matches because the invoice meets its minimum amount.",
+    loseReasonDimensions: (dimensionNames) =>
+      `Loses because the winning rule also matches on: ${dimensionNames}.`,
+    loseReasonAmountThreshold: "Loses because the winning rule has a higher minimum amount.",
+    loseReasonRecency:
+      "Loses only because the winning rule was created more recently; both are otherwise equally specific.",
   },
   summary: {
     active: (count) => `${count} active`,

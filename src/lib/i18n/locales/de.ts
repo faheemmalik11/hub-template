@@ -7269,6 +7269,16 @@ const de = {
         onlyOne: "Keine andere Regel passt.",
         none: "Keine Regel trifft zu.",
         noneWhy: "Die Rechnung läuft über die Standard-Kette: {{chain}}.",
+        winReasonCatchAll: "Gilt für jede Rechnung, die keine genauere Regel vorher übernimmt.",
+        winReasonDimensions: "Passt genau auf: {{dimensionNames}}.",
+        winReasonDimensionsWithAmount: "Passt genau auf: {{dimensionNames}} und den Mindestbetrag.",
+        winReasonAmountThreshold: "Passt, weil die Rechnung den Mindestbetrag erreicht.",
+        loseReasonDimensions:
+          "Verliert, weil die gewinnende Regel auch auf {{dimensionNames}} passt.",
+        loseReasonAmountThreshold:
+          "Verliert, weil die gewinnende Regel einen höheren Mindestbetrag hat.",
+        loseReasonRecency:
+          "Verliert nur, weil die gewinnende Regel neuer angelegt wurde; sonst sind beide Regeln gleich genau.",
       },
       overview: {
         active_one: "{{count}} aktiv",
