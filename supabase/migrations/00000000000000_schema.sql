@@ -645,9 +645,7 @@ create table if not exists public.companies (
     name text not null,
     -- Whether this company books on the invoice date or on the payment date.
     booking_basis text not null default 'invoice_date',
-    -- Where a filed copy of this company's documents lands: the path, the provider's own id for
-    -- that folder, and how the two were bound together.
-    filing_folder text,
+    -- The company_library filing-target strategy's own folder binding (filing_targets.py).
     filing_binding text,
     -- What a client calls its parts of the business, if it has any. The names are that client's data.
     area text,
@@ -662,8 +660,7 @@ create table if not exists public.companies (
     delete_reason text,
     constraint companies_booking_basis_known check (booking_basis in ('invoice_date', 'payment_date')),
     constraint companies_overhead_cost_centre_positive
-        check (overhead_cost_centre is null or overhead_cost_centre > 0),
-    constraint companies_filing_folder_shape check (public.is_folder_path(filing_folder))
+        check (overhead_cost_centre is null or overhead_cost_centre > 0)
 );
 
 create index if not exists companies_is_demo_idx on public.companies (demo_owner_user_id) where is_demo;
@@ -675,8 +672,7 @@ create table if not exists public.properties (
     address text,
     -- How VAT is handled for this property, which the rules read when they decide deductibility.
     vat_status text,
-    -- Where a filed copy lands: the path, the provider's own id for that folder, and the binding.
-    filing_folder text,
+    -- The company_library filing-target strategy's own folder binding (filing_targets.py).
     filing_binding text,
     -- A row a person is trying out in practice mode, never a real property. See 0010_access.sql.
     is_demo boolean not null default false,
@@ -712,7 +708,6 @@ create table if not exists public.properties (
     deleted_at timestamptz,
     deleted_by text,
     delete_reason text,
-    constraint properties_filing_folder_shape check (public.is_folder_path(filing_folder)),
     constraint properties_source_external_id unique (source, external_id)
 );
 
@@ -914,8 +909,16 @@ create table if not exists public.entity_aliases (
     deleted_at timestamptz,
     deleted_by text,
     delete_reason text,
-    constraint entity_aliases_type_known check (entity_type in ('company', 'property', 'category')),
-    constraint entity_aliases_alias_not_blank check (btrim(alias) <> '')
+    constraint entity_aliases_type_known
+        check (entity_type in ('company', 'property', 'category', 'private')),
+    constraint entity_aliases_alias_not_blank check (btrim(alias) <> ''),
+    -- A sanity floor only, not the pipeline's own shortest_alias_worth_finding (8): that number
+    -- gates one specific matching path (an alias embedded inside a longer line), which the
+    -- pipeline already enforces itself at matching time regardless of what is stored here. A
+    -- short alias is never unsafe to store -- an exact whole-line match has no length risk at
+    -- all. 200 is an abuse/paste guard only.
+    constraint entity_aliases_alias_length
+        check (char_length(btrim(alias)) between 3 and 200)
 );
 
 create unique index if not exists entity_aliases_unique
@@ -1282,6 +1285,14 @@ create table if not exists public.channels (
     constraint channels_settings_is_object check (jsonb_typeof(settings) = 'object')
 );
 
+comment on column public.channels.settings is
+    'Provider-specific config, free-form per provider -- including filing_destination/'
+    'filing_account/filing_account_kind/filing_site_url, which are a DISPLAY CACHE ONLY so the '
+    'picker UI can redraw a chosen SharePoint site without a live Graph call on every page load. '
+    'book-keeping''s own filing_targets.py::channel_root() never reads this column at all -- the '
+    'real filing destination is channel_folders.external_id (role = ''filed''). Do not treat these '
+    'keys as configuration; they can drift from the real binding if ever written out of step with it.';
+
 -- Which folders this source reads, and which it moves a handled item into. Role says which is which.
 create table if not exists public.channel_folders (
     id uuid primary key default gen_random_uuid(),
@@ -1410,6 +1421,8 @@ create table if not exists public.pipeline_runs (
     notes text[]
 );
 
+create index if not exists pipeline_runs_started_at on public.pipeline_runs (started_at desc);
+
 -- One line per item a run touched, including the ones it decided not to keep, with the reason.
 create table if not exists public.processing_log (
     id uuid primary key default gen_random_uuid(),
@@ -1433,6 +1446,7 @@ create table if not exists public.processing_log (
 
 create index if not exists processing_log_run on public.processing_log (run_id);
 create index if not exists processing_log_document on public.processing_log (document_id);
+create index if not exists processing_log_processed_at on public.processing_log (processed_at desc, id desc);
 
 -- What every model call was for, and what it cost. Priced from a rate somebody entered, never
 -- guessed, so a total can be explained.
@@ -2234,7 +2248,9 @@ create table if not exists public.outgoing_invoice_files (
     external_id text,
     web_url text,
     created_by text,
-    created_at timestamptz not null default now()
+    created_at timestamptz not null default now(),
+    filing_requested_at timestamptz,
+    filing_error text
 );
 
 create table if not exists public.outgoing_invoice_transaction_matches (
@@ -2309,11 +2325,14 @@ create index if not exists notification_events_recipient
 
 create table if not exists public.notification_settings (
     user_id uuid primary key references public.app_users(id) on delete cascade,
-    -- Which events reach the bell, and which reach a digest.
-    bell_events text[] not null default '{}',
-    bell_ack boolean not null default false,
+    -- Which events reach the bell, and which reach a digest: event type -> enabled, read and
+    -- written as a plain object everywhere (the settings form, notify-dispatch), never an array.
+    bell_events jsonb not null default '{}'::jsonb,
+    -- Row key -> the count/timestamp it was last acknowledged at, read and written as a plain
+    -- object everywhere (useNotificationAcks), never a flag.
+    bell_ack jsonb not null default '{}'::jsonb,
     digest_enabled boolean not null default false,
-    digest_events text[] not null default '{}',
+    digest_events jsonb not null default '{}'::jsonb,
     digest_channel text,
     digest_time time,
     timezone text not null default 'UTC',
@@ -3417,7 +3436,10 @@ declare
   v_side text;
   v_due_date date;
 begin
-  select * into v_deal from public.deals where id = p_deal_id and deleted_at is null;
+  -- Locks the row for the rest of this transaction -- a second concurrent call for the same deal
+  -- blocks here until the first call commits, then re-reads the now-'invoiced' status and hits
+  -- the check below itself, instead of both calls racing past it and double-inserting invoices.
+  select * into v_deal from public.deals where id = p_deal_id and deleted_at is null for update;
   if not found then
     raise exception 'create_deal_invoices: deal % not found', p_deal_id;
   end if;
@@ -4466,7 +4488,8 @@ CREATE OR REPLACE FUNCTION public.invoices_kpis(p_q text DEFAULT NULL::text, p_g
     and (p_faellig_von is null or due_date >= p_faellig_von)
     and (p_faellig_bis is null or due_date <= p_faellig_bis)
     and (p_direct_debit is null or public.is_direct_debit(payment_method) = p_direct_debit)
-    and not_relevant_at is null;
+    and not_relevant_at is null
+    and not private_hold;
 $$;
 
 CREATE OR REPLACE FUNCTION public.invoices_search_ids(p_where text DEFAULT NULL::text, p_archived boolean DEFAULT false) RETURNS SETOF uuid
@@ -5484,6 +5507,33 @@ begin
          no_receipt_set_at = now()
    where id = p_transaction_id
      and matching_status <> 'matched';    -- never un-reconcile a matched payment
+end;
+$$;
+
+CREATE OR REPLACE FUNCTION public.outgoing_invoice_filing_push_now() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_key text;
+  v_url text;
+begin
+  v_key := public.deployment_secret('service_role_key');
+  v_url := public.deployment_secret('project_url');
+  if v_key is null or v_url is null then
+    return null;
+  end if;
+
+  perform net.http_post(
+    url := rtrim(v_url, '/') || '/functions/v1/outgoing-invoice-filing',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || v_key
+    ),
+    body := jsonb_build_object('outgoing_invoice_id', new.outgoing_invoice_id),
+    timeout_milliseconds := 30000
+  );
+  return null;
 end;
 $$;
 
@@ -7715,33 +7765,64 @@ having count(*) > 1;
 
 -- Everything soft deleted, in one list, with the parts a screen needs to name each row. The wording
 -- is the app's, which is why this returns values rather than a sentence.
+--
+-- `label` is a real column, not left for the frontend to build from `parts`: every table's own
+-- shape differs (an invoice has an issuer and an amount, a supplier just has a name), and a screen
+-- showing fourteen kinds of record needs one column it can always print without knowing which kind
+-- a given row is.
+--
+-- A document's own `parts.duplicate_of` resolves book-keeping's own duplicate link (written to
+-- `document_history.data->>'duplicate_of'` when the pipeline retires a repeat unseen) to the
+-- original document's own identifying facts, so a screen can name which document a flagged
+-- duplicate matches without a second round trip.
 create or replace view public.v_trash with (security_invoker = true) as
 select 'documents' as table_name, d.id,
+       coalesce(d.issuer, '(' || d.id::text || ')')
+           || case when d.amount_gross is not null
+                   then ' - ' || d.amount_gross::text || ' ' || coalesce(nullif(d.currency, ''), 'EUR')
+                   else '' end as label,
        jsonb_strip_nulls(jsonb_build_object(
            'issuer', nullif(btrim(d.issuer), ''),
            'reference', nullif(btrim(d.invoice_number), ''),
            'date', d.document_date,
            'amount', d.amount_gross,
-           'currency', nullif(d.currency, ''))) as parts,
+           'currency', nullif(d.currency, ''),
+           'duplicate_of', orig.id,
+           'duplicate_of_issuer', orig.issuer,
+           'duplicate_of_amount', orig.amount_gross,
+           'duplicate_of_date', orig.document_date)) as parts,
        d.deleted_at, d.deleted_by, d.delete_reason
-  from public.documents d where d.deleted_at is not null
+  from public.documents d
+  left join lateral (
+      select (h.data ->> 'duplicate_of')::uuid as dup_id
+        from public.document_history h
+       where h.document_id = d.id and h.type = 'loeschung' and h.data ? 'duplicate_of'
+       order by h.created_at desc
+       limit 1
+  ) link on true
+  left join public.documents orig on orig.id = link.dup_id
+ where d.deleted_at is not null
 union all
-select 'suppliers', s.id,
+select 'suppliers', s.id, coalesce(nullif(btrim(s.name), ''), s.id::text),
        jsonb_strip_nulls(jsonb_build_object('name', nullif(btrim(s.name), ''))),
        s.deleted_at, s.deleted_by, s.delete_reason
   from public.suppliers s where s.deleted_at is not null
 union all
 select 'companies', c.id,
+       coalesce(nullif(btrim(c.name), ''), c.id::text)
+           || case when c.code is not null then ' (' || c.code || ')' else '' end,
        jsonb_strip_nulls(jsonb_build_object('name', nullif(btrim(c.name), ''), 'code', c.code)),
        c.deleted_at, c.deleted_by, c.delete_reason
   from public.companies c where c.deleted_at is not null
 union all
 select 'properties', p.id,
+       coalesce(nullif(btrim(p.name), ''), p.id::text)
+           || case when p.code is not null then ' (' || p.code || ')' else '' end,
        jsonb_strip_nulls(jsonb_build_object('name', nullif(btrim(p.name), ''), 'code', p.code)),
        p.deleted_at, p.deleted_by, p.delete_reason
   from public.properties p where p.deleted_at is not null
 union all
-select 'customers', cu.id,
+select 'customers', cu.id, coalesce(nullif(btrim(cu.name), ''), cu.id::text),
        jsonb_strip_nulls(jsonb_build_object('name', nullif(btrim(cu.name), ''))),
        cu.deleted_at, cu.deleted_by, cu.delete_reason
   from public.customers cu where cu.deleted_at is not null;
@@ -8000,6 +8081,14 @@ create trigger notification_events_dispatch_now
   after insert on public.notification_events
   for each row
   execute function public.notify_dispatch_now();
+
+-- from 20261208160000_outgoing_invoice_filing_trigger.sql
+drop trigger if exists outgoing_invoice_files_filing_push on public.outgoing_invoice_files;
+create trigger outgoing_invoice_files_filing_push
+  after insert or update of storage_path on public.outgoing_invoice_files
+  for each row
+  when (new.external_id is null)
+  execute function public.outgoing_invoice_filing_push_now();
 
 -- from 20260817150000_property_code_rename_cascade.sql
 drop trigger if exists properties_code_rename_cascade on public.properties;
@@ -8693,8 +8782,14 @@ as $$
    where u.is_active and r.administers;
 $$;
 
+-- p_note_key names a translation template (src/lib/i18n/locales, notifications.sys.*); the sentence
+-- is composed at render time, never here, so an English-UI reader does not get German prose.
+-- p_note_params carries only the dynamic values that template needs. Old rows written before this
+-- carry a plain `note` string instead; the reader handles both, see readPingNote.
+drop function if exists public.send_system_ping(uuid, text, text, text, text);
 create or replace function public.send_system_ping(
-    p_recipient uuid, p_from text, p_note text, p_path text, p_source text)
+    p_recipient uuid, p_from text, p_note_key text, p_path text, p_source text,
+    p_note_params jsonb default '{}'::jsonb)
 returns void
 language sql security definer set search_path to 'public'
 as $$
@@ -8702,13 +8797,16 @@ as $$
   values ('ping',
           jsonb_build_object(
             'from_name', p_from,
-            'note', p_note,
+            'note_key', p_note_key,
+            'note_params', p_note_params,
             'target', jsonb_build_object('kind', 'page', 'path', p_path)),
           p_recipient, p_source);
 $$;
 
+drop function if exists public.notify_administrators(text, text, text, uuid, text);
 create or replace function public.notify_administrators(
-    p_note text, p_path text, p_source text, p_except uuid default null, p_from text default 'Hub')
+    p_note_key text, p_path text, p_source text, p_except uuid default null, p_from text default 'Hub',
+    p_note_params jsonb default '{}'::jsonb)
 returns integer
 language plpgsql security definer set search_path to 'public'
 as $$
@@ -8718,7 +8816,7 @@ declare
 begin
   for v_recipient in select public.administrator_ids() loop
     if v_recipient is distinct from p_except then
-      perform public.send_system_ping(v_recipient, p_from, p_note, p_path, p_source);
+      perform public.send_system_ping(v_recipient, p_from, p_note_key, p_path, p_source, p_note_params);
       v_sent := v_sent + 1;
     end if;
   end loop;
@@ -8727,9 +8825,9 @@ end;
 $$;
 
 revoke execute on function public.administrator_ids() from public, anon, authenticated;
-revoke execute on function public.send_system_ping(uuid, text, text, text, text) from public, anon, authenticated;
-revoke execute on function public.notify_administrators(text, text, text, uuid, text) from public, anon, authenticated;
-grant execute on function public.notify_administrators(text, text, text, uuid, text) to service_role;
+revoke execute on function public.send_system_ping(uuid, text, text, text, text, jsonb) from public, anon, authenticated;
+revoke execute on function public.notify_administrators(text, text, text, uuid, text, jsonb) from public, anon, authenticated;
+grant execute on function public.notify_administrators(text, text, text, uuid, text, jsonb) to service_role;
 
 create or replace function public.notify_deal_status_changed() returns trigger
 language plpgsql security definer set search_path to 'public'
@@ -8745,10 +8843,12 @@ begin
 
   if new.status = 'ready' then
     perform public.notify_administrators(
-      'Provision zur Freigabe: ' || v_label, '/commission-deals/' || new.id, 'deal', v_actor, v_actor_name);
+      'commissionReadyForApproval', '/commission-deals/' || new.id, 'deal', v_actor, v_actor_name,
+      jsonb_build_object('label', v_label));
   elsif new.status = 'approved' and v_owner is not null and v_owner is distinct from v_actor then
     perform public.send_system_ping(
-      v_owner, v_actor_name, 'Provision freigegeben: ' || v_label, '/commission-deals/' || new.id, 'deal');
+      v_owner, v_actor_name, 'commissionApproved', '/commission-deals/' || new.id, 'deal',
+      jsonb_build_object('label', v_label));
   end if;
   return null;
 end;
@@ -8759,6 +8859,8 @@ create trigger deals_notify_status_changed after update of status on public.deal
     for each row when (old.status is distinct from new.status)
     execute function public.notify_deal_status_changed();
 
+-- No longer called from a ping (the frontend translates bonus_type directly via brokerBonuses.types);
+-- left in place rather than dropped, in case something else outside this repo still calls it.
 create or replace function public.bonus_type_label(p_type text) returns text
 language sql immutable
 as $$
@@ -8778,24 +8880,24 @@ as $$
 declare
   v_actor uuid := public.current_app_user_id();
   v_actor_name text;
-  v_what text;
+  v_note_key text;
 begin
   if new.broker_user_id is not distinct from v_actor then
     return null;
   end if;
   select coalesce(name, email) into v_actor_name from public.app_users where id = v_actor;
 
-  v_what := public.bonus_type_label(new.bonus_type) || ', '
-            || replace(to_char(new.amount, 'FM999999990.00'), '.', ',') || ' €';
+  v_note_key := case new.status
+    when 'approved' then 'bonusDecidedApproved'
+    when 'rejected' then 'bonusDecidedRejected'
+    else 'bonusDecidedPaid' end;
   perform public.send_system_ping(
     new.broker_user_id,
     coalesce(v_actor_name, 'Hub'),
-    case new.status
-      when 'approved' then 'Bonus freigegeben: ' || v_what
-      when 'rejected' then 'Bonus abgelehnt: ' || v_what
-                           || coalesce(' (' || nullif(btrim(new.review_note), '') || ')', '')
-      else 'Bonus ausgezahlt: ' || v_what end,
-    '/broker-bonuses', 'bonus');
+    v_note_key,
+    '/broker-bonuses', 'bonus',
+    jsonb_build_object(
+      'type', new.bonus_type, 'amount', new.amount, 'note', nullif(btrim(new.review_note), '')));
   return null;
 end;
 $$;
@@ -8923,10 +9025,9 @@ language plpgsql security definer set search_path to 'public'
 as $$
 begin
   perform public.notify_administrators(
-    'Neuer Bonus zur Prüfung: ' || public.bonus_type_label(new.bonus_type) || ', '
-      || replace(to_char(new.amount, 'FM999999990.00'), '.', ',') || ' €',
-    '/broker-bonuses', 'bonus', new.broker_user_id,
-    coalesce((select coalesce(name, email) from public.app_users where id = new.broker_user_id), 'Hub'));
+    'bonusSubmitted', '/broker-bonuses', 'bonus', new.broker_user_id,
+    coalesce((select coalesce(name, email) from public.app_users where id = new.broker_user_id), 'Hub'),
+    jsonb_build_object('type', new.bonus_type, 'amount', new.amount));
   return null;
 end;
 $$;
@@ -8947,10 +9048,8 @@ as $$
 begin
   if new.broker_user_id is distinct from public.current_app_user_id() then
     perform public.send_system_ping(
-      new.broker_user_id, 'Hub',
-      'Bonus zur Bestätigung: ' || public.bonus_type_label(new.bonus_type) || ', '
-        || replace(to_char(new.amount, 'FM999999990.00'), '.', ',') || ' €',
-      '/broker-bonuses', 'bonus');
+      new.broker_user_id, 'Hub', 'bonusSuggested', '/broker-bonuses', 'bonus',
+      jsonb_build_object('type', new.bonus_type, 'amount', new.amount));
   end if;
   return null;
 end;
@@ -9029,9 +9128,8 @@ begin
   end if;
 
   perform public.notify_administrators(
-    case when v_count = 1 then 'Eine Provisionsrechnung ist überfällig'
-         else v_count || ' Provisionsrechnungen sind überfällig' end,
-    '/outgoing-invoices', 'payment');
+    'commissionInvoiceOverdue', '/outgoing-invoices', 'payment',
+    p_note_params => jsonb_build_object('count', v_count));
   update public.outgoing_invoices set overdue_notified_at = now() where id = any (v_ids);
   return v_count;
 end;
@@ -9757,10 +9855,9 @@ language plpgsql security definer set search_path to 'public'
 as $$
 begin
   perform public.notify_administrators(
-    'Spende vorgeschlagen: ' || new.organisation || ', '
-      || replace(to_char(new.amount, 'FM999999990.00'), '.', ',') || ' €',
-    '/commission-deals/' || new.deal_id, 'donation', new.created_by,
-    coalesce((select coalesce(name, email) from public.app_users where id = new.created_by), 'Hub'));
+    'donationSuggested', '/commission-deals/' || new.deal_id, 'donation', new.created_by,
+    coalesce((select coalesce(name, email) from public.app_users where id = new.created_by), 'Hub'),
+    jsonb_build_object('organisation', new.organisation, 'amount', new.amount));
   return null;
 end;
 $$;
@@ -9974,10 +10071,9 @@ declare
 begin
   select name into v_referrer_name from public.customers where id = new.referrer_customer_id;
   perform public.notify_administrators(
-    'Tippgeber-Bonus vorgeschlagen: ' || coalesce(v_referrer_name, 'Tippgeber') || ', '
-      || replace(to_char(new.amount, 'FM999999990.00'), '.', ',') || ' €',
-    '/commission-deals/' || new.deal_id, 'referrer_bonus', new.created_by,
-    coalesce((select coalesce(name, email) from public.app_users where id = new.created_by), 'Hub'));
+    'referrerBonusSuggested', '/commission-deals/' || new.deal_id, 'referrer_bonus', new.created_by,
+    coalesce((select coalesce(name, email) from public.app_users where id = new.created_by), 'Hub'),
+    jsonb_build_object('name', v_referrer_name, 'amount', new.amount));
   return null;
 end;
 $$;
@@ -10525,11 +10621,8 @@ begin
   end if;
 
   perform public.notify_administrators(
-    case when v_count = 1
-           then format('Eine Provision wartet seit mehr als %s Tagen auf ein Zahlungsziel', v_reminder_days)
-         else format('%s Provisionen warten seit mehr als %s Tagen auf ein Zahlungsziel', v_count, v_reminder_days)
-    end,
-    '/commission-deals', 'reminder');
+    'paymentDueOverdue', '/commission-deals', 'reminder',
+    p_note_params => jsonb_build_object('count', v_count, 'days', v_reminder_days));
 
   update public.properties
      set payment_due_date_notified_at = now()
@@ -10881,6 +10974,14 @@ begin
   delete from public.deals where id = any (v_demo_deal_ids);
   delete from public.customers where id = any (v_demo_customer_ids);
 
+  -- A deal suggesting a referrer bonus pings every recipient with a link to it. The target is a
+  -- JSON path, not a foreign key, so deleting the deal above leaves that ping pointing at nothing.
+  delete from public.notification_events
+   where type = 'ping'
+     and (payload -> 'target' ->> 'path') = any (
+       select '/commission-deals/' || id::text from unnest(v_demo_deal_ids) as id
+     );
+
   delete from public.manual_bookings mb
    where exists (select 1 from public.properties p where p.id = mb.property_id and p.is_demo and p.created_at < v_cutoff)
       or exists (select 1 from public.companies co where co.id = mb.company_id and co.is_demo and co.created_at < v_cutoff);
@@ -10906,8 +11007,8 @@ exception
   -- A row this can't reach yet fails loudly to an administrator instead of silently every night.
   when others then
     perform public.notify_administrators(
-      'The nightly demo-data cleanup failed: ' || sqlerrm,
-      '/administration', 'purge_stale_demo_data');
+      'demoCleanupFailed', '/administration', 'purge_stale_demo_data',
+      p_note_params => jsonb_build_object('error', sqlerrm));
 end;
 $$;
 
@@ -12005,19 +12106,17 @@ begin
      where d.id = v_deal.id;
 
     update public.deals
-       set note = 'Provisionssätze aus dem CRM übernommen (Bruttosätze auf netto umgerechnet). Bitte prüfen.'
+       set note_key = 'crmRatesImported'
      where id = v_deal.id;
 
     perform public.notify_administrators(
-      'Verkauft im CRM: ' || coalesce(v_deal.property_label, 'Objekt')
-        || '. Die Provision wartet auf Vervollständigung.',
-      '/commission-deals/' || v_deal.id, 'crm', v_deal.acquired_by);
+      'dealSoldInCrm', '/commission-deals/' || v_deal.id, 'crm', v_deal.acquired_by,
+      p_note_params => jsonb_build_object('label', coalesce(v_deal.property_label, 'Objekt')));
     if v_deal.acquired_by is not null then
       perform public.send_system_ping(
-        v_deal.acquired_by, 'Hub',
-        'Verkauft im CRM: ' || coalesce(v_deal.property_label, 'Objekt')
-          || '. Die Provision wartet auf Vervollständigung.',
-        '/commission-deals/' || v_deal.id, 'crm');
+        v_deal.acquired_by, 'Hub', 'dealSoldInCrm',
+        '/commission-deals/' || v_deal.id, 'crm',
+        jsonb_build_object('label', coalesce(v_deal.property_label, 'Objekt')));
     end if;
   end loop;
 
@@ -12128,15 +12227,12 @@ begin
      where id = v_deal.id;
 
     perform public.notify_administrators(
-      'Verkauft im CRM: ' || coalesce(v_deal.property_label, 'Objekt')
-        || '. Die Provision wartet auf Vervollständigung.',
-      '/commission-deals/' || v_deal.id, 'crm', v_deal.acquired_by);
+      'dealSoldInCrm', '/commission-deals/' || v_deal.id, 'crm', v_deal.acquired_by,
+      p_note_params => jsonb_build_object('label', coalesce(v_deal.property_label, 'Objekt')));
     if v_deal.acquired_by is not null then
       perform public.send_system_ping(
-        v_deal.acquired_by, 'Hub',
-        'Verkauft im CRM: ' || coalesce(v_deal.property_label, 'Objekt')
-          || '. Die Provision wartet auf Vervollständigung.',
-        '/commission-deals/' || v_deal.id, 'crm');
+        v_deal.acquired_by, 'Hub', 'dealSoldInCrm', '/commission-deals/' || v_deal.id, 'crm',
+        jsonb_build_object('label', coalesce(v_deal.property_label, 'Objekt')));
     end if;
   end loop;
 
@@ -12724,9 +12820,8 @@ begin
   end if;
 
   perform public.notify_administrators(
-    case when v_count = 1 then 'Bei einem Verkauf fehlen Felder aus PropStack'
-         else 'Bei ' || v_count || ' Verkäufen fehlen Felder aus PropStack' end,
-    '/unmaintained-fields', 'reminder');
+    'unmaintainedCrmFields', '/unmaintained-fields', 'reminder',
+    p_note_params => jsonb_build_object('count', v_count));
 
   update public.deals set crm_fields_notified_at = now() where id = any (v_ids);
 
@@ -14467,6 +14562,8 @@ begin
          purchase_price_due_date = nullif(p_deal->>'purchase_price_due_date', '')::date,
          vat_rate = coalesce((p_deal->>'vat_rate')::numeric, 19),
          note = nullif(p_deal->>'note', ''),
+         note_key = nullif(p_deal->>'note_key', ''),
+         note_params = coalesce(p_deal->'note_params', '{}'::jsonb),
          acquired_by = nullif(p_deal->>'acquired_by', '')::uuid,
          handled_by = nullif(p_deal->>'handled_by', '')::uuid,
          own_lead = coalesce((p_deal->>'own_lead')::boolean, false),
@@ -15084,3 +15181,530 @@ alter table public.companies
 
 alter table public.companies
     add column if not exists outgoing_invoice_filing_path text;
+
+-- ===================================================================== 0112_category_account_mapping_confirmed.sql
+
+-- A row looking filled in is not the same as a bookkeeper having actually agreed to it -- several
+-- rows already carry a best-effort guess in `note` with nothing structured saying so, and the
+-- commission-revenue mapping (4560) looked settled until the client flagged it was not. Null on
+-- every existing row on purpose, including 4560: nothing in this table has actually been confirmed
+-- yet, confirmed is not a synonym for exists.
+alter table public.category_account_mapping
+    add column if not exists confirmed_at timestamptz;
+
+alter table public.category_account_mapping
+    add column if not exists confirmed_by text;
+
+-- ===================================================================== 0113_outgoing_invoice_filing_site_name.sql
+
+-- Same reason as outgoing_invoice_filing_path (0111): the screen shows the connected site's name
+-- and a link to it without resolving the id again on every read.
+alter table public.companies
+    add column if not exists outgoing_invoice_filing_site_name text;
+
+alter table public.companies
+    add column if not exists outgoing_invoice_filing_site_url text;
+
+-- ===================================================================== 0114_referrer_credit_note_amount_is_net.sql
+
+-- 0110 treated the configured bonus_settings tier amount as gross and backed the net amount out
+-- of it, which silently cut a VAT-registered referrer's payout by the VAT rate versus a private
+-- referrer paid the same tier for the same work -- nobody decided that. Fabian confirmed the
+-- tier amount is net; VAT is added on top to reach the gross total, same convention as
+-- grossFromNetCents in src/kit/lib/commission/calculate.ts. Only the compliant-document branch's
+-- VAT math changes here; the flat "no other turnover" branch and every validation stay as they are.
+
+begin;
+
+create or replace function public.create_referrer_credit_note(p_bonus_id uuid)
+    returns public.outgoing_invoices
+    language plpgsql security invoker
+    set search_path to 'public'
+    as $$
+declare
+  v_bonus public.deal_referrer_bonuses;
+  v_deal public.deals;
+  v_referrer public.customers;
+  v_company public.companies;
+  v_vat_rate numeric(5, 2);
+  v_amount_net numeric(14, 2);
+  v_amount_gross numeric(14, 2);
+  v_invoice_number text;
+  v_line_items jsonb;
+  v_invoice public.outgoing_invoices;
+begin
+  select * into v_bonus from public.deal_referrer_bonuses where id = p_bonus_id;
+  if not found then
+    raise exception 'create_referrer_credit_note: bonus % not found', p_bonus_id;
+  end if;
+  if v_bonus.status <> 'paid' then
+    raise exception 'create_referrer_credit_note: bonus % is not paid', p_bonus_id
+      using errcode = 'check_violation';
+  end if;
+  if v_bonus.has_other_business_turnover is null then
+    raise exception 'create_referrer_credit_note: bonus % has not answered the turnover question yet',
+      p_bonus_id using errcode = 'check_violation';
+  end if;
+  if exists (
+    select 1 from public.outgoing_invoices
+     where deal_id = v_bonus.deal_id and kind = 'referral_credit' and deleted_at is null
+  ) then
+    raise exception 'create_referrer_credit_note: a credit note already exists for deal %',
+      v_bonus.deal_id using errcode = 'unique_violation';
+  end if;
+
+  select * into v_deal from public.deals where id = v_bonus.deal_id and deleted_at is null;
+  if not found then
+    raise exception 'create_referrer_credit_note: deal % not found', v_bonus.deal_id;
+  end if;
+
+  if not v_bonus.has_other_business_turnover then
+    insert into public.outgoing_invoices (
+      company_id, customer_id, kind, deal_id,
+      status, invoice_date, amount_net, amount_gross
+    ) values (
+      v_deal.company_id, v_bonus.referrer_customer_id, 'referral_credit', v_bonus.deal_id,
+      'draft', coalesce(v_bonus.paid_at::date, current_date), v_bonus.amount, v_bonus.amount
+    )
+    returning * into v_invoice;
+
+    return v_invoice;
+  end if;
+
+  select * into v_referrer from public.customers where id = v_bonus.referrer_customer_id;
+  if v_referrer.tax_number is null and v_referrer.vat_id is null then
+    raise exception
+      'create_referrer_credit_note: referrer % has no tax number or VAT ID on file, required for a compliant credit note',
+      v_bonus.referrer_customer_id using errcode = 'check_violation';
+  end if;
+
+  select * into v_company from public.companies where id = v_deal.company_id;
+  if v_company.address_street is null or v_company.address_zip is null
+     or v_company.address_city is null then
+    raise exception
+      'create_referrer_credit_note: company % has no address on file, required for a compliant credit note',
+      v_deal.company_id using errcode = 'check_violation';
+  end if;
+
+  select default_vat_rate into v_vat_rate from public.invoice_settings;
+  v_amount_net := v_bonus.amount;
+  v_amount_gross := round(v_amount_net * (1 + v_vat_rate / 100), 2);
+  v_invoice_number := 'GS-' || to_char(current_date, 'YYYY') || '-'
+    || lpad(nextval('public.referrer_credit_note_number_seq')::text, 5, '0');
+
+  v_line_items := jsonb_build_array(jsonb_build_object(
+    'description', 'Gutschrift: Tippgeber-Provision',
+    'quantity', 1,
+    'unit_name', 'Pauschal',
+    'service_date', v_bonus.earned_on,
+    'amount_net', v_amount_net,
+    'vat_rate', v_vat_rate,
+    'amount_gross', v_amount_gross
+  ));
+
+  insert into public.outgoing_invoices (
+    company_id, customer_id, kind, deal_id,
+    status, invoice_date, invoice_number, amount_net, amount_gross, line_items
+  ) values (
+    v_deal.company_id, v_bonus.referrer_customer_id, 'referral_credit', v_bonus.deal_id,
+    'draft', coalesce(v_bonus.paid_at::date, current_date), v_invoice_number,
+    v_amount_net, v_amount_gross, v_line_items
+  )
+  returning * into v_invoice;
+
+  return v_invoice;
+end;
+$$;
+
+revoke execute on function public.create_referrer_credit_note(uuid) from public, anon;
+grant execute on function public.create_referrer_credit_note(uuid) to authenticated;
+
+commit;
+
+-- ===================================================================== 0115_entity_aliases_private_type.sql
+
+-- entity_aliases.entity_type never allowed 'private' -- the private-person alias type the
+-- book-keeping pipeline's own resolver already looks for (assignment_resolver.py), to
+-- automatically private_hold a document addressed to someone personally instead of the
+-- company. Confirmed live: any insert with entity_type 'private' or 'privat' was rejected by
+-- this constraint outright, so the automatic privacy check has never been configurable for a
+-- client on this schema. Widened to allow it; nothing else about the constraint changes.
+
+begin;
+
+alter table public.entity_aliases
+    drop constraint entity_aliases_type_known,
+    add constraint entity_aliases_type_known
+        check (entity_type in ('company', 'property', 'category', 'private'));
+
+commit;
+
+-- ===================================================================== 0116_entity_aliases_alias_length.sql
+
+-- 8 is the pipeline's own free-text matching floor (book-keeping's own
+-- NameMatching.min_text_alias_length) -- an alias shorter than that risks matching inside an
+-- unrelated word on a real document, the same reason that config exists. 200 is an abuse/paste
+-- guard only. NOT VALID: this only gates new rows -- an existing row on some other client's data
+-- that happens to be shorter must never be broken by a template fix made here, on a database this
+-- migration never saw.
+
+begin;
+
+alter table public.entity_aliases
+    drop constraint entity_aliases_alias_length,
+    add constraint entity_aliases_alias_length
+        check (char_length(btrim(alias)) between 8 and 200) not valid;
+
+commit;
+
+-- ===================================================================== 0117_entity_aliases_alias_length_three.sql
+
+-- 0116 set this floor to 8, citing the pipeline's own min_text_alias_length -- the wrong config to
+-- cite. That number only governs a separate, loose free-text property scan, not alias matching.
+-- The matching path this UI actually feeds has no length risk worth a floor this high: an exact
+-- whole-line match carries no risk at all, and the one path that does have a risk (an alias found
+-- embedded inside a longer line) is already gated by the pipeline's own shortest_alias_worth_finding
+-- at matching time, regardless of what is stored here. 3 is a sanity floor only. 200 is unchanged.
+-- Already-applied, so this is a new constraint rather than an edit to 0116's.
+
+begin;
+
+alter table public.entity_aliases
+    drop constraint entity_aliases_alias_length;
+
+alter table public.entity_aliases
+    add constraint entity_aliases_alias_length
+        check (char_length(btrim(alias)) between 3 and 200) not valid;
+
+commit;
+
+-- ===================================================================== 0118_companies_address_country_code_format.sql
+
+-- companies.address_country_code (added by 0109) was a free-text field with no shape check --
+-- the company edit form now only offers a real ISO 3166-1 alpha-2 picker, so this constraint is
+-- the backend half of that fix: nothing other than a 2-letter uppercase code can land here,
+-- whichever path writes it. NOT VALID: must not retroactively break an existing row on any other
+-- client's data this migration never saw.
+
+begin;
+
+alter table public.companies
+    add constraint companies_address_country_code_format
+        check (address_country_code is null or address_country_code ~ '^[A-Z]{2}$') not valid;
+
+commit;
+
+-- ===================================================================== 0119_create_deal_invoices_atomic_approval_check.sql
+
+-- create_deal_invoices read the deal's status, inserted its invoices, then updated the status --
+-- three separate steps with no lock between the read and the write. Two near-simultaneous calls
+-- for the SAME deal (two tabs, or a client retry racing the original click) could both read
+-- "approved" before either committed, both insert a full set of commission invoices, and both get
+-- auto-pushed to Lexware: two real, valid duplicate invoices for one commission, nothing to catch
+-- it after the fact. `for update` on the initial select locks that one row for the rest of this
+-- transaction -- a second concurrent call blocks on the same select until the first call commits,
+-- then re-reads the now-'invoiced' status and hits the existing "is not approved" check itself.
+-- One extra clause, no restructuring, locks nothing beyond the single row actually at risk.
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.create_deal_invoices(p_deal_id uuid, p_invoices jsonb)
+    RETURNS SETOF public.outgoing_invoices
+    LANGUAGE plpgsql SECURITY INVOKER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_deal public.deals;
+  v_invoice_date date;
+  v_property_due_date date;
+  v_buyer_payment_term_days integer;
+  v_item jsonb;
+  v_side text;
+  v_due_date date;
+begin
+  select * into v_deal from public.deals where id = p_deal_id and deleted_at is null for update;
+  if not found then
+    raise exception 'create_deal_invoices: deal % not found', p_deal_id;
+  end if;
+  if v_deal.status <> 'approved' then
+    raise exception 'create_deal_invoices: deal % is not approved', p_deal_id
+      using errcode = 'check_violation';
+  end if;
+
+  select p.payment_due_date into v_property_due_date
+    from public.properties p where p.id = v_deal.property_id;
+
+  select buyer_payment_term_days into v_buyer_payment_term_days
+    from public.invoice_settings where id = true;
+
+  v_invoice_date := coalesce(v_deal.notarised_on, current_date);
+
+  for v_item in select * from jsonb_array_elements(p_invoices) loop
+    select ds.side into v_side
+      from public.deal_parties dp
+      join public.deal_sides ds on ds.id = dp.deal_side_id
+      where dp.id = (v_item ->> 'deal_party_id')::uuid;
+
+    v_due_date := case
+      when v_side = 'buyer' and v_buyer_payment_term_days is not null
+        then v_invoice_date + v_buyer_payment_term_days
+      else v_property_due_date
+    end;
+
+    insert into public.outgoing_invoices (
+      company_id, customer_id, deal_party_id, kind, deal_id,
+      status, invoice_date, due_date, amount_net, amount_gross
+    ) values (
+      v_deal.company_id,
+      (v_item ->> 'customer_id')::uuid,
+      (v_item ->> 'deal_party_id')::uuid,
+      'commission',
+      p_deal_id,
+      'draft',
+      v_invoice_date,
+      v_due_date,
+      (v_item ->> 'amount_net')::numeric,
+      (v_item ->> 'amount_gross')::numeric
+    );
+  end loop;
+
+  update public.deals set status = 'invoiced' where id = p_deal_id;
+
+  return query select * from public.outgoing_invoices
+    where deal_id = p_deal_id and kind = 'commission';
+end;
+$$;
+
+REVOKE ALL ON FUNCTION public.create_deal_invoices(uuid, jsonb) FROM public, anon;
+GRANT EXECUTE ON FUNCTION public.create_deal_invoices(uuid, jsonb) TO authenticated;
+
+commit;
+
+-- ===================================================================== 0120_period_commission_total.sql
+
+-- Same commission math as agent_commission_report (0049), parameterised by an arbitrary range
+-- instead of its fixed year-to-date window.
+
+begin;
+
+create or replace function public.period_commission_total(p_from date, p_to date) returns numeric
+language sql stable
+set search_path to 'public'
+as $$
+  select coalesce(sum(
+    case
+      when s.fee_kind = 'percent' and s.fee_net_rate is not null and d.purchase_price is not null
+        then d.purchase_price * s.fee_net_rate / 100
+      when s.fee_kind = 'fixed' then s.fee_net_amount
+      else 0
+    end
+  ), 0)
+  from public.deals d
+  join public.deal_sides s on s.deal_id = d.id
+  where d.deleted_at is null
+    and d.status not in ('cancelled', 'settled')
+    and d.notarised_on between p_from and p_to;
+$$;
+
+revoke all on function public.period_commission_total(date, date) from public, anon;
+grant execute on function public.period_commission_total(date, date) to authenticated;
+
+commit;
+
+-- ===================================================================== 0121_deal_note_translated.sql
+
+-- The CRM-import note (create_deals_for_sold_properties, 0062_became_sold_at_berlin_date.sql)
+-- composed its one sentence in German at the SQL call site, the same bug already fixed for system
+-- pings (0020_system_notifications.sql): an English-UI reader always saw German prose. Unlike a
+-- ping, this note sits in deals.note, a field a person can also type their own text into, so the
+-- fix has to tell "still the auto-generated hint" apart from "someone wrote their own note" --
+-- note_key carries the hint only until the note is actually edited; save_deal (0103) clears it the
+-- moment note itself is written.
+
+begin;
+
+alter table public.deals
+    add column if not exists note_key text,
+    add column if not exists note_params jsonb not null default '{}'::jsonb;
+
+comment on column public.deals.note_key is
+    'Set by an automated writer (e.g. the CRM import) instead of note, so the hint renders in the '
+    'viewer''s own language. Cleared the moment a person edits the note field.';
+
+commit;
+
+-- ===================================================================== 0122_filing_failures.sql
+
+begin;
+
+do $$
+begin
+  if to_regclass('public.documents') is null then
+    raise exception '0122_filing_failures preconditions failed: table public.documents is missing';
+  end if;
+end $$;
+
+-- A copy that failed to file has no visible record anywhere today: book-keeping already calls
+-- mark_sharepoint_filing_failed/mark_sharepoint_filing_resolved after every attempt, wrapped so a
+-- tenant database missing them is a silent no-op -- a filing that keeps failing has looked
+-- identical to one nobody has gotten to yet, on every invoice-shape tenant checked.
+--
+-- `target` is not assumed single-valued: book-keeping's own company_library filing-target strategy
+-- can resolve one document to two independent targets (`filed_company`/`filed_property`,
+-- filing_targets.py's own `purpose` values, matching document_files.role), either of which can fail
+-- while the other succeeds -- a single column could not represent that. `filed` covers every
+-- channel_root-family strategy, where there is only ever one target.
+create table if not exists public.filing_failures (
+    id uuid primary key default gen_random_uuid(),
+    document_id uuid not null references public.documents(id) on delete cascade,
+    target text not null check (target in ('filed', 'filed_company', 'filed_property')),
+    reason text not null,
+    failed_at timestamptz not null default now(),
+    acknowledged_at timestamptz,
+    acknowledged_by text
+);
+
+comment on table public.filing_failures is
+    'Open filing failures per document and target. Written only through '
+    'mark_sharepoint_filing_failed/mark_sharepoint_filing_resolved (the pipeline) and '
+    'acknowledge_filing_failure (a person), never a direct insert/update.';
+comment on column public.filing_failures.reason is
+    'The pipeline''s own failure message, verbatim -- not summarised.';
+comment on column public.filing_failures.target is
+    'Which copy failed: filed (the single-target channel_root family), or filed_company/'
+    'filed_property (the two-target company_library strategy), matching document_files.role.';
+
+-- At most one OPEN failure per (document, target): a retry that fails again updates the same row
+-- rather than piling up duplicates.
+create unique index if not exists filing_failures_open_idx
+    on public.filing_failures (document_id, target)
+    where acknowledged_at is null;
+
+create index if not exists filing_failures_open_list_idx
+    on public.filing_failures (failed_at desc)
+    where acknowledged_at is null;
+
+alter table public.filing_failures enable row level security;
+
+drop policy if exists "filing_failures_select" on public.filing_failures;
+create policy "filing_failures_select" on public.filing_failures
+    for select to authenticated using (public.has_permission('documents.read'));
+-- No insert/update/delete policy for `authenticated` -- written only through the functions below.
+
+-- ---------------------------------------------------------------------------
+-- Marking a failure. Upserts the open row for (document, target) so a repeat failure on retry
+-- refreshes the reason/timestamp instead of duplicating. Called by book-keeping directly (its own
+-- Postgres connection, not through PostgREST), so granted to the role that connection actually
+-- uses -- confirm this against a live tenant before relying on it, not assumed from the grant alone.
+-- `p_`-prefixed parameters on purpose: a bare name matching a column of the same name is an
+-- ambiguous reference inside the function body, not just a style choice.
+-- ---------------------------------------------------------------------------
+create or replace function public.mark_sharepoint_filing_failed(
+    p_document_id uuid,
+    p_target text,
+    p_reason text
+)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+    if p_target not in ('filed', 'filed_company', 'filed_property') then
+        raise exception 'mark_sharepoint_filing_failed: unknown target %', p_target;
+    end if;
+
+    update public.filing_failures
+       set reason = nullif(btrim(coalesce(p_reason, '')), ''),
+           failed_at = now()
+     where document_id = p_document_id
+       and target = p_target
+       and acknowledged_at is null;
+
+    if not found then
+        insert into public.filing_failures (document_id, target, reason)
+        values (p_document_id, p_target, nullif(btrim(coalesce(p_reason, '')), ''));
+    end if;
+end;
+$$;
+
+revoke all on function public.mark_sharepoint_filing_failed(uuid, text, text) from public;
+grant execute on function public.mark_sharepoint_filing_failed(uuid, text, text)
+    to service_role, authenticator, postgres;
+
+-- ---------------------------------------------------------------------------
+-- Marking a retry as fixed. The pipeline calls this the moment a target it previously failed
+-- succeeds, so a transient failure clears itself without waiting for a person.
+-- ---------------------------------------------------------------------------
+create or replace function public.mark_sharepoint_filing_resolved(
+    p_document_id uuid,
+    p_target text
+)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+begin
+    update public.filing_failures
+       set acknowledged_at = now(),
+           acknowledged_by = 'pipeline (resolved on retry)'
+     where document_id = p_document_id
+       and target = p_target
+       and acknowledged_at is null;
+end;
+$$;
+
+revoke all on function public.mark_sharepoint_filing_resolved(uuid, text) from public;
+grant execute on function public.mark_sharepoint_filing_resolved(uuid, text)
+    to service_role, authenticator, postgres;
+
+-- ---------------------------------------------------------------------------
+-- Acknowledging one by hand: hides a failure from the screen deliberately, without deleting it.
+-- ---------------------------------------------------------------------------
+create or replace function public.acknowledge_filing_failure(
+    p_failure_id uuid
+)
+returns void
+language plpgsql security definer set search_path = public
+as $$
+declare
+    v_actor text := coalesce(nullif(auth.jwt() ->> 'email', ''), 'hub');
+begin
+    if not public.has_permission('documents.write') then
+        raise exception 'acknowledge_filing_failure: permission denied';
+    end if;
+
+    update public.filing_failures
+       set acknowledged_at = now(),
+           acknowledged_by = v_actor
+     where id = p_failure_id
+       and acknowledged_at is null;
+end;
+$$;
+
+revoke all on function public.acknowledge_filing_failure(uuid) from public;
+grant execute on function public.acknowledge_filing_failure(uuid) to authenticated;
+
+commit;
+
+-- ---------------------------------------------------------------------------
+-- Self-check
+-- ---------------------------------------------------------------------------
+do $$
+declare
+    v_missing text[] := '{}';
+begin
+    if to_regclass('public.filing_failures') is null then
+        v_missing := v_missing || 'filing_failures table';
+    end if;
+    if to_regprocedure('public.mark_sharepoint_filing_failed(uuid, text, text)') is null then
+        v_missing := v_missing || 'mark_sharepoint_filing_failed';
+    end if;
+    if to_regprocedure('public.mark_sharepoint_filing_resolved(uuid, text)') is null then
+        v_missing := v_missing || 'mark_sharepoint_filing_resolved';
+    end if;
+    if to_regprocedure('public.acknowledge_filing_failure(uuid)') is null then
+        v_missing := v_missing || 'acknowledge_filing_failure';
+    end if;
+    if array_length(v_missing, 1) is not null then
+        raise exception '0122_filing_failures self-check FAILED, missing: %', array_to_string(v_missing, ', ');
+    end if;
+    raise notice '0122_filing_failures ok: table and all three functions in place';
+end $$;
