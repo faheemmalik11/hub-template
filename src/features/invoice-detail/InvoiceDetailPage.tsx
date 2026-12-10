@@ -3526,12 +3526,12 @@ function DocumentDetail({ doc }: { doc: Document }) {
             )}
 
             {lexofficeReadinessIssues.length > 0 && (
-              <section className="rounded-xl border border-amber-300 bg-amber-100 p-5">
-                <h2 className="flex items-center gap-1.5 text-base font-semibold text-amber-800">
+              <section className="rounded-xl border border-warning/40 bg-warning-soft p-5">
+                <h2 className="flex items-center gap-1.5 text-base font-semibold text-warning">
                   <AlertTriangle className="size-4 shrink-0" />
                   {t("documents.detail.lexoffice.readiness.title")}
                 </h2>
-                <ul className="mt-4 list-disc space-y-2.5 pl-5 text-sm text-amber-800">
+                <ul className="mt-4 list-disc space-y-2.5 pl-5 text-sm text-warning">
                   {lexofficeReadinessIssues.map((issue) => (
                     <li
                       key={issue.text}
