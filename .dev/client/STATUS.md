@@ -441,13 +441,17 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   Robin's actual archive lives in his personal OneDrive, and the current destination (the root
   "Kommunikationswebsite" site) was neither place the client meant. Decided (Fabian, not us): the
   archive moves to the real team site "Immobilien van Oepen GbR". Robin is making the move himself;
-  explicitly told not to change anything until he confirms it is done. Checked three things before
-  the switch, all against live code/data: the destination is remembered in three places, not two --
-  `channel_folders` (one row per channel, book-keeping-admin-only, confirmed by reading
-  `channel_root()` directly: it never touches `channels.settings`) is the one that actually decides
-  where a document files; the Hub auto-builds year/month/direction subfolders but never the
-  top-level root folder itself, that still has to be picked by hand on the new site. Full account
-  in `open-items/2026-12-03-build-the-filing-end-to-end-sharepoint-folder-structure.md`.
+  explicitly told not to change anything until he confirms it is done. `channel_folders` (one row
+  per channel) is the table that actually decides where an incoming document files, confirmed by
+  reading `channel_root()` directly: it never touches `channels.settings`. It is Hub-editable --
+  `src/components/inbox/filing-destination-section.tsx`'s own Save button writes it directly, live
+  since 8 Dec, gated behind `sources.filing_destination` (confirmed live and granted to every real
+  role on this tenant). The outgoing side is the same: the company's own edit screen writes
+  `outgoing_invoice_filing_binding` directly. Once the new folder exists, Fabian or Robin can point
+  both destinations there themselves, from the Hub, no database change needed from us. The Hub
+  auto-builds year/month/direction subfolders but never the top-level root folder itself, that
+  still has to be picked by hand on the new site. Full account in
+  `open-items/2026-12-03-build-the-filing-end-to-end-sharepoint-folder-structure.md`.
 - Added a new script, `scripts/db/check-migration-drift.sh` (generic, `dev` first): fails loudly
   when a client's live migration state disagrees with what's in `supabase/migrations/`, the same
   bug class as D-014/D-015/D-016, now something that can be checked in one command instead of
@@ -455,11 +459,6 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   migrations, no drift).
 - Replied to Fabian covering both his messages from today, see
   `conversation/2026-12-09-1857-reply.md`.
-- Investigation started, not yet concluded: whether book-keeping's incoming-filing destination can
-  be made to follow a Hub-editable column (the same way the outgoing side already does), instead of
-  the book-keeping-admin-only `channel_folders` table, without touching any other tenant's own
-  configuration (book-keeping is shared/multi-tenant). No code written yet, see the filing open item
-  above for the plan once it lands.
 
 ## In progress
 
@@ -561,14 +560,22 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
 - Filing-failure visibility: `filing_failures` table + `mark_sharepoint_filing_failed`/
   `mark_sharepoint_filing_resolved`/`acknowledge_filing_failure`, built on `dev` (ported from
   another tenant's own proven implementation after checking all 10 tenants book-keeping knows
-  about, not assumed from this client alone), merged into `van-oepen`. Live-tested directly
-  against van Oepen's real database: forced failure, retry updates the same row rather than
-  duplicating, resolution clears it, an invalid target is rejected, full cleanup confirmed.
-  book-keeping's actual connecting role for this tenant confirmed safely (`postgres`, bypasses
-  grants entirely). Migration history repaired so git and the live database agree. See
-  `.dev/client/plans/features/filing-failure-visibility.md` for the full account.
-  Not yet done: a true end-to-end test through book-keeping's own pipeline run -- deferred to
-  happen together with the site-switch final validation Fabian asked for.
+  about, not assumed from this client alone), merged into `van-oepen`. **Proven end to end through
+  book-keeping's own real pipeline run** (`cli.main run`, not by calling the mechanism directly) --
+  a forced failure recorded correctly with the full destination and filename (reason string
+  enriched in book-keeping's `publishing.py` so all 4 of Fabian's requested fields are captured, not
+  2), confirmed rendering in the real deployed Hub UI, resolved by hand through that real UI as a
+  real authenticated user, fully cleaned up afterward including the secondary `filing_attempts`
+  table missed on a first pass. `filing_attempts` itself (book-keeping-owned, zero Hub read path,
+  keeps no history -- deletes on resolution) is the direct answer to Fabian's "does it record
+  somewhere I cannot see" question. book-keeping's actual connecting role confirmed safely
+  (`postgres`, bypasses grants entirely). Migration history repaired so git and the live database
+  agree. See `.dev/client/plans/features/filing-failure-visibility.md` for the full account.
+  One real incident during testing, caught and fixed same-session: a test briefly left the real
+  `hub_upload` channel's filing destination invalid in production -- confirmed no real document was
+  affected, restored immediately, named explicitly to the client rather than quietly fixed.
+  Remaining: the same proof against the *switched* destination specifically, once Robin confirms
+  the move -- not the mechanism itself, which is now fully proven.
 - `channels.settings`'s filing-related keys marked via schema comment as display-cache-only, not
   configuration -- resolves the "which table is actually authoritative" confusion that drove
   several of Fabian's messages this week.

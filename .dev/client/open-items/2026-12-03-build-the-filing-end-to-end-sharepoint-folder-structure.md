@@ -396,3 +396,76 @@ the outgoing side already uses (`companies.filing_binding`, the "company library
 instead of the channel-based path van Oepen is on today, which depends entirely on book-keeping's
 own admin panel and has no Hub-side equivalent at all. Not started; this is its own piece of work
 in the book-keeping repo, not a Hub change.
+
+Fabian, 10 Dec 2026, 10:47 (see `.dev/client/conversation/2026-12-10-1047-client.md`): asked three
+facts about the 13 private documents' shared-folder exposure -- which folder, who could see it,
+over what period. Checked directly via Graph, not guessed:
+
+- **Which folder**: `Belegkopien`, inside the default "Freigegebene Dokumente" (Shared Documents)
+  library of the `Kommunikationswebsite` site -- the exact same site filing points at today,
+  confirming Fabian's own deduction from Robin's SharePoint Admin Center screenshot.
+- **Who could see it**: the folder has no unique or restricted permissions of its own -- it
+  inherits the site's three default sharing groups (`Mitglieder von Kommunikationswebsite`,
+  `Besitzer von Kommunikationswebsite`, `Besucher von Kommunikationswebsite`) plus the tenant's
+  Global Administrator group. Anyone with ordinary access to that site could have opened it. Could
+  not go further and name the actual people in those groups -- that needs a Microsoft Graph
+  permission (reading group/site membership) this app does not currently have; flagged to Fabian
+  rather than guessed.
+- **Over what period**: filed 8 Dec 2026 at 10:00 (confirmed via `document_files.created_at`),
+  removed 9 Dec 2026 at 17:4x (this session's own cleanup) -- just over 31 hours.
+
+Technical clarification from Fabian, same message: the folder picker cannot list sites
+(`/sites?search=*` still `403` under `Sites.Selected`, confirmed), but a site CAN be addressed
+directly by its known URL (`resolveSharePointSite()`/`findSharePointSite` in
+`drive-folders.server.ts`, address `immobilienvanoepengbr995.sharepoint.com/sites/
+ImmobilienvanOepenGbR`) -- once resolved, `listSharePointFolders` walks it normally. This removes
+the "someone has to pick the folder by hand, blocked on listing" concern from this session's own
+9 Dec note: listing is blocked, addressing by known URL is not. Not yet exercised against the new
+team site live -- the site has not moved yet, Robin still to confirm.
+
+Access-restriction point raised, same message: if every broker is a member of the Microsoft 365
+team backing the new team site, the accounting archive becomes visible to all of them once filing
+points there. Fabian is asking Robin; if the answer is "everyone", filing would need to go into a
+restricted-access document library on that site instead of the default one. Not yet actionable --
+waiting on Robin's answer. Worth checking on this side once known: nothing in the Hub's or
+book-keeping's own filing code assumes the default library specifically, the binding is just a
+`driveId!itemId` pair, so pointing it at a different (restricted) library on the same site should
+need no code change, only a different id -- not yet proven live, flagged as an assumption to verify
+when the real id is known, not stated to Fabian as settled.
+
+**Correction to the 9 Dec note above and to the 9 Dec reply sent to Fabian, found and checked
+directly just now, not re-trusted:** the "channel_folders piece is on us, not something Robin has
+to touch" claim was wrong, and has been wrong since before that message was sent. Read
+`src/components/inbox/filing-destination-section.tsx` directly (built 8 Dec, commits `e13098d`/
+`55ac825`/`4c07fe0`, already live in production since before the 9 Dec reply): its own `save()`
+function writes the site/account to `channels.settings` AND calls `useSaveChannelFolders`, which
+writes the real `driveId!itemId` binding straight into `channel_folders` (role `'filed'`) in the
+same action -- the exact table `channel_root()` reads, confirmed again directly in
+`filing_targets.py`. The 9 Dec note's own investigation only checked what book-keeping reads, never
+checked what this existing save button writes, and concluded someone has to update
+`channel_folders` by hand because a different, *unrelated* finding (channels.settings alone does
+nothing) was true. Both findings were individually correct; the conclusion drawn from them was not.
+
+Confirmed live, not just in code: the permission gating this screen
+(`sources.filing_destination`) has `feature_settings.enabled: true` for this tenant, and is granted
+to every real role (`bookkeeper`, `assistant`, `supervisor`, `admin`, `super_admin`, `broker`,
+`tax_advisor`). The same is true for the company-level picker's own permission
+(`outgoing_invoices.sharepoint_filing`). Neither is a theoretical capability sitting in the code --
+both are fully live and reachable today.
+
+Checked book-keeping's own source directly too, specifically for the "one more place that
+remembers the old folder" idea this session almost repeated for a third time: no match for
+`site_id`/`site_url`/`sharepoint_site` anywhere in `composition/config/` or `adapters/outbound/`,
+and `tenant_config.filing_target_settings` only ever holds folder *names*
+(`direction_folders: {eingang: "...", ausgang: "..."}`), never a site or folder identifier. No
+caching of a resolved site/folder anywhere in `adapters/outbound/` or `adapters/inbound/
+graph_drive/`. There is no third place. Book-keeping reads `channel_folders`/`companies` fresh from
+this Hub's own database on every run, nothing cached, nothing duplicated on its side.
+
+**Corrected picture, replacing the 9 Dec "open commitment":** once the new site/folder exists,
+Fabian or Robin can point BOTH destinations there themselves, entirely through the Hub --
+"Document sources & filing" for the three incoming channels, the company's own edit screen for
+outgoing -- and book-keeping picks up the change on its very next run. Nothing needs to be done on
+our side at the database level for either piece. The only thing still genuinely on us is the final
+proof once they've done it: run one real document through and confirm, using the filing-failure
+record built this session, that it landed in the new place.

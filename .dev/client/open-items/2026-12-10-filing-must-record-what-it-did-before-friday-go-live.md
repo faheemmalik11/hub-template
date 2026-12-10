@@ -67,3 +67,45 @@ yet proven through book-keeping's own real pipeline run, and the final validatio
 asked for ("one real document through end to end after the switch, with the record from point 1
 showing it") is tied to the site switch, which is itself waiting on Robin. Both will be proven
 together once the new folder is confirmed in place, not as two separate pipeline runs.
+
+Properly re-verified, 10 Dec 2026, after a first pass that looked complete but wasn't fully proven:
+the first live test forced a failure and confirmed it in the database, then was cleaned up before
+anyone else could independently check it -- a real process gap, not a feature gap, but indistinguishable
+from the mechanism never having worked at all until redone properly. Redone end to end: a real
+failure forced through the actual pipeline run (not by calling the underlying mechanism directly),
+confirmed live in the Hub UI with full destination/filename detail, resolved by hand through the
+real UI as a real authenticated user (confirmed `acknowledged_by` recorded the real actor), then
+fully cleaned up including a secondary table (`filing_attempts`) missed in the first cleanup pass.
+
+Also closed in this pass: `filing_failures` originally captured only 2 of Fabian's 4 requested
+fields (when, error) -- not site/folder or filename. Fixed by enriching the `reason` string at the
+one call site in book-keeping's `publishing.py` that already had both pieces of data in scope, with
+no change to the `mark_sharepoint_filing_failed` function signature (another tenant already has
+that exact signature deployed, out of scope to touch). Verified live: the enriched reason now reads
+"could not file '<name>' into <destination>: <error>", confirmed rendering correctly in the real
+deployed Hub UI.
+
+Also found and fixed: `filing_attempts` (book-keeping's own pre-existing table, confirmed zero Hub
+read path anywhere) is itself a direct answer to Fabian's "does it record somewhere I cannot see"
+question -- it only ever shows a currently-unresolved failure, deleting the row entirely the moment
+a retry succeeds, so it carries no history. Worth telling him this exists, with that limitation
+named plainly, not just that the new Hub-visible mechanism was built.
+
+Also corrected before anything went to Fabian: his Sites.Selected permissions question rests on a
+wrong premise (confirmed twice already: the live grant is Mail.ReadWrite + Files.ReadWrite.All, no
+Sites.* at all) -- there is no such grant to create. And his size/timing evidence for the 13-document
+exposure does not hold up (real total ~1.6 MB vs the ~20 MB the screenshot showed; the first
+document wasn't filed until after the screenshot's likely timestamp if read as local time) -- the
+underlying conclusion (client's own tenant) still stands on a different, solid basis (the stored
+link's own domain), so this was corrected rather than passed through uncritically.
+
+One real production incident during testing, caught and fixed within the same session: a test
+briefly left the real hub_upload channel's filing destination pointed at an invalid value. Checked
+directly -- no real document was affected, nothing came in during that window -- but it was a real
+lapse in test discipline (should have confirmed zero risk *and* restored/verified immediately, not
+treated restoration as the last step of a longer chain). Named explicitly in the reply rather than
+quietly fixed and left unmentioned.
+
+Status: open still -- the mechanism itself is now fully proven, live, through the real pipeline.
+What remains is exactly what Fabian asked for: the same proof, against the real (post-switch)
+destination, once Robin confirms the move.

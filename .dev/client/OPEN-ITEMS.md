@@ -20,3 +20,4 @@ moves.
 | [2026-12-07](open-items/2026-12-07-confirm-category-account-mapping-choices.md) | QUESTION | Confirm category_account_mapping choices | new |
 | [2026-12-08](open-items/2026-12-08-documents-without-a-company-ux-and-private-hold.md) | QUESTION | Documents without a company -- UX and private_hold | open |
 | [2026-12-03](open-items/2026-12-03-mandatory-referrer-turnover-question-before-payout.md) | ASK | Move the turnover question to the referrer (after go-live) | deferred |
+| [2026-12-10](open-items/2026-12-10-filing-must-record-what-it-did-before-friday-go-live.md) | ASK | Filing must record what it did, before Friday go-live | open |
