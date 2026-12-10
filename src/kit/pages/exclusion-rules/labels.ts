@@ -40,6 +40,7 @@ export interface ExclusionRulesLabels {
     description: (term: string, scopeName: string) => string;
     cancel: string;
     confirm: string;
+    deleting: string;
     deleted: string;
     failed: (error: string) => string;
   };
@@ -104,6 +105,7 @@ export const englishExclusionRulesLabels: ExclusionRulesLabels = {
       `The rule "${term}" (${scopeName}) will be removed. Future mails matching it will be processed again.`,
     cancel: "Cancel",
     confirm: "Delete",
+    deleting: "Deleting …",
     deleted: "Exclusion rule deleted.",
     failed: (error) => `Deleting the rule failed: ${error}`,
   },

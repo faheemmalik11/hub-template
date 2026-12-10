@@ -370,12 +370,17 @@ function DeleteRuleDialog({
   adapter: ExclusionRulesAdapter;
   labels: ExclusionRulesLabels;
 }) {
+  const [isDeleting, setIsDeleting] = useState(false);
+
   async function deleteRule() {
+    setIsDeleting(true);
     try {
       await adapter.deleteExclusionRule(rule.id);
       toast.success(labels.deleteDialog.deleted);
     } catch (error) {
       toast.error(labels.deleteDialog.failed(readableErrorMessage(error, "")));
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -399,12 +404,16 @@ function DeleteRuleDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{labels.deleteDialog.cancel}</AlertDialogCancel>
+          <AlertDialogCancel disabled={isDeleting}>{labels.deleteDialog.cancel}</AlertDialogCancel>
           <AlertDialogAction
-            onClick={deleteRule}
+            disabled={isDeleting}
+            onClick={(event) => {
+              event.preventDefault();
+              void deleteRule();
+            }}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
-            {labels.deleteDialog.confirm}
+            {isDeleting ? labels.deleteDialog.deleting : labels.deleteDialog.confirm}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
