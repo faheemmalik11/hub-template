@@ -2682,12 +2682,12 @@ const en = {
       ohneNr: "no number",
 
       filingFailure: {
-        title: "Filing",
-        notFiled: "Could not be saved to the filing archive.",
+        notFiled: "The document could not be filed automatically.",
         acknowledge: "Mark as resolved",
         acknowledging: "Marking.",
         acknowledgeSuccess: "Marked as resolved.",
         acknowledgeFailed: "Could not be marked: {{error}}",
+        viewInLog: "View details in the log",
       },
       lexoffice: {
         title: "Lexware",
@@ -8047,6 +8047,17 @@ const en = {
         table: "Table",
         record: "Record",
         text: "Description",
+      },
+      detail: {
+        title: "Change entry",
+        time: "Time",
+        user: "User",
+        type: "Type",
+        table: "Table",
+        record: "Record",
+        text: "Description",
+        openDocument: "Open document",
+        close: "Close",
       },
     },
     status: {

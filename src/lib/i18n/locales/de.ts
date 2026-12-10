@@ -2781,12 +2781,12 @@ const de = {
       ohneNr: "ohne Nr.",
 
       filingFailure: {
-        title: "Ablage",
-        notFiled: "Konnte nicht in der Ablage gespeichert werden.",
+        notFiled: "Beleg konnte nicht automatisch abgelegt werden.",
         acknowledge: "Als erledigt markieren",
         acknowledging: "Wird markiert.",
         acknowledgeSuccess: "Als erledigt markiert.",
         acknowledgeFailed: "Konnte nicht markiert werden: {{error}}",
+        viewInLog: "Details im Protokoll ansehen",
       },
       lexoffice: {
         title: "Lexware",
@@ -8417,6 +8417,17 @@ const de = {
         table: "Tabelle",
         record: "Datensatz",
         text: "Beschreibung",
+      },
+      detail: {
+        title: "Änderungs-Eintrag",
+        time: "Zeitpunkt",
+        user: "Benutzer",
+        type: "Typ",
+        table: "Tabelle",
+        record: "Datensatz",
+        text: "Beschreibung",
+        openDocument: "Beleg öffnen",
+        close: "Schließen",
       },
     },
     status: {
