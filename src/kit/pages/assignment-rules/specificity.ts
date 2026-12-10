@@ -3,7 +3,7 @@ import {
   type AssignmentRuleView,
   type DimensionKey,
   type AssignmentRuleQuery,
-} from "../../adapters/assignment-rules";
+} from "../../adapters/assignment-rules.ts";
 
 const REFERENCE_WEIGHT = 16;
 const PINNED_WEIGHT = 32;
