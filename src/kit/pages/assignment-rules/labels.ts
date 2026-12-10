@@ -93,6 +93,13 @@ export interface AssignmentRulesLabels {
     onlyMatch: string;
     none: string;
     noneHint: string;
+    winReasonCatchAll: string;
+    winReasonDimensions: (dimensionNames: string) => string;
+    winReasonDimensionsWithReference: (dimensionNames: string) => string;
+    winReasonReference: string;
+    loseReasonDimensions: (dimensionNames: string) => string;
+    loseReasonReference: string;
+    loseReasonRecency: string;
   };
 
   pagination: PaginationLabels;
@@ -209,6 +216,16 @@ export const englishAssignmentRulesLabels: AssignmentRulesLabels = {
     onlyMatch: "No other rule matches.",
     none: "No rule applies.",
     noneHint: "The invoice keeps whatever category it already has.",
+    winReasonCatchAll: "Applies to every invoice that no more specific rule picks up first.",
+    winReasonDimensions: (dimensionNames) => `Matches exactly on: ${dimensionNames}.`,
+    winReasonDimensionsWithReference: (dimensionNames) =>
+      `Matches exactly on: ${dimensionNames}, and the payment reference.`,
+    winReasonReference: "Matches because the payment reference fits.",
+    loseReasonDimensions: (dimensionNames) =>
+      `Loses because the winning rule also matches on: ${dimensionNames}.`,
+    loseReasonReference: "Loses because the winning rule also matches the payment reference.",
+    loseReasonRecency:
+      "Loses only because the winning rule was created more recently; both are otherwise equally specific.",
   },
 
   pagination: englishPaginationLabels,

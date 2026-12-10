@@ -4404,6 +4404,17 @@ const de = {
       onlyOne: "Keine andere Regel passt.",
       none: "Keine Regel trifft zu.",
       noneHint: "Der Beleg behält die Kategorie, die er bereits hat.",
+      winReasonCatchAll: "Gilt für jeden Beleg, den keine genauere Regel vorher übernimmt.",
+      winReasonDimensions: "Passt genau auf: {{dimensionNames}}.",
+      winReasonDimensionsWithReference:
+        "Passt genau auf: {{dimensionNames}} und den Verwendungszweck.",
+      winReasonReference: "Passt, weil der Verwendungszweck übereinstimmt.",
+      loseReasonDimensions:
+        "Verliert, weil die gewinnende Regel auch auf {{dimensionNames}} passt.",
+      loseReasonReference:
+        "Verliert, weil die gewinnende Regel auch auf den Verwendungszweck passt.",
+      loseReasonRecency:
+        "Verliert nur, weil die gewinnende Regel neuer angelegt wurde; sonst sind beide Regeln gleich genau.",
     },
   },
   vatRules: {

@@ -7,6 +7,8 @@ import {
   ruleSpecificity,
   orderRules,
   findScopeTwin,
+  winReason,
+  loseReason,
 } from "./specificity.ts";
 import type {
   AssignmentRuleView,
@@ -215,5 +217,64 @@ describe("findScopeTwin", () => {
       ALL_DIMENSIONS,
     );
     assert.equal(twin, null);
+  });
+});
+
+describe("winReason", () => {
+  test("a rule with no pinned dimensions and no reference is a catch-all", () => {
+    const catchAll = rule({ id: "catch-all" });
+    assert.deepEqual(winReason(catchAll, ALL_DIMENSIONS), { kind: "catchAll" });
+  });
+
+  test("names the dimensions a scoped rule pins", () => {
+    const telekom = rule({ id: "telekom", scope: { supplier: "sup-telekom", company: "co-iv0" } });
+    assert.deepEqual(winReason(telekom, ALL_DIMENSIONS), {
+      kind: "dimensions",
+      dimensions: ["supplier", "company"],
+      hasReference: false,
+    });
+  });
+
+  test("a rule pinning nothing but matching on reference alone wins by reference", () => {
+    const rentOnly = rule({ id: "rent-only", referencePattern: "Miete" });
+    assert.deepEqual(winReason(rentOnly, ALL_DIMENSIONS), { kind: "reference" });
+  });
+});
+
+describe("loseReason", () => {
+  test("a less specific rule loses because the winner also pins an extra dimension", () => {
+    const winner = rule({
+      id: "winner",
+      scope: { supplier: "sup-telekom", company: "co-iv0" },
+    });
+    const loser = rule({ id: "loser", scope: { supplier: "sup-telekom" } });
+    assert.deepEqual(loseReason(winner, loser, ALL_DIMENSIONS), {
+      kind: "dimensions",
+      dimensions: ["company"],
+    });
+  });
+
+  test("a rule with the same scope but no reference pattern loses to one that has one", () => {
+    const winner = rule({
+      id: "winner",
+      scope: { company: "co-iv0" },
+      referencePattern: "Miete",
+    });
+    const loser = rule({ id: "loser", scope: { company: "co-iv0" } });
+    assert.deepEqual(loseReason(winner, loser, ALL_DIMENSIONS), { kind: "reference" });
+  });
+
+  test("equally specific rules lose only on recency", () => {
+    const winner = rule({
+      id: "winner",
+      scope: { supplier: "sup-telekom" },
+      createdAt: "2026-06-01T00:00:00Z",
+    });
+    const loser = rule({
+      id: "loser",
+      scope: { supplier: "sup-telekom" },
+      createdAt: "2026-01-01T00:00:00Z",
+    });
+    assert.deepEqual(loseReason(winner, loser, ALL_DIMENSIONS), { kind: "recency" });
   });
 });

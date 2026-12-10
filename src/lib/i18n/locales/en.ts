@@ -4250,6 +4250,15 @@ const en = {
       onlyOne: "No other rule matches.",
       none: "No rule applies.",
       noneHint: "The document keeps whatever category it already has.",
+      winReasonCatchAll: "Applies to every document that no more specific rule picks up first.",
+      winReasonDimensions: "Matches exactly on: {{dimensionNames}}.",
+      winReasonDimensionsWithReference:
+        "Matches exactly on: {{dimensionNames}}, and the payment reference.",
+      winReasonReference: "Matches because the payment reference fits.",
+      loseReasonDimensions: "Loses because the winning rule also matches on: {{dimensionNames}}.",
+      loseReasonReference: "Loses because the winning rule also matches the payment reference.",
+      loseReasonRecency:
+        "Loses only because the winning rule was created more recently; both are otherwise equally specific.",
     },
   },
   vatRules: {
