@@ -109,9 +109,9 @@ export function FilingDestinationSection({
       </div>
       <FilingTargetPicker
         siteId={effectiveSiteId ?? ""}
-        onSiteChange={(_next, site: SharePointSite | null) => {
+        onSiteChange={(next, site: SharePointSite | null) => {
           setSiteTouched(true);
-          setSiteId(site ? hostnameOf(site.url) || site.id : "");
+          setSiteId(next);
           setSiteUrl(site?.url ?? "");
           setBindingTouched(true);
           setBinding(null);
@@ -132,12 +132,4 @@ export function FilingDestinationSection({
       />
     </div>
   );
-}
-
-function hostnameOf(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return "";
-  }
 }
