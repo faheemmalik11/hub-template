@@ -8,6 +8,7 @@
 begin;
 
 alter table public.entity_aliases
+    drop constraint entity_aliases_alias_length,
     add constraint entity_aliases_alias_length
         check (char_length(btrim(alias)) between 8 and 200) not valid;
 
