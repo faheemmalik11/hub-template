@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { EDGE_FUNCTION } from "@/config/edge-functions";
 import { TABLE } from "@/config/tables";
 import { STALE, sb } from "@/data/client";
 import type { FilingFailure } from "@/lib/data/types";
@@ -33,5 +34,35 @@ export function useAcknowledgeFilingFailure(documentId: string) {
       if (error) throw error;
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["filing_failures", documentId] }),
+  });
+}
+
+// Retries a real filing attempt (incoming-document-filing), scoped to the one book-keeping filing
+// strategy a Hub-side retry can safely reproduce -- see that function's own header comment. A
+// `skipped` response is not an error: the mutation resolves with it so the caller can show the
+// right message instead of a generic failure toast.
+export interface RetryIncomingDocumentFilingResult {
+  filed?: boolean;
+  webUrl?: string;
+  skipped?: string;
+  resolved?: boolean;
+}
+
+export function useRetryIncomingDocumentFiling(documentId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<RetryIncomingDocumentFilingResult> => {
+      const { data, error } = await sb.functions.invoke(EDGE_FUNCTION.incomingDocumentFiling, {
+        body: { document_id: documentId },
+      });
+      // Both branches below can carry the edge function's raw reason text (the same text already
+      // recorded via mark_sharepoint_filing_failed) -- the toast only needs to know an attempt
+      // failed, not repeat that raw text, so neither is passed through to the caller.
+      if (error) throw new Error("retry failed");
+      const result = (data ?? {}) as RetryIncomingDocumentFilingResult & { error?: string };
+      if (result.error) throw new Error("retry failed");
+      return result;
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["filing_failures", documentId] }),
   });
 }

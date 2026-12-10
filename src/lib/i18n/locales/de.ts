@@ -2782,6 +2782,13 @@ const de = {
 
       filingFailure: {
         notFiled: "Beleg konnte nicht automatisch abgelegt werden.",
+        retry: "Ablage erneut versuchen",
+        retrying: "Wird abgelegt.",
+        retrySuccess: "Beleg wurde abgelegt.",
+        retryFailed: "Konnte nicht abgelegt werden. Details dazu finden Sie im Protokoll.",
+        retryUnsupported:
+          "Dieser Beleg kann hier nicht automatisch abgelegt werden. Bitte von Hand ablegen.",
+        retryAlreadyFiled: "Der Beleg ist bereits abgelegt.",
         acknowledge: "Als erledigt markieren",
         acknowledging: "Wird markiert.",
         acknowledgeSuccess: "Als erledigt markiert.",

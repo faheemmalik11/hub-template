@@ -16,6 +16,7 @@ export const EDGE_FUNCTION = {
   lexofficeInvoicePush: "lexoffice-invoice-push",
   lexofficeDocumentPush: "lexoffice-document-push",
   outgoingInvoiceFiling: "outgoing-invoice-filing",
+  incomingDocumentFiling: "incoming-document-filing",
   lexofficeCategories: "lexoffice-categories",
   propstackPaymentDueDatePush: "propstack-payment-due-date-push",
   propstackDealValuesPush: "propstack-deal-values-push",

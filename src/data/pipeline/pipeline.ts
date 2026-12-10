@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 
 import { TABLE } from "@/config/tables";
 import { STALE, sb } from "@/data/client";
-import { fetchAllRows, searchTokens, searchWasDropped } from "@/data/shared";
+import { fetchAllRows, isUuid, searchTokens, searchWasDropped } from "@/data/shared";
 import type { PipelineHealth, PipelineRun, RunRequest, ProcessingLog } from "@/lib/data/types";
 
 export function usePipelineHealth() {
@@ -291,8 +291,9 @@ export function useChangeHistoryPage(filter: { search?: string; page: number; pa
       // type, same as every other write path in this file. See CLAUDE.md on the empty generated type.
       let query = sb.from(TABLE.changeHistory).select("*", { count: "exact" });
       for (const token of tokens) {
+        const recordIdMatch = isUuid(token) ? `,record_id.eq.${token}` : "";
         query = query.or(
-          `actor.ilike.%${token}%,type.ilike.%${token}%,table_name.ilike.%${token}%,text.ilike.%${token}%,record_id::text.ilike.%${token}%`,
+          `actor.ilike.%${token}%,type.ilike.%${token}%,table_name.ilike.%${token}%,text.ilike.%${token}%${recordIdMatch}`,
         );
       }
       const { data, error, count } = await query

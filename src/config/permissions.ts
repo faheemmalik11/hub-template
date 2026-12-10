@@ -88,6 +88,7 @@ export const PERMISSIONS = {
   outgoingInvoicesUpload: "outgoing_invoices.upload",
   outgoingInvoicesAccountingCheck: "outgoing_invoices.accounting_check",
   outgoingInvoicesSharepointFiling: "outgoing_invoices.sharepoint_filing",
+  documentsSharepointFiling: "documents.sharepoint_filing",
   propstackPaymentDueDateSync: "propstack.payment_due_date_sync",
   propstackDealValuesSync: "propstack.deal_values_sync",
   propstackUnmaintainedFields: "propstack.unmaintained_fields",
