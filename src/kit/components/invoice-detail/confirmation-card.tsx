@@ -198,9 +198,9 @@ export function ConfirmationCard({
   return (
     <section
       data-confirmed={showConfirmedLook}
-      className="group rounded-xl border border-amber-300 bg-amber-50/60 p-5 transition-colors data-[confirmed=true]:border-emerald-300 data-[confirmed=true]:bg-emerald-50/40"
+      className="group rounded-xl border border-amber-300 bg-amber-100 p-5 transition-colors data-[confirmed=true]:border-emerald-300 data-[confirmed=true]:bg-emerald-50/40"
     >
-      <h2 className="mb-4 flex items-center gap-1.5 text-base font-semibold uppercase tracking-wide text-amber-900 group-data-[confirmed=true]:text-emerald-900">
+      <h2 className="mb-4 flex items-center gap-1.5 text-base font-semibold text-amber-800 group-data-[confirmed=true]:text-emerald-900">
         {showConfirmedLook ? (
           <Check className="size-4 shrink-0" />
         ) : (
@@ -220,7 +220,7 @@ export function ConfirmationCard({
           className="space-y-1"
           data-tour={touched.has("company") ? undefined : "invoice-detail-company"}
         >
-          <span className="text-sm text-amber-900/80 group-data-[confirmed=true]:text-muted-foreground">
+          <span className="text-sm text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
             {labels.companyLabel}
           </span>
           <Combobox
@@ -239,7 +239,7 @@ export function ConfirmationCard({
           className="space-y-1"
           data-tour={touched.has("property") ? undefined : "invoice-detail-property"}
         >
-          <span className="text-sm text-amber-900/80 group-data-[confirmed=true]:text-muted-foreground">
+          <span className="text-sm text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
             {labels.propertyLabel}
           </span>
           <Combobox
@@ -278,7 +278,7 @@ export function ConfirmationCard({
         <div>
           {extractedAddress && (
             <div className="space-y-2 rounded-lg border border-amber-300 bg-white/60 p-3 text-sm">
-              <p className="text-amber-900 group-data-[confirmed=true]:text-emerald-900">
+              <p className="text-amber-800 group-data-[confirmed=true]:text-emerald-900">
                 {labels.addressRead(extractedAddress)}
               </p>
               {propertySuggestions.length > 0 ? (
@@ -303,7 +303,7 @@ export function ConfirmationCard({
                   ))}
                 </div>
               ) : (
-                <p className="text-amber-900/80 group-data-[confirmed=true]:text-muted-foreground">
+                <p className="text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
                   {labels.propertyUnknown}
                 </p>
               )}
@@ -312,7 +312,7 @@ export function ConfirmationCard({
         </div>
 
         <div className="space-y-1">
-          <span className="text-sm text-amber-900/80 group-data-[confirmed=true]:text-muted-foreground">
+          <span className="text-sm text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
             {labels.documentTypeLabel}
           </span>
           <Combobox
@@ -328,7 +328,7 @@ export function ConfirmationCard({
         </div>
 
         <div className="space-y-1">
-          <span className="text-sm text-amber-900/80 group-data-[confirmed=true]:text-muted-foreground">
+          <span className="text-sm text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
             {labels.isInvoiceLabel}
           </span>
           <div className="flex items-center gap-2">
@@ -339,7 +339,7 @@ export function ConfirmationCard({
                 setIsInvoice(checked);
               }}
             />
-            <span className="text-sm text-amber-900 group-data-[confirmed=true]:text-emerald-900">
+            <span className="text-sm text-amber-800 group-data-[confirmed=true]:text-emerald-900">
               {isInvoice ? labels.isInvoiceYes : labels.isInvoiceNo}
             </span>
           </div>
