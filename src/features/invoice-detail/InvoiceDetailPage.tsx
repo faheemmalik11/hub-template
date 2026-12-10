@@ -66,6 +66,7 @@ import {
   LexofficeDocumentSyncCard,
   lexwareVoucherUrl,
 } from "@/components/documents/lexoffice-document-sync-card";
+import { FilingFailureCard } from "@/components/documents/filing-failure-card";
 import { LinkedDocuments } from "@/components/documents/linked-documents";
 import { PingDialog, PingNotice, usePingRecipients } from "@/components/documents/ping-button";
 import { useShellLeafLabel } from "@/kit/components/shell";
@@ -3560,6 +3561,8 @@ function DocumentDetail({ doc }: { doc: Document }) {
             )}
 
             <LexofficeDocumentSyncCard doc={doc} />
+
+            <FilingFailureCard documentId={doc.id} />
           </div>
 
           <LinkedDocuments documentId={doc.id} />

@@ -62,6 +62,7 @@ export const TABLE = {
   entityAliases: "entity_aliases",
   featureSettings: "feature_settings",
   filenameSettings: "filename_settings",
+  filingFailures: "filing_failures",
   filingPlacements: "filing_placements",
   handoverBatches: "handover_batches",
   handoverRoutes: "handover_routes",

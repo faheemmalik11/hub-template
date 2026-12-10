@@ -2284,6 +2284,9 @@ const de = {
       lexoffice: {
         notSent: "Nicht an Lexware gesendet",
       },
+      filingFailure: {
+        notFiled: "Konnte nicht abgelegt werden",
+      },
       nlSearch: {
         titel: "Fragen Sie nach Ihren Rechnungen",
         desc: "Stellen Sie Ihre Frage in eigenen Worten, getippt oder gesprochen.",
@@ -2777,6 +2780,14 @@ const de = {
       openSupplierTitle: "{{name}}: Stammdaten öffnen",
       ohneNr: "ohne Nr.",
 
+      filingFailure: {
+        title: "Ablage",
+        notFiled: "Konnte nicht in der Ablage gespeichert werden.",
+        acknowledge: "Als erledigt markieren",
+        acknowledging: "Wird markiert.",
+        acknowledgeSuccess: "Als erledigt markiert.",
+        acknowledgeFailed: "Konnte nicht markiert werden: {{error}}",
+      },
       lexoffice: {
         title: "Lexware",
         pending: "Wird an Lexware gesendet.",

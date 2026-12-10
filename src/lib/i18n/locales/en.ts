@@ -2209,6 +2209,9 @@ const en = {
       lexoffice: {
         notSent: "Not sent to Lexware",
       },
+      filingFailure: {
+        notFiled: "Could not be filed",
+      },
       nlSearch: {
         titel: "Ask about your invoices",
         desc: "Type a question in your own words, or speak it.",
@@ -2678,6 +2681,14 @@ const en = {
       openSupplierTitle: "{{name}}: open master data",
       ohneNr: "no number",
 
+      filingFailure: {
+        title: "Filing",
+        notFiled: "Could not be saved to the filing archive.",
+        acknowledge: "Mark as resolved",
+        acknowledging: "Marking.",
+        acknowledgeSuccess: "Marked as resolved.",
+        acknowledgeFailed: "Could not be marked: {{error}}",
+      },
       lexoffice: {
         title: "Lexware",
         pending: "Being sent to Lexware.",
