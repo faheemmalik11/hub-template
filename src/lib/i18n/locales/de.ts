@@ -7333,6 +7333,7 @@ const de = {
         grund: "Grund für das Löschen",
         reasonPlaceholder: "Grund",
         confirm: "Löschen",
+        deleting: "Wird gelöscht …",
         cancel: "Abbrechen",
       },
       toast: {

@@ -4,7 +4,7 @@ import {
   type ApprovalRuleView,
   type DimensionKey,
   type RuleQuery,
-} from "../../adapters/approval-rules";
+} from "../../adapters/approval-rules.ts";
 
 export function pinnedDimensions(
   rule: ApprovalRuleView,
@@ -69,6 +69,37 @@ export function orderRules(
     if (b.minAmount !== a.minAmount) return b.minAmount - a.minAmount;
     return a.createdAt < b.createdAt ? 1 : -1;
   });
+}
+
+export type WinReason =
+  | { kind: "catchAll" }
+  | { kind: "dimensions"; dimensions: DimensionKey[]; hasAmountThreshold: boolean }
+  | { kind: "amountThreshold" };
+
+export function winReason(winner: ApprovalRuleView, dimensions: DimensionKey[]): WinReason {
+  const pinned = pinnedDimensions(winner, dimensions);
+  const hasAmountThreshold = winner.minAmount > 0;
+  if (pinned.length === 0 && !hasAmountThreshold) return { kind: "catchAll" };
+  if (pinned.length > 0) return { kind: "dimensions", dimensions: pinned, hasAmountThreshold };
+  return { kind: "amountThreshold" };
+}
+
+export type LoseReason =
+  | { kind: "dimensions"; dimensions: DimensionKey[] }
+  | { kind: "amountThreshold" }
+  | { kind: "recency" };
+
+export function loseReason(
+  winner: ApprovalRuleView,
+  loser: ApprovalRuleView,
+  dimensions: DimensionKey[],
+): LoseReason {
+  const winnerPinned = new Set(pinnedDimensions(winner, dimensions));
+  const loserPinned = new Set(pinnedDimensions(loser, dimensions));
+  const extra = dimensions.filter((key) => winnerPinned.has(key) && !loserPinned.has(key));
+  if (extra.length > 0) return { kind: "dimensions", dimensions: extra };
+  if (winner.minAmount > loser.minAmount) return { kind: "amountThreshold" };
+  return { kind: "recency" };
 }
 
 export function findScopeTwin(

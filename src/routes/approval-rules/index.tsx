@@ -240,6 +240,7 @@ function ApprovalRulesRoute() {
                       labels={labels}
                       formatters={formatters}
                       isStranded={hasStrandedStep(rule, isApproverActive)}
+                      isSaving={adapter.isSaving}
                       isEditing={editing === rule.id}
                       onEdit={() => setEditing(editing === rule.id ? null : rule.id)}
                       onDelete={() => setDeleting(rule.id)}
@@ -335,6 +336,7 @@ function ApprovalRulesRoute() {
         open={!!deleting}
         onOpenChange={(open) => setDeleting(open ? deleting : null)}
         labels={labels}
+        isDeleting={adapter.isSaving}
         onConfirm={(reason) => void handleDelete(reason)}
       />
     </div>

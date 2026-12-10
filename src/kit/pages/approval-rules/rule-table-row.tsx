@@ -29,6 +29,7 @@ export function RuleTableRow({
   labels,
   formatters = englishFormatters,
   isStranded,
+  isSaving,
   isEditing,
   onEdit,
   onDelete,
@@ -45,6 +46,7 @@ export function RuleTableRow({
   labels: ApprovalRulesLabels;
   formatters?: Formatters;
   isStranded: boolean;
+  isSaving?: boolean;
   isEditing: boolean;
   onEdit: () => void;
   onDelete: () => void;
@@ -117,6 +119,7 @@ export function RuleTableRow({
             <Switch
               checked={rule.isActive}
               onCheckedChange={onToggleActive}
+              disabled={isSaving}
               aria-label={rule.isActive ? labels.row.active : labels.row.inactive}
             />
             <Button

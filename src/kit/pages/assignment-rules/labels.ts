@@ -75,6 +75,7 @@ export interface AssignmentRulesLabels {
     reason: string;
     reasonPlaceholder: string;
     confirm: string;
+    deleting: string;
     cancel: string;
   };
 
@@ -194,6 +195,7 @@ export const englishAssignmentRulesLabels: AssignmentRulesLabels = {
     reason: "Reason for deleting",
     reasonPlaceholder: "Reason",
     confirm: "Delete",
+    deleting: "Deleting …",
     cancel: "Cancel",
   },
 

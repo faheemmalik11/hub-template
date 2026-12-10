@@ -170,6 +170,7 @@ function AssignmentRuleRow({
       labels={labels}
       impact={impact}
       isApplying={applyBulk.isPending}
+      isSaving={adapter.isSaving}
       isEditing={isEditing}
       onEdit={onEdit}
       onDelete={onDelete}
@@ -413,6 +414,7 @@ function RulesTab({
         open={!!deleting}
         onOpenChange={(open) => setDeleting(open ? deleting : null)}
         labels={labels}
+        isDeleting={adapter.isSaving}
         onConfirm={(reason) => void handleDelete(reason)}
       />
     </div>

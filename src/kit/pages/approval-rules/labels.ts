@@ -88,6 +88,7 @@ export interface ApprovalRulesLabels {
     reason: string;
     reasonPlaceholder: string;
     confirm: string;
+    deleting: string;
     cancel: string;
   };
   pagination: PaginationLabels;
@@ -194,6 +195,7 @@ export const englishApprovalRulesLabels: ApprovalRulesLabels = {
     reason: "Reason for deleting",
     reasonPlaceholder: "Reason",
     confirm: "Delete",
+    deleting: "Deleting …",
     cancel: "Cancel",
   },
   pagination: englishPaginationLabels,
