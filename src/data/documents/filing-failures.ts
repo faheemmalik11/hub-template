@@ -26,6 +26,32 @@ export function useFilingFailures(documentId: string) {
   });
 }
 
+export interface FilingSuccess {
+  web_url: string | null;
+  filename: string | null;
+}
+
+// The filed copy itself, once one exists. Mirrors how `accounting_external_id` drives the
+// Lexware "sent" badge -- this is the same kind of positive confirmation, for filing.
+export function useFilingSuccess(documentId: string) {
+  return useQuery({
+    queryKey: ["filing_success", documentId],
+    enabled: !!documentId,
+    staleTime: STALE,
+    queryFn: async (): Promise<FilingSuccess | null> => {
+      const { data, error } = await sb
+        .from(TABLE.documentFiles)
+        .select("web_url, filename")
+        .eq("document_id", documentId)
+        .eq("role", "filed")
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (error) throw error;
+      return data as FilingSuccess | null;
+    },
+  });
+}
+
 export function useAcknowledgeFilingFailure(documentId: string) {
   const qc = useQueryClient();
   return useMutation({
@@ -63,6 +89,9 @@ export function useRetryIncomingDocumentFiling(documentId: string) {
       if (result.error) throw new Error("retry failed");
       return result;
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["filing_failures", documentId] }),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["filing_failures", documentId] });
+      qc.invalidateQueries({ queryKey: ["filing_success", documentId] });
+    },
   });
 }

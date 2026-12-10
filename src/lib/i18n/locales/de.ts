@@ -2794,6 +2794,8 @@ const de = {
         acknowledgeSuccess: "Als erledigt markiert.",
         acknowledgeFailed: "Konnte nicht markiert werden: {{error}}",
         viewInLog: "Details im Protokoll ansehen",
+        filed: "Abgelegt",
+        openInSharePoint: "In SharePoint öffnen",
       },
       lexoffice: {
         title: "Lexware",

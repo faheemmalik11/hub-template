@@ -2,6 +2,7 @@ export {
   useFilingFailures,
   useAcknowledgeFilingFailure,
   useRetryIncomingDocumentFiling,
+  useFilingSuccess,
 } from "./filing-failures";
 export {
   DOCUMENT_PAGES_SIZE,
