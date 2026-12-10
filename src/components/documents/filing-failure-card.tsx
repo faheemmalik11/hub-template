@@ -20,9 +20,9 @@ export function FilingFailureCard({ documentId }: { documentId: string }) {
       {failures.map((failure) => (
         <div
           key={failure.id}
-          className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-base text-foreground"
+          className="flex items-start gap-3 rounded-xl border border-danger/40 bg-danger-soft p-4 text-base text-foreground"
         >
-          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
+          <AlertTriangle className="mt-0.5 size-5 shrink-0 text-danger" />
           <div>
             <p className="font-medium">{t("documents.detail.filingFailure.title")}</p>
             <p className="mt-0.5 text-muted-foreground">
