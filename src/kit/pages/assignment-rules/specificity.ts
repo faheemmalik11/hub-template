@@ -73,6 +73,36 @@ export function orderRules(
   });
 }
 
+export type WinReason =
+  | { kind: "catchAll" }
+  | { kind: "dimensions"; dimensions: DimensionKey[]; hasReference: boolean }
+  | { kind: "reference" };
+
+export function winReason(winner: AssignmentRuleView, dimensions: DimensionKey[]): WinReason {
+  const pinned = pinnedDimensions(winner, dimensions);
+  if (pinned.length === 0 && !winner.referencePattern) return { kind: "catchAll" };
+  if (pinned.length > 0) {
+    return { kind: "dimensions", dimensions: pinned, hasReference: !!winner.referencePattern };
+  }
+  return { kind: "reference" };
+}
+
+export type LoseReason =
+  { kind: "dimensions"; dimensions: DimensionKey[] } | { kind: "reference" } | { kind: "recency" };
+
+export function loseReason(
+  winner: AssignmentRuleView,
+  loser: AssignmentRuleView,
+  dimensions: DimensionKey[],
+): LoseReason {
+  const winnerPinned = new Set(pinnedDimensions(winner, dimensions));
+  const loserPinned = new Set(pinnedDimensions(loser, dimensions));
+  const extra = dimensions.filter((key) => winnerPinned.has(key) && !loserPinned.has(key));
+  if (extra.length > 0) return { kind: "dimensions", dimensions: extra };
+  if (winner.referencePattern && !loser.referencePattern) return { kind: "reference" };
+  return { kind: "recency" };
+}
+
 export function findScopeTwin(
   rules: AssignmentRuleView[],
   candidate: {

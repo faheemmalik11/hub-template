@@ -93,6 +93,16 @@ export function useAssignmentRulesLabels(): AssignmentRulesLabels {
         onlyMatch: t("assignmentRules.test.onlyOne"),
         none: t("assignmentRules.test.none"),
         noneHint: t("assignmentRules.test.noneHint"),
+        winReasonCatchAll: t("assignmentRules.test.winReasonCatchAll"),
+        winReasonDimensions: (dimensionNames) =>
+          t("assignmentRules.test.winReasonDimensions", { dimensionNames }),
+        winReasonDimensionsWithReference: (dimensionNames) =>
+          t("assignmentRules.test.winReasonDimensionsWithReference", { dimensionNames }),
+        winReasonReference: t("assignmentRules.test.winReasonReference"),
+        loseReasonDimensions: (dimensionNames) =>
+          t("assignmentRules.test.loseReasonDimensions", { dimensionNames }),
+        loseReasonReference: t("assignmentRules.test.loseReasonReference"),
+        loseReasonRecency: t("assignmentRules.test.loseReasonRecency"),
       },
       pagination: {
         perPage: t("common.pagination.perPage"),
