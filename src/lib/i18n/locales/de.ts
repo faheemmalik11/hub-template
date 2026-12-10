@@ -553,8 +553,8 @@ const de = {
         hint: "Für Rechnungen ohne passende Regel gilt der Standardweg.",
       },
       toolbar: {
-        title: "Regeln und Playground",
-        text: 'Der Bereich "Regeln" zeigt alle Freigaberegeln. Im Bereich "Playground" testen Sie mit einer Beispielrechnung, welche Regel greifen würde.',
+        title: "Regeln und Testen",
+        text: 'Der Bereich "Regeln" zeigt alle Freigaberegeln. Im Bereich "Testen" prüfen Sie mit einer Beispielrechnung, welche Regel greifen würde.',
         hint: 'Eine neue Regel legen Sie oben rechts mit "Neue Regel" an.',
       },
       list: {
@@ -7219,7 +7219,7 @@ const de = {
       any: "beliebig",
       tabs: {
         rules: "Regeln",
-        playground: "Playground",
+        playground: "Testen",
       },
       standard: {
         step1: "Assistenz",
