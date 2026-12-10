@@ -772,6 +772,33 @@ function DetailDialog({ entry, onClose }: { entry: ProcessingLog | null; onClose
   );
 }
 
+/** Splits off a trailing embedded JSON object (e.g. a Graph error body) so it can be pretty-printed
+    separately from the surrounding prose, instead of rendered as one unreadable flat string. */
+function splitTrailingJson(text: string): { prefix: string; json: string | null } {
+  const start = text.lastIndexOf("{");
+  if (start === -1) return { prefix: text, json: null };
+  try {
+    const parsed = JSON.parse(text.slice(start));
+    return { prefix: text.slice(0, start).trimEnd(), json: JSON.stringify(parsed, null, 2) };
+  } catch {
+    return { prefix: text, json: null };
+  }
+}
+
+function ChangeEntryText({ text }: { text: string }) {
+  const { prefix, json } = splitTrailingJson(text);
+  return (
+    <div className="space-y-2">
+      <span className="break-words">{prefix}</span>
+      {json && (
+        <pre className="overflow-x-auto rounded-md bg-muted p-2 text-xs text-muted-foreground">
+          {json}
+        </pre>
+      )}
+    </div>
+  );
+}
+
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
@@ -971,7 +998,7 @@ function ChangeDetailDialog({
           <Field label={t("activityLog.changes.detail.type")}>{entry.type ?? "—"}</Field>
           <Field label={t("activityLog.changes.detail.table")}>{entry.table_name ?? "—"}</Field>
           <Field label={t("activityLog.changes.detail.text")}>
-            <span className="break-words">{entry.text ?? "—"}</span>
+            {entry.text ? <ChangeEntryText text={entry.text} /> : "—"}
           </Field>
           {entry.table_name === "documents" && entry.record_id && (
             <Field label={t("activityLog.changes.col.record")}>

@@ -2683,6 +2683,13 @@ const en = {
 
       filingFailure: {
         notFiled: "The document could not be filed automatically.",
+        retry: "Retry filing",
+        retrying: "Filing.",
+        retrySuccess: "The document was filed.",
+        retryFailed: "Could not be filed. See the activity log for details.",
+        retryUnsupported:
+          "This document cannot be filed automatically here. Please file it by hand.",
+        retryAlreadyFiled: "The document is already filed.",
         acknowledge: "Mark as resolved",
         acknowledging: "Marking.",
         acknowledgeSuccess: "Marked as resolved.",

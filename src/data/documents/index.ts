@@ -1,4 +1,8 @@
-export { useFilingFailures, useAcknowledgeFilingFailure } from "./filing-failures";
+export {
+  useFilingFailures,
+  useAcknowledgeFilingFailure,
+  useRetryIncomingDocumentFiling,
+} from "./filing-failures";
 export {
   DOCUMENT_PAGES_SIZE,
   COSTANALYSIS_DOCUMENT_COLUMNS,
