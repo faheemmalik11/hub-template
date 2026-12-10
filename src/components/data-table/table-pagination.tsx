@@ -38,7 +38,7 @@ export function TablePagination({
           value={String(pageSize)}
           onValueChange={(v) => onPageSize(Number(v))}
           ariaLabel={t("common.pagination.perPage")}
-          className="h-8 w-[80px]"
+          className="h-8 w-24"
           options={PAGE_SIZES.map((s) => ({ value: String(s), label: String(s) }))}
         />
         <span className="hidden text-muted-foreground sm:inline">

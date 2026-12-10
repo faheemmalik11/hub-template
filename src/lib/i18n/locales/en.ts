@@ -5059,6 +5059,7 @@ const en = {
       GARAGE: "Garage/parking",
       INVESTMENT: "Investment",
       SHORT_TERM_ACCOMODATION: "Holiday property",
+      SPECIAL_PURPOSE: "Special-purpose property",
     },
     marketingTypes: {
       BUY: "Sale",
