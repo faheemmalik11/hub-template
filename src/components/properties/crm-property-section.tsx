@@ -127,7 +127,7 @@ export function CrmFactsCard({ propertyCode }: { propertyCode: string }) {
   return (
     <section className="rounded-xl border border-border bg-card p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold text-foreground">
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
           {t("propertyListings.cardTitle")}
         </h2>
         <span className="text-xs text-muted-foreground">
@@ -161,7 +161,7 @@ export function CrmAllFieldsCard({ propertyCode }: { propertyCode: string }) {
 
   return (
     <section className="rounded-xl border border-border bg-card p-5">
-      <h2 className="text-base font-semibold text-foreground">
+      <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
         {t("propertyListings.allFields.title")}
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">

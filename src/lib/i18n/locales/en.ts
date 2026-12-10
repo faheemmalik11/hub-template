@@ -4897,6 +4897,10 @@ const en = {
         booked: "Booked to this property",
         companies: "Companies",
       },
+      tab: {
+        overview: "Overview",
+        allFields: "All fields",
+      },
       field: {
         code: "Code",
         name: "Name",

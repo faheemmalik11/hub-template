@@ -119,6 +119,8 @@ export interface PropertiesConfig {
 
   /** Wraps the "back to the list" control in the Hub's own router link, so it's middle-clickable; falls back to a plain button. */
   backLink?: (props: { className: string; children: ReactNode }) => ReactNode;
+  /** Splits the two columns into an Overview/All fields tab pair, same pattern as the company page. */
+  tabs?: boolean;
 }
 
 /** The `?neu=<code>` deep link, which opens the create dialog pre-filled. */
