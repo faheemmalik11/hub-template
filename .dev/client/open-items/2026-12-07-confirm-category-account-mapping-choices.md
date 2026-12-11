@@ -28,3 +28,13 @@ respectively, both explicitly marked provisional per Fabian's own 7 Dec note and
 Status: still `new` -- "an account exists" and "the account is confirmed" are separate questions.
 Only the first is answered. The five question-2 picks and the two provisional 7 Dec additions all
 still await the bookkeeper's (Ayla's) or the client's explicit confirmation.
+
+11 Dec 2026: the "no dedicated software account exists" claim behind SOFTWARE -> 6837 was based
+only on the shorter, categorized PDF -- the full 260-account chart (never actually opened until
+today) has an unused account named exactly for this, 6495 "Wartungskosten für Hard- und Software",
+but whether Lexware has tagged it with any category at all is unconfirmed (it has zero bookings, so
+neither PDF shows a tag for it either way). Re-auditing all 10 rows properly, not just this one --
+see `.dev/client/plans/features/category-account-mapping-reaudit.md` for the full row-by-row
+findings and the verification steps still needed before a revised ask goes back to Fabian. Do not
+send him anything based on the original 5 picks above until that plan's verification steps are
+done.

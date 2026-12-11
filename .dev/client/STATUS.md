@@ -5,7 +5,7 @@ this file each session rather than appending to it. Session-by-session history l
 `status/`, one dated file per session, see `status/README.md`, consulted only when searching old
 history. Verify against the actual code before relying on any line here.
 
-Last updated: 2026-12-10. Originally migrated from this worktree's own
+Last updated: 2026-12-11. Originally migrated from this worktree's own
 `planning/communication/sessions/` log on 2026-11-30.
 
 ## Who and what
@@ -620,3 +620,47 @@ OneDrive (Microsoft 365), email over IMAP on a webgo server, Vereinte Volksbank.
   points of his 10:47 message plus the final-validation flag, states plainly that the filing
   mechanism itself is proven (including against the real new site, not just reasoned about), and
   that the one remaining step depends on Robin's folder, not on anything left to build here.
+
+## Implemented, 11 Dec
+
+- Pre-handover test-document cleanup (go-live 16:30 today), verified against the live database
+  before acting rather than assumed: every row named in the briefing (`TEST-DEC9-4471` x2,
+  `test-filing-structure(.pdf|-eingang.pdf)` x2 dated 2027, `sample-invoice.pdf` /
+  `sample-invoice (7).pdf`, and all five no-issuer/no-number/no-amount rows) was already
+  soft-deleted (`deleted_at` set) by an earlier pass -- zero new soft-deletes needed. **Corrects
+  the 9 Dec note above**: the Vattenfall/Northwind document (`da059389`) had been soft-deleted and
+  `not_relevant_at` set, but the 9 Dec fix was a direct SQL `UPDATE` against those flag columns
+  only -- it never set `workflow_status` (left at `received`) or `updated_at`, and wrote no
+  `document_history` row, unlike either real mutation hook
+  (`useSoftDeleteDocument`/`useSetNotRelevant` in `src/data/documents/documents.ts` and
+  `src/data/review/review.ts`). That is almost certainly why it still read `received` when opened
+  directly, even though `deleted_at is null` already excluded it from every real list/view
+  (`v_documents_list` → `v_documents_search` → `v_documents_review`, and `invoice_queue_kpis()`).
+  Fixed to match the real mechanism: `workflow_status` set to `not_relevant`, `updated_at` bumped,
+  two backfilled `document_history` rows (`deletion`, `not_relevant` with
+  `previous_workflow_status: 'received'`). Verified none of the twelve rows across all groups
+  appear in `v_documents_list`/`v_documents_review`/`invoice_queue_kpis()`. No ambiguous rows found
+  in the no-issuer/no-number/no-amount group -- all five were empty test uploads, soft-deleted
+  within minutes of their own creation. No code touched. Full detail in
+  `.dev/client/open-items/2026-12-11-clean-up-test-documents-before-handover.md`.
+
+## Implemented, 11 Dec
+
+- `direction_folders` hyphen fix (go-live-day acceptance item #1, Fabian's 14:04 briefing section
+  1): `storage.filing_target_settings.direction_folders` on tenant `vanopen` corrected from
+  `01_RECHNUNGEN_EINNAHMEN`/`02_RECHNUNGEN_AUSGABEN` (underscore) to
+  `01_RECHNUNGEN-EINNAHMEN`/`02_RECHNUNGEN-AUSGABEN` (hyphen), matching the client's own existing
+  SharePoint folders exactly; the eingang/ausgang-to-folder-number assignment itself was already
+  correct, only the separator changed. Changed both the client's own `tenant_settings` row (the
+  one that actually wins) and the admin registry's `tenant_config` row (via
+  `admin_save_tenant_config`, per book-keeping's own `tenant-settings` skill), following its full
+  safe read/backup/diff/write/verify procedure. Verified via the real loader (effective value now
+  hyphenated), via a direct diff against before-snapshots (only the two hyphen characters moved,
+  nothing else in either row), via all ten tenants in the admin registry still composing cleanly,
+  and via a read-only call to the real registered `channel_root_by_direction_year_and_month`
+  function against the real `channel_folders` binding for `email_imap` -- `eingang` resolves to
+  `02_RECHNUNGEN-AUSGABEN/2026/12_2026`, `ausgang` to `01_RECHNUNGEN-EINNAHMEN/2026/12_2026`, both
+  matching the client's real folder names. No Graph call made, nothing filed, no document touched.
+  `channel_folders`/`companies` site/folder bindings untouched (Fabian's own today). See
+  `open-items/2026-12-11-fix-direction-folders-hyphen-naming.md` for the full before/after and
+  verification detail.

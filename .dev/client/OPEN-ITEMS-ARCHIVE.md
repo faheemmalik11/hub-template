@@ -13,6 +13,7 @@ The file itself stays in `open-items/`, only the row moved.
 | [2026-11-27](open-items/2026-11-27-where-did-nicole-kemmerichs-admin-role-come-from.md) | QUESTION | Where did Nicole Kemmerich's admin role come from | answered |
 | [2026-11-27](open-items/2026-11-27-does-van-oepen-book-keeping-tenant-run-date-type-issuer-naming.md) | QUESTION | Does van Oepen's book-keeping tenant run date_type_issuer naming | answered |
 | [2026-11-30](open-items/2026-11-30-build-realised-price-writeback-now-and-how-to-tell-fabian.md) | QUESTION | Build the realised-price write-back now, and how to tell Fabian | answered |
+| [2026-12-11](open-items/2026-12-11-fix-direction-folders-hyphen-naming.md) | ASK | Fix direction_folders to match the client's hyphenated names | done |
 | [2026-11-30](open-items/2026-11-30-register-the-lexware-payment-cancellation-webhook.md) | ASK | Register the Lexware payment/cancellation webhook | done |
 | [2026-11-30](open-items/2026-11-30-build-three-invoice-mail-text-templates.md) | ASK | Build the three invoice mail-text templates from the attached file | done |
 | [2026-11-30](open-items/2026-11-30-update-book-keepings-own-file-naming-module.md) | ASK | Update book-keeping's own file-naming module | done |
@@ -52,3 +53,4 @@ The file itself stays in `open-items/`, only the row moved.
 | [2026-12-07](open-items/2026-12-07-missing-company-address-blocks-referrer-credit-note.md) | ASK | Missing company address blocks the referrer credit note | answered |
 | [2026-12-07](open-items/2026-12-07-role-dropdown-shows-buchhaltung-twice.md) | ASK | Role dropdown shows "Buchhaltung" twice | done |
 | [2026-12-03](open-items/2026-12-03-could-kmags-datev-pull-double-book.md) | QUESTION | Could KMAG's DATEV pull double-book anything the Hub sends | done |
+| [2026-12-11](open-items/2026-12-11-clean-up-test-documents-before-handover.md) | ASK | Remove leftover test documents before the 16:30 handover | done |
