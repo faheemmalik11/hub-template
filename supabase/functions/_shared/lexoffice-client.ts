@@ -333,6 +333,17 @@ function normalizedVoucherNumber(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, "");
 }
 
+// The Hub's own voucherDate is a plain "YYYY-MM-DD". Lexware's voucherlist always answers with a
+// full local-midnight timestamp for the same calendar day, e.g. "2026-05-21T00:00:00.000+02:00" --
+// confirmed live against the API, not assumed. Comparing those two forms with exact string equality
+// never matches, which silently defeated the date guard below for every document, not only the ones
+// a stray space already hid: a real duplicate's voucher number matched, but its date never did, so
+// the guard excluded the true match and let a second voucher through. Comparing only the first 10
+// characters compares calendar days on both sides regardless of which form a caller passes.
+function normalizedVoucherDate(value: string): string {
+  return value.slice(0, 10);
+}
+
 // A push that failed after Lexware had already created the voucher leaves the document unsynced,
 // so the retry would raise a second one for the same invoice. Lexware has no uniqueness of its own
 // on a voucher number, so the retry has to look before it writes.
@@ -351,7 +362,9 @@ export async function findPurchaseVoucher(
     (one) =>
       one.voucherNumber !== undefined &&
       normalizedVoucherNumber(one.voucherNumber) === target &&
-      (voucherDate === undefined || one.voucherDate === undefined || one.voucherDate === voucherDate) &&
+      (voucherDate === undefined ||
+        one.voucherDate === undefined ||
+        normalizedVoucherDate(one.voucherDate) === normalizedVoucherDate(voucherDate)) &&
       (totalGrossAmount === undefined ||
         one.totalAmount === undefined ||
         Math.abs(one.totalAmount - totalGrossAmount) < 0.01),
