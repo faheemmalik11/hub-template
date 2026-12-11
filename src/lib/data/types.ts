@@ -275,6 +275,9 @@ export interface InvoiceSettings {
   payment_due_date_reminder_days: number;
   finalise_in_lexware: boolean;
   require_accounting_check: boolean;
+  invoice_title_template: string;
+  invoice_introduction_template: string;
+  invoice_remark_template: string;
   updated_at: string;
   updated_by: string | null;
 }
@@ -901,6 +904,23 @@ export interface CostAnalysisAccountMapping {
   confirmed_by: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export interface AccountMappingHistoryEntry {
+  id: string;
+  type: string;
+  text: string | null;
+  actor: string | null;
+  at: string;
+}
+
+export interface DocumentUnderPreviousAccount {
+  id: string;
+  issuer: string | null;
+  invoice_number: string | null;
+  amount_gross: number | null;
+  accounting_external_id: string | null;
+  lexoffice_sync_requested_at: string | null;
 }
 
 // Approval workflow (Briefing Screen 6, migration 0035). Name-based, not tied to Supabase auth

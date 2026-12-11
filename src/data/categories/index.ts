@@ -1,8 +1,10 @@
 export {
+  useAccountMappingHistory,
   useBulkCreateAssignmentRules,
   useCostAnalysisAccountMapping,
   useCostAnalysisCategories,
   useCreateCostAnalysisCategory,
+  useDocumentsUnderAccount,
   useExtractChartOfAccounts,
   useImportCostAnalysisAccountMapping,
   useLexofficeCategories,
