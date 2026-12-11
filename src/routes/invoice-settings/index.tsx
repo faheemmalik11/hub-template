@@ -169,7 +169,6 @@ function SettingsForm({
   const [countryCode, setCountryCode] = useState(settings.country_code);
   const [invoiceFallbackLabel, setInvoiceFallbackLabel] = useState(settings.invoice_fallback_label);
   const [invoiceUnitName, setInvoiceUnitName] = useState(settings.invoice_unit_name);
-  const [defaultPaymentMethod, setDefaultPaymentMethod] = useState(settings.default_payment_method);
   const [documentFallbackLabel, setDocumentFallbackLabel] = useState(
     settings.document_fallback_label,
   );
@@ -204,7 +203,6 @@ function SettingsForm({
     setCountryCode(settings.country_code);
     setInvoiceFallbackLabel(settings.invoice_fallback_label);
     setInvoiceUnitName(settings.invoice_unit_name);
-    setDefaultPaymentMethod(settings.default_payment_method);
     setDocumentFallbackLabel(settings.document_fallback_label);
     setTimezone(settings.timezone);
     setPaymentTermDays(String(settings.payment_term_days));
@@ -255,7 +253,6 @@ function SettingsForm({
   const textInvalid =
     invoiceFallbackLabel.trim() === "" ||
     invoiceUnitName.trim() === "" ||
-    defaultPaymentMethod.trim() === "" ||
     documentFallbackLabel.trim() === "";
   const timezoneInvalid = timezone.trim() === "";
   const duplicateKinds = new Set(
@@ -286,7 +283,6 @@ function SettingsForm({
     countryCode !== settings.country_code ||
     invoiceFallbackLabel !== settings.invoice_fallback_label ||
     invoiceUnitName !== settings.invoice_unit_name ||
-    defaultPaymentMethod !== settings.default_payment_method ||
     documentFallbackLabel !== settings.document_fallback_label ||
     timezone !== settings.timezone ||
     parsedPaymentTermDays !== Number(settings.payment_term_days) ||
@@ -323,7 +319,6 @@ function SettingsForm({
         country_code: countryCode,
         invoice_fallback_label: invoiceFallbackLabel,
         invoice_unit_name: invoiceUnitName,
-        default_payment_method: defaultPaymentMethod,
         document_fallback_label: documentFallbackLabel,
         timezone,
         payment_term_days: parsedPaymentTermDays,
@@ -413,14 +408,6 @@ function SettingsForm({
           title={t("invoiceSettings.card.voucherRemark.title")}
           desc={t("invoiceSettings.card.voucherRemark.desc")}
         >
-          <Field
-            label={t("invoiceSettings.field.defaultPaymentMethod")}
-            value={defaultPaymentMethod}
-            onChange={setDefaultPaymentMethod}
-            disabled={editingDisabled}
-            invalid={defaultPaymentMethod.trim() === ""}
-            errorText={t("invoiceSettings.textRequired")}
-          />
           <Field
             label={t("invoiceSettings.field.documentFallbackLabel")}
             value={documentFallbackLabel}

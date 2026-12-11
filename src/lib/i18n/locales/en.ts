@@ -4671,7 +4671,7 @@ const en = {
       },
       voucherRemark: {
         title: "Remark on the receipt",
-        desc: "Used when the receipt carries no payment method and no reference.",
+        desc: "Used when the receipt carries no reference. If the payment method is missing, that part of the remark is simply left out.",
       },
       kindLabels: {
         title: "Wording per invoice type",
@@ -4739,7 +4739,6 @@ const en = {
       countryCode: "Country code",
       invoiceFallbackLabel: "General wording",
       invoiceUnitName: "Unit",
-      defaultPaymentMethod: "Payment method",
       documentFallbackLabel: "General receipt wording",
       kind: "Invoice type",
       kindLabel: "Wording",

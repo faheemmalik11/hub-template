@@ -4843,7 +4843,7 @@ const de = {
       },
       voucherRemark: {
         title: "Vermerk auf dem Beleg",
-        desc: "Wird verwendet, wenn am Beleg keine Zahlungsart oder kein Verwendungszweck steht.",
+        desc: "Wird verwendet, wenn am Beleg kein Verwendungszweck steht. Fehlt die Zahlungsart, wird dieser Teil des Vermerks einfach weggelassen.",
       },
       kindLabels: {
         title: "Bezeichnung je Rechnungsart",
@@ -4912,7 +4912,6 @@ const de = {
       countryCode: "Länderkürzel",
       invoiceFallbackLabel: "Allgemeine Bezeichnung",
       invoiceUnitName: "Einheit",
-      defaultPaymentMethod: "Zahlungsart",
       documentFallbackLabel: "Allgemeine Belegbezeichnung",
       kind: "Rechnungsart",
       kindLabel: "Bezeichnung",
