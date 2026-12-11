@@ -4455,7 +4455,16 @@ function DocumentDetail({ doc }: { doc: Document }) {
 
             {/* Tab: Zahlung & Abgleich — manual paid status + BANKSapi reconciliation */}
             <TabsContent value="zahlung" className="mt-4 space-y-6">
-              <Section title={t("documents.detail.section.zahlungsstatus")}>
+              <Section
+                title={t("documents.detail.section.zahlungsstatus")}
+                editable
+                editDisabled={!canEdit("zahlungsstatus")}
+                isEditing={isEdit("zahlungsstatus")}
+                saving={updateDocument.isPending}
+                onEdit={() => startEdit("zahlungsstatus")}
+                onCancel={cancel}
+                onSave={save}
+              >
                 {/* The three payment axes -- paid, reconciled, handed to DATEV. This used to be a
                     card standing above the tabs, on every tab, saying the same thing the header
                     already says with its Abgleich badge. It belongs where the payment is actually
@@ -4468,6 +4477,18 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     </li>
                   ))}
                 </ul>
+                {/* Also editable from Details -> Weitere Angaben, but a payment-focused person
+                    looks for the payment method here, on the payment tab, not buried in a generic
+                    catch-all section. */}
+                <div className="mb-3 max-w-xs">
+                  <Field
+                    edit={isEdit("zahlungsstatus")}
+                    label={t("documents.detail.field.zahlungsart")}
+                    value={doc.payment_method}
+                    formValue={form.payment_method}
+                    onChange={(v) => set("payment_method", v)}
+                  />
+                </div>
                 <div className="rounded-lg bg-muted/40 px-3 py-2">
                   <div className="flex items-center justify-between">
                     <span className="text-base text-muted-foreground">
