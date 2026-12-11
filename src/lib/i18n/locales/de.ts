@@ -4565,6 +4565,30 @@ const de = {
     cancel: "Abbrechen",
     accountNumber: "Kontonummer",
     accountName: "Kontobezeichnung",
+    history: {
+      button: "Verlauf",
+      title: "Verlauf: {{category}}",
+      subtitle: "Änderungen an dieser Kontozuordnung und wer sie vorgenommen hat.",
+      empty: "Noch keine Änderungen an dieser Zuordnung.",
+      emptyHint: "Eine Änderung erscheint hier, sobald das Konto geändert oder bestätigt wird.",
+      type: {
+        account_mapping_changed: "Konto geändert",
+        account_mapping_confirmed: "Bestätigt",
+        account_mapping_unconfirmed: "Bestätigung zurückgenommen",
+      },
+      outgoingNotCovered:
+        "Für Ausgangsrechnungen gibt es noch keine Verknüpfung zu einer Kategorie, daher kann hier keine Liste angezeigt werden.",
+      affected: {
+        show: "Belege unter dem alten Konto anzeigen",
+        hide: "Belege ausblenden",
+        empty: "In diesem Zeitraum wurde kein Beleg unter dem alten Konto gebucht.",
+        col: {
+          issuer: "Aussteller",
+          number: "Rechnungsnummer",
+          amount: "Betrag",
+        },
+      },
+    },
     aiImport: {
       button: "Mit KI importieren",
       title: "Kontenrahmen mit KI importieren",
@@ -4837,6 +4861,10 @@ const de = {
         title: "Prüfung der Ausgangsrechnung",
         desc: "Ob eine Provisionsrechnung vor der Übergabe an Lexware geprüft werden muss.",
       },
+      invoiceText: {
+        title: "Begleittext auf der Rechnung",
+        desc: "Titel, Einleitung und Vermerk, die zusätzlich zur Rechnungsposition auf der PDF stehen, die Käufer oder Verkäufer erhalten. Noch ohne Text. Der Wortlaut muss vom Kunden freigegeben werden.",
+      },
       reminders: {
         title: "Erinnerungen",
         desc: "Wann die Administratoren an einen Verkauf erinnert werden, der noch Aufmerksamkeit braucht.",
@@ -4896,6 +4924,15 @@ const de = {
       paymentDueDateReminderDays: "Nach so vielen Tagen erinnern (kein Zahlungsziel gesetzt)",
       donationThresholdAmount: "Schwelle (Kaufpreis)",
       donationAmount: "Spendenbetrag",
+      invoiceTitleTemplate: "Titel (Vorlage)",
+      invoiceIntroductionTemplate: "Einleitung (Vorlage)",
+      invoiceRemarkTemplate: "Vermerk (Vorlage)",
+    },
+    invoiceText: {
+      placeholdersHint:
+        "Verfügbare Platzhalter: {{property}} für das Objekt, {{deal_side}} für Käufer oder Verkäufer, {{notary_date}} für das Datum des Notartermins. Leer lassen, damit das Feld auf der Rechnung weggelassen wird.",
+      untestedHint:
+        "Laut Lexware-Dokumentation vorhanden, aber noch nicht gegen die echte Schnittstelle getestet.",
     },
     timezoneInvalid: "Bitte eine Zeitzone auswählen.",
     donationThresholdAmountInvalid: "Bitte eine Zahl größer als 0 eingeben.",
