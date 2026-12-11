@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Textarea } from "@/components/ui/textarea";
 import { ErrorState } from "@/components/documents/query-states";
 import { InvoiceMailTemplatesPanel } from "@/components/invoice-settings/invoice-mail-templates-panel";
 import {
@@ -184,6 +185,13 @@ function SettingsForm({
   const [paymentDueDateReminderDays, setPaymentDueDateReminderDays] = useState(
     String(settings.payment_due_date_reminder_days),
   );
+  const [invoiceTitleTemplate, setInvoiceTitleTemplate] = useState(settings.invoice_title_template);
+  const [invoiceIntroductionTemplate, setInvoiceIntroductionTemplate] = useState(
+    settings.invoice_introduction_template,
+  );
+  const [invoiceRemarkTemplate, setInvoiceRemarkTemplate] = useState(
+    settings.invoice_remark_template,
+  );
   const [labels, setLabels] = useState<InvoiceKindLabel[]>(kindLabels);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -206,6 +214,9 @@ function SettingsForm({
     setFinaliseInLexware(settings.finalise_in_lexware);
     setRequireAccountingCheck(settings.require_accounting_check);
     setPaymentDueDateReminderDays(String(settings.payment_due_date_reminder_days));
+    setInvoiceTitleTemplate(settings.invoice_title_template);
+    setInvoiceIntroductionTemplate(settings.invoice_introduction_template);
+    setInvoiceRemarkTemplate(settings.invoice_remark_template);
     setLabels(kindLabels);
   }
 
@@ -283,6 +294,9 @@ function SettingsForm({
     finaliseInLexware !== settings.finalise_in_lexware ||
     requireAccountingCheck !== settings.require_accounting_check ||
     parsedPaymentDueDateReminderDays !== Number(settings.payment_due_date_reminder_days) ||
+    invoiceTitleTemplate !== settings.invoice_title_template ||
+    invoiceIntroductionTemplate !== settings.invoice_introduction_template ||
+    invoiceRemarkTemplate !== settings.invoice_remark_template ||
     labelsChanged;
 
   const editingDisabled = !canEdit || isSaving;
@@ -317,6 +331,9 @@ function SettingsForm({
         finalise_in_lexware: finaliseInLexware,
         require_accounting_check: requireAccountingCheck,
         payment_due_date_reminder_days: parsedPaymentDueDateReminderDays,
+        invoice_title_template: invoiceTitleTemplate,
+        invoice_introduction_template: invoiceIntroductionTemplate,
+        invoice_remark_template: invoiceRemarkTemplate,
       });
       await saveKindLabels.mutateAsync(labels);
       toast.success(t("invoiceSettings.toast.saved"));
@@ -474,6 +491,36 @@ function SettingsForm({
               </span>
             </span>
           </label>
+        </SettingsRow>
+
+        <SettingsRow
+          title={t("invoiceSettings.card.invoiceText.title")}
+          desc={t("invoiceSettings.card.invoiceText.desc")}
+          wide
+        >
+          <p className="text-xs text-muted-foreground">
+            {t("invoiceSettings.invoiceText.placeholdersHint")}
+          </p>
+          <TemplateField
+            label={t("invoiceSettings.field.invoiceTitleTemplate")}
+            value={invoiceTitleTemplate}
+            onChange={setInvoiceTitleTemplate}
+            disabled={editingDisabled}
+          />
+          <TemplateField
+            label={t("invoiceSettings.field.invoiceIntroductionTemplate")}
+            hint={t("invoiceSettings.invoiceText.untestedHint")}
+            value={invoiceIntroductionTemplate}
+            onChange={setInvoiceIntroductionTemplate}
+            disabled={editingDisabled}
+          />
+          <TemplateField
+            label={t("invoiceSettings.field.invoiceRemarkTemplate")}
+            hint={t("invoiceSettings.invoiceText.untestedHint")}
+            value={invoiceRemarkTemplate}
+            onChange={setInvoiceRemarkTemplate}
+            disabled={editingDisabled}
+          />
         </SettingsRow>
 
         <SettingsRow
@@ -754,6 +801,32 @@ function Field({
         onChange={(event) => onChange(event.target.value)}
       />
       {invalid && <p className="text-xs text-amber-700">{errorText}</p>}
+    </div>
+  );
+}
+
+function TemplateField({
+  label,
+  hint,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  hint?: string;
+  value: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+}) {
+  return (
+    <div className="space-y-1">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <Textarea
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      />
+      {hint && <p className="text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }

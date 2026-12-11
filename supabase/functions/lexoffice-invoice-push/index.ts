@@ -55,7 +55,31 @@ interface CustomerRow {
 interface DealRow {
   id: string;
   vat_rate: number;
+  notarised_on: string | null;
   property: { name: string; address: string | null } | null;
+}
+
+// German word for the recipient on the invoice PDF itself, not a translation of UI chrome.
+const INVOICE_TEXT_DEAL_SIDE_LABEL_DE: Record<string, string> = {
+  buyer: "Käufer",
+  seller: "Verkäufer",
+};
+
+function germanDate(dateOnly: string | null): string {
+  if (!dateOnly) return "";
+  const [year, month, day] = dateOnly.split("-");
+  return year && month && day ? `${day}.${month}.${year}` : "";
+}
+
+function fillInvoiceTextTemplate(
+  template: string,
+  values: { property: string; dealSide: string; notaryDate: string },
+): string | undefined {
+  if (!template.trim()) return undefined;
+  return template
+    .replaceAll("{{property}}", values.property)
+    .replaceAll("{{deal_side}}", values.dealSide)
+    .replaceAll("{{notary_date}}", values.notaryDate);
 }
 
 // Never reclaimable on staleness, unlike claimForFileFetch below: createInvoice has no dedup
@@ -187,7 +211,7 @@ async function loadCustomer(db: Db, customerId: string): Promise<CustomerRow> {
 async function loadDeal(db: Db, dealId: string): Promise<DealRow | null> {
   const { data, error } = await db
     .from(TABLE.deals)
-    .select("id, vat_rate, property:properties(name, address)")
+    .select("id, vat_rate, notarised_on, property:properties(name, address)")
     .eq("id", dealId)
     .maybeSingle();
   if (error) throw new Error(`deal lookup failed: ${error.message}`);
@@ -281,8 +305,20 @@ async function buildInvoicePayload(
     : null;
   const paymentTermLabelTemplate = perSideLabel?.trim() || wording.paymentTermLabelTemplate;
 
+  const textValues = {
+    property: property?.name ?? "",
+    dealSide: side ? INVOICE_TEXT_DEAL_SIDE_LABEL_DE[side] ?? "" : "",
+    notaryDate: germanDate(deal?.notarised_on ?? null),
+  };
+  const title = fillInvoiceTextTemplate(wording.invoiceTitleTemplate, textValues);
+  const introduction = fillInvoiceTextTemplate(wording.invoiceIntroductionTemplate, textValues);
+  const remark = fillInvoiceTextTemplate(wording.invoiceRemarkTemplate, textValues);
+
   return {
     voucherDate,
+    ...(title !== undefined ? { title } : {}),
+    ...(introduction !== undefined ? { introduction } : {}),
+    ...(remark !== undefined ? { remark } : {}),
     paymentConditions: days === null ? undefined : {
       paymentTermDuration: days,
       paymentTermLabel: paymentTermLabelTemplate.replace("{{days}}", String(days)),
