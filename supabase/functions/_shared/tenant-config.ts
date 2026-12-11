@@ -15,6 +15,9 @@ export interface TaxDefaults {
   defaultVatRate: number;
   paymentTermDays: number;
   finaliseInLexware: boolean;
+  // Null disables the cut-off entirely -- every document is eligible for transfer, same as before
+  // this setting existed. The value itself is set from the admin panel, never defaulted in code.
+  lexwareTransferCutoffDate: string | null;
 }
 
 export interface InvoiceWording {
@@ -26,6 +29,9 @@ export interface InvoiceWording {
   paymentTermLabelTemplate: string;
   paymentTermLabelBuyer: string | null;
   paymentTermLabelSeller: string | null;
+  invoiceTitleTemplate: string;
+  invoiceIntroductionTemplate: string;
+  invoiceRemarkTemplate: string;
 }
 
 interface InvoiceSettingsRow {
@@ -40,6 +46,10 @@ interface InvoiceSettingsRow {
   payment_term_label_template: string;
   payment_term_label_buyer: string | null;
   payment_term_label_seller: string | null;
+  invoice_title_template: string;
+  invoice_introduction_template: string;
+  invoice_remark_template: string;
+  lexware_transfer_cutoff_date: string | null;
 }
 
 const DEFAULT_LOCALE_SETTINGS: LocaleSettings = {
@@ -60,6 +70,10 @@ const DEFAULT_INVOICE_SETTINGS: InvoiceSettingsRow = {
   payment_term_label_template: "Zahlbar innerhalb von {{days}} Tagen, ohne Abzug.",
   payment_term_label_buyer: null,
   payment_term_label_seller: null,
+  invoice_title_template: "",
+  invoice_introduction_template: "",
+  invoice_remark_template: "",
+  lexware_transfer_cutoff_date: null,
 };
 
 const DEFAULT_KIND_LABELS: Record<string, string> = {
@@ -100,7 +114,7 @@ async function invoiceSettings(): Promise<{
   const { data, error } = await db
     .from(TABLE.invoiceSettings)
     .select(
-      "default_vat_rate, payment_term_days, finalise_in_lexware, country_code, invoice_fallback_label, invoice_unit_name, default_payment_method, document_fallback_label, payment_term_label_template, payment_term_label_buyer, payment_term_label_seller",
+      "default_vat_rate, payment_term_days, finalise_in_lexware, country_code, invoice_fallback_label, invoice_unit_name, default_payment_method, document_fallback_label, payment_term_label_template, payment_term_label_buyer, payment_term_label_seller, invoice_title_template, invoice_introduction_template, invoice_remark_template, lexware_transfer_cutoff_date",
     )
     .eq("id", true)
     .maybeSingle();
@@ -133,6 +147,7 @@ export async function taxDefaults(): Promise<TaxDefaults> {
     defaultVatRate: Number(settings.default_vat_rate),
     paymentTermDays: Number(settings.payment_term_days),
     finaliseInLexware: settings.finalise_in_lexware,
+    lexwareTransferCutoffDate: settings.lexware_transfer_cutoff_date,
   };
 }
 
@@ -147,6 +162,9 @@ export async function invoiceWording(): Promise<InvoiceWording> {
     paymentTermLabelTemplate: settings.payment_term_label_template,
     paymentTermLabelBuyer: settings.payment_term_label_buyer,
     paymentTermLabelSeller: settings.payment_term_label_seller,
+    invoiceTitleTemplate: settings.invoice_title_template,
+    invoiceIntroductionTemplate: settings.invoice_introduction_template,
+    invoiceRemarkTemplate: settings.invoice_remark_template,
   };
 }
 

@@ -72,6 +72,7 @@ export const TABLE = {
   invoiceMailTemplates: "invoice_mail_templates",
   invoiceSettings: "invoice_settings",
   manualBookings: "manual_bookings",
+  marketplacePlatforms: "marketplace_platforms",
   matchingSettings: "matching_settings",
   notificationChannels: "notification_channels",
   notificationDispatchLog: "notification_dispatch_log",

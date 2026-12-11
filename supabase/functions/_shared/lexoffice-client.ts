@@ -141,6 +141,9 @@ export interface LexofficeInvoiceInput {
   shippingConditions: { shippingDate: string; shippingType: "service" };
   paymentConditions?: { paymentTermLabel: string; paymentTermDuration: number };
   contactId?: string;
+  title?: string;
+  introduction?: string;
+  remark?: string;
 }
 
 export interface LexofficeInvoiceResult {
@@ -175,6 +178,34 @@ export async function createContact(
     method: "POST",
     body: payload,
   })) as LexofficeContact;
+}
+
+function normalizedContactName(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+function exactContactNameMatch(
+  matches: LexofficeContact[],
+  name: string,
+): LexofficeContact | undefined {
+  const target = normalizedContactName(name);
+  return matches.find((one) => normalizedContactName(one.company?.name ?? "") === target);
+}
+
+// Lexware's contact search is a substring match, not a lookup -- "Kmag" also returns every other
+// contact with a K or an M in its name. Taking the first hit unchecked once attached a document to
+// the wrong vendor; this only ever reuses a contact whose name matches exactly, and creates a new
+// one otherwise rather than guess.
+export async function resolveContactByExactMatchOrCreate(
+  db: Db,
+  apiKey: string,
+  searchName: string,
+  createPayload: Record<string, unknown>,
+): Promise<string> {
+  const matches = await searchContacts(db, apiKey, searchName);
+  const exact = exactContactNameMatch(matches, searchName);
+  if (exact) return exact.id;
+  return (await createContact(db, apiKey, createPayload)).id;
 }
 
 export async function createInvoice(
@@ -252,6 +283,56 @@ export interface LexofficeVoucherListEntry {
   totalAmount?: number;
 }
 
+const PURCHASE_VOUCHER_SEARCH_PAGE_SIZE = 250;
+const PURCHASE_VOUCHER_SEARCH_MAX_PAGES = 10;
+
+// Lexware answers 400 the moment "overdue" is combined with any other status in voucherStatus, so
+// it is always asked for on its own and merged with the rest here -- a voucher past its due date
+// (the normal case once a cut-off date is in the past) would otherwise be invisible to every caller.
+const PURCHASE_VOUCHER_SEARCH_STATUS_GROUPS = [
+  "open,paid,paidoff,voided,unchecked",
+  "overdue",
+] as const;
+
+async function purchaseVoucherListPage(
+  db: Db,
+  apiKey: string,
+  voucherStatus: string,
+  page: number,
+): Promise<LexofficeVoucherListEntry[]> {
+  const params = new URLSearchParams({
+    voucherType: "purchaseinvoice",
+    voucherStatus,
+    size: String(PURCHASE_VOUCHER_SEARCH_PAGE_SIZE),
+    page: String(page),
+  });
+  const result = (await lexofficeFetch(db, apiKey, `/voucherlist?${params}`)) as {
+    content?: LexofficeVoucherListEntry[];
+  };
+  return result.content ?? [];
+}
+
+// Never scoped to one contact: the same supplier can be entered under a different contact by hand
+// (a bookkeeper's own shorthand name versus the Hub's full legal name), and a duplicate search that
+// only looks under the Hub's own contact never finds the other one.
+async function allPurchaseVouchers(db: Db, apiKey: string): Promise<LexofficeVoucherListEntry[]> {
+  const all: LexofficeVoucherListEntry[] = [];
+  for (const voucherStatus of PURCHASE_VOUCHER_SEARCH_STATUS_GROUPS) {
+    for (let page = 0; page < PURCHASE_VOUCHER_SEARCH_MAX_PAGES; page++) {
+      const content = await purchaseVoucherListPage(db, apiKey, voucherStatus, page);
+      all.push(...content);
+      if (content.length < PURCHASE_VOUCHER_SEARCH_PAGE_SIZE) break;
+    }
+  }
+  return all;
+}
+
+// A voucher number is free text a vendor chose, carried over as-is from the document's own
+// extraction -- a stray space or a different letter case must not hide a real duplicate.
+function normalizedVoucherNumber(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, "");
+}
+
 // A push that failed after Lexware had already created the voucher leaves the document unsynced,
 // so the retry would raise a second one for the same invoice. Lexware has no uniqueness of its own
 // on a voucher number, so the retry has to look before it writes.
@@ -259,25 +340,17 @@ export async function findPurchaseVoucher(
   db: Db,
   apiKey: string,
   voucherNumber: string,
-  contactId: string,
   voucherDate?: string,
   totalGrossAmount?: number,
 ): Promise<string | null> {
-  const params = new URLSearchParams({
-    voucherType: "purchaseinvoice",
-    voucherStatus: "open,paid,paidoff,voided,unchecked",
-    contactId,
-    size: "250",
-  });
-  const result = (await lexofficeFetch(db, apiKey, `/voucherlist?${params}`)) as {
-    content?: LexofficeVoucherListEntry[];
-  };
-  // voucherNumber is free text the vendor chose, not a real identifier -- a single match on it
-  // alone is not proof it is this document's own voucher. Date and amount, when the caller has
-  // them, must also agree before treating a found voucher as a match.
-  const matches = (result.content ?? []).filter(
+  const all = await allPurchaseVouchers(db, apiKey);
+  const target = normalizedVoucherNumber(voucherNumber);
+  // voucherNumber is the only field free text alone is never proof of -- date and amount, when the
+  // caller has them, must also agree before treating a found voucher as this document's own.
+  const matches = all.filter(
     (one) =>
-      one.voucherNumber === voucherNumber &&
+      one.voucherNumber !== undefined &&
+      normalizedVoucherNumber(one.voucherNumber) === target &&
       (voucherDate === undefined || one.voucherDate === undefined || one.voucherDate === voucherDate) &&
       (totalGrossAmount === undefined ||
         one.totalAmount === undefined ||
