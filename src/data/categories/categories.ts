@@ -8,8 +8,10 @@ import { invalidateRuleState } from "@/data/shared";
 import { extractChartOfAccounts } from "@/lib/api/chart-of-accounts-extraction.functions";
 import { edgeFunctionErrorText } from "@/lib/data/format";
 import type {
+  AccountMappingHistoryEntry,
   CostAnalysisAccountMapping,
   CostAnalysisCategory,
+  DocumentUnderPreviousAccount,
   RuleSuggestion,
 } from "@/lib/data/types";
 import type { AssignmentRuleInput } from "@/data/rules";
@@ -22,6 +24,26 @@ function invalidateCategoryState(qc: ReturnType<typeof useQueryClient>) {
   qc.invalidateQueries({ queryKey: ["rule_suggestions"] });
   // A category's name/active state can change what the rule engine's preview counts show.
   invalidateRuleState(qc);
+}
+
+function invalidateAccountMappingHistory(qc: ReturnType<typeof useQueryClient>, mappingId: string) {
+  qc.invalidateQueries({ queryKey: ["category_account_mapping_history", mappingId] });
+}
+
+// Best-effort on purpose, same as every other insertChangeHistory call site in this codebase (see
+// src/data/folders/folders.ts's logChannelChange): the mapping write has already committed by the
+// time this runs, and a logging hiccup must never turn a successful save into a reported failure.
+async function logAccountMappingChange(
+  recordId: string,
+  type: string,
+  text: string | null,
+  data: Record<string, unknown> | null = null,
+) {
+  try {
+    await insertChangeHistory(TABLE.categoryAccountMapping, recordId, type, text, data);
+  } catch (e) {
+    console.warn("change_history entry for category_account_mapping failed", e);
+  }
 }
 
 // Small (~87 rows) and changed rarely, so one query backs every consumer.
@@ -227,6 +249,13 @@ export function useUpdateAccountMapping() {
       account_name: string | null;
       note: string | null;
     }) => {
+      const { data: before, error: fetchError } = await sb
+        .from(TABLE.categoryAccountMapping)
+        .select("account_number, account_name, note")
+        .eq("id", args.id)
+        .single();
+      if (fetchError) throw fetchError;
+
       const { error } = await sb
         .from(TABLE.categoryAccountMapping)
         .update({
@@ -239,8 +268,25 @@ export function useUpdateAccountMapping() {
         })
         .eq("id", args.id);
       if (error) throw error;
+
+      const previous = before as { account_number: string; account_name: string | null };
+      await logAccountMappingChange(
+        args.id,
+        "account_mapping_changed",
+        `Konto geändert von ${previous.account_number} auf ${args.account_number}`,
+        {
+          from_account_number: previous.account_number,
+          from_account_name: previous.account_name,
+          to_account_number: args.account_number,
+          to_account_name: args.account_name,
+          note: args.note,
+        },
+      );
     },
-    onSuccess: () => invalidateCategoryState(qc),
+    onSuccess: (_result, args) => {
+      invalidateCategoryState(qc);
+      invalidateAccountMappingHistory(qc, args.id);
+    },
   });
 }
 
@@ -257,8 +303,76 @@ export function useSetAccountMappingConfirmed() {
         })
         .eq("id", args.id);
       if (error) throw error;
+
+      await logAccountMappingChange(
+        args.id,
+        args.confirmed ? "account_mapping_confirmed" : "account_mapping_unconfirmed",
+        args.confirmed ? "Kontozuordnung bestätigt" : "Bestätigung zurückgenommen",
+        { confirmed: args.confirmed, confirmed_by: actor },
+      );
     },
-    onSuccess: () => invalidateCategoryState(qc),
+    onSuccess: (_result, args) => {
+      invalidateCategoryState(qc);
+      invalidateAccountMappingHistory(qc, args.id);
+    },
+  });
+}
+
+/**
+ * The trail for one mapping row: every account change and confirm/unconfirm toggle, newest first.
+ * A row that has never changed since the confirmed-tracking migration simply has no entries yet.
+ */
+export function useAccountMappingHistory(mappingId: string | null) {
+  return useQuery({
+    queryKey: ["category_account_mapping_history", mappingId],
+    staleTime: STALE,
+    enabled: !!mappingId,
+    queryFn: async (): Promise<AccountMappingHistoryEntry[]> => {
+      const { data, error } = await sb
+        .from(TABLE.changeHistory)
+        .select("id, type, text, actor, at")
+        .eq("table_name", TABLE.categoryAccountMapping)
+        .eq("record_id", mappingId)
+        .order("at", { ascending: false });
+      if (error) throw error;
+      return (data ?? []) as AccountMappingHistoryEntry[];
+    },
+  });
+}
+
+/**
+ * Which documents were booked under a category while a given account was in effect.
+ *
+ * `documents.accounting_external_id` is the Lexware voucher id; the table carries no column
+ * marking when it was written. `lexoffice_sync_requested_at` is set in the same round trip that
+ * creates the voucher and, unlike `updated_at`, is never touched for an unrelated reason
+ * afterwards, so it is the closest thing this schema has to that moment -- verified against live
+ * data, every document and outgoing invoice with an `accounting_external_id` also carries it.
+ */
+export function useDocumentsUnderAccount(args: {
+  categoryId: string | null;
+  from: string | null;
+  to: string | null;
+}) {
+  return useQuery({
+    queryKey: ["category_account_mapping_documents", args.categoryId, args.from, args.to],
+    staleTime: STALE,
+    enabled: !!args.categoryId,
+    queryFn: async (): Promise<DocumentUnderPreviousAccount[]> => {
+      let query = sb
+        .from(TABLE.documents)
+        .select(
+          "id, issuer, invoice_number, amount_gross, accounting_external_id, lexoffice_sync_requested_at",
+        )
+        .eq("category_id", args.categoryId)
+        .not("accounting_external_id", "is", null)
+        .order("lexoffice_sync_requested_at", { ascending: false });
+      if (args.from) query = query.gte("lexoffice_sync_requested_at", args.from);
+      if (args.to) query = query.lt("lexoffice_sync_requested_at", args.to);
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data ?? []) as DocumentUnderPreviousAccount[];
+    },
   });
 }
 

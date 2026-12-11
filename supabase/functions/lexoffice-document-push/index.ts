@@ -3,7 +3,6 @@ import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { TABLE } from "../_shared/tables.ts";
 import {
   attachVoucherFile,
-  createContact,
   createPurchaseVoucher,
   featureIsLive,
   findPurchaseVoucher,
@@ -12,7 +11,7 @@ import {
   listPostingCategories,
   type LexofficePurchaseVoucherInput,
   type LexofficeVoucherItem,
-  searchContacts,
+  resolveContactByExactMatchOrCreate,
   staleClaimFilter,
 } from "../_shared/lexoffice-client.ts";
 import { invoiceWording, taxDefaults, type InvoiceWording } from "../_shared/tenant-config.ts";
@@ -39,6 +38,7 @@ interface DocumentRow {
   issuer: string | null;
   supplier_id: string | null;
   category_id: string | null;
+  property_id: string | null;
   workflow_status: string;
   accounting_external_id: string | null;
 }
@@ -50,6 +50,17 @@ interface SupplierRow {
   email: string | null;
   phone: string | null;
   fax: string | null;
+  accounting_external_id: string | null;
+  marketplace_platform_id: string | null;
+}
+
+interface DocumentLineItemRow {
+  amount: number | null;
+  vat_rate: number | null;
+}
+
+interface MarketplacePlatformRow {
+  collective_contact_name: string;
   accounting_external_id: string | null;
 }
 
@@ -76,10 +87,13 @@ async function claimDocument(db: Db, id: string): Promise<DocumentRow | null> {
       .eq("id", id)
       .in("workflow_status", ["approved_final", "paid"])
       .is("accounting_external_id", null)
-      .is("deleted_at", null),
+      .is("deleted_at", null)
+      // Hard and unconditional, not left to workflow status or UI convention: a privately paid
+      // document must never reach Lexware, however it got approved.
+      .eq("private_hold", false),
   )
     .select(
-      "id, invoice_number, document_date, due_date, amount_net, amount_gross, vat_rate, vat_amount, currency, payment_method, payment_reference, note, service_description, issuer, supplier_id, category_id, workflow_status, accounting_external_id",
+      "id, invoice_number, document_date, due_date, amount_net, amount_gross, vat_rate, vat_amount, currency, payment_method, payment_reference, note, service_description, issuer, supplier_id, category_id, property_id, workflow_status, accounting_external_id",
     )
     .maybeSingle();
   if (error) throw new Error(`claim failed: ${error.message}`);
@@ -89,11 +103,31 @@ async function claimDocument(db: Db, id: string): Promise<DocumentRow | null> {
 async function loadSupplier(db: Db, supplierId: string): Promise<SupplierRow> {
   const { data, error } = await db
     .from(TABLE.suppliers)
-    .select("id, name, vat_id, email, phone, fax, accounting_external_id")
+    .select("id, name, vat_id, email, phone, fax, accounting_external_id, marketplace_platform_id")
     .eq("id", supplierId)
     .single();
   if (error) throw new Error(`supplier lookup failed: ${error.message}`);
   return data as SupplierRow;
+}
+
+async function loadPropertyName(db: Db, propertyId: string): Promise<string | null> {
+  const { data, error } = await db
+    .from(TABLE.properties)
+    .select("name")
+    .eq("id", propertyId)
+    .maybeSingle();
+  if (error) throw new Error(`property lookup failed: ${error.message}`);
+  return (data as { name: string } | null)?.name ?? null;
+}
+
+async function loadLineItems(db: Db, documentId: string): Promise<DocumentLineItemRow[]> {
+  const { data, error } = await db
+    .from(TABLE.documentLineItems)
+    .select("amount, vat_rate")
+    .eq("document_id", documentId)
+    .order("position", { ascending: true, nullsFirst: false });
+  if (error) throw new Error(`line item lookup failed: ${error.message}`);
+  return (data ?? []) as DocumentLineItemRow[];
 }
 
 async function loadCategory(db: Db, categoryId: string): Promise<CategoryRow> {
@@ -129,17 +163,64 @@ function newVendorContactPayload(supplier: SupplierRow): Record<string, unknown>
   };
 }
 
+async function loadMarketplacePlatform(
+  db: Db,
+  platformId: string,
+): Promise<MarketplacePlatformRow> {
+  const { data, error } = await db
+    .from(TABLE.marketplacePlatforms)
+    .select("collective_contact_name, accounting_external_id")
+    .eq("id", platformId)
+    .single();
+  if (error) throw new Error(`marketplace platform lookup failed: ${error.message}`);
+  return data as MarketplacePlatformRow;
+}
+
+// A bookkeeper who books every seller on a given marketplace onto one contact (Amazon, eBay, ...)
+// never wants a new Lexware contact per seller -- the platform, not the supplier row, owns the one
+// contact every supplier selling through it shares.
+async function resolveMarketplaceContactId(
+  db: Db,
+  apiKey: string,
+  platformId: string,
+): Promise<string> {
+  const platform = await loadMarketplacePlatform(db, platformId);
+  if (platform.accounting_external_id) return platform.accounting_external_id;
+
+  const contactId = await resolveContactByExactMatchOrCreate(
+    db,
+    apiKey,
+    platform.collective_contact_name,
+    { version: 0, roles: { vendor: {} }, company: { name: platform.collective_contact_name } },
+  );
+
+  const { error } = await db
+    .from(TABLE.marketplacePlatforms)
+    .update({ accounting_external_id: contactId })
+    .eq("id", platformId);
+  if (error) {
+    throw new Error(`could not store the Lexware contact id for this platform: ${error.message}`);
+  }
+
+  return contactId;
+}
+
 async function resolveVendorContactId(
   db: Db,
   apiKey: string,
   supplier: SupplierRow,
 ): Promise<string> {
+  if (supplier.marketplace_platform_id) {
+    return await resolveMarketplaceContactId(db, apiKey, supplier.marketplace_platform_id);
+  }
   if (supplier.accounting_external_id) return supplier.accounting_external_id;
 
-  const matches = await searchContacts(db, apiKey, supplier.name);
-  const existingId = matches[0]?.id;
-  const contactId = existingId ??
-    (await createContact(db, apiKey, newVendorContactPayload(supplier))).id;
+  const contactId = await resolveContactByExactMatchOrCreate(
+    db,
+    apiKey,
+    supplier.name,
+    newVendorContactPayload(supplier),
+  );
 
   const { error } = await db
     .from(TABLE.suppliers)
@@ -206,11 +287,93 @@ async function blobToBase64(blob: Blob): Promise<string> {
   return btoa(binary);
 }
 
-function buildNote(doc: DocumentRow, wording: InvoiceWording): string {
-  const paymentMethod = doc.payment_method ?? wording.defaultPaymentMethod;
-  const content = doc.payment_reference ?? doc.service_description ?? doc.note ?? doc.issuer ??
-    wording.documentFallbackLabel;
-  return `${paymentMethod} · ${content}`.slice(0, 255);
+// Only the forms the pipeline is known to write, rendered the way the client's tax firm reads
+// them. An unrecognised value (including "Bezahlt", which names a paid status, not a method) is
+// never guessed at -- see the PENDING DECISION note on postingTextParts just below.
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  directdebit: "Lastschrift",
+  sepalastschrift: "Lastschrift",
+  lastschrift: "Lastschrift",
+  "überweisung": "Überweisung",
+  ueberweisung: "Überweisung",
+  banktransfer: "Überweisung",
+  creditcard: "Kreditkarte",
+  kreditkarte: "Kreditkarte",
+  cash: "Bar",
+  bar: "Bar",
+  paypal: "PayPal",
+};
+
+function normalizedPaymentMethodKey(raw: string): string {
+  return raw.trim().toLowerCase().replace(/[\s_-]+/g, "");
+}
+
+function germanPaymentMethod(raw: string | null): string | null {
+  if (!raw) return null;
+  return PAYMENT_METHOD_LABELS[normalizedPaymentMethodKey(raw)] ?? null;
+}
+
+interface PostingTextPart {
+  key: "paymentMethod" | "serviceDescription" | "paymentReference" | "property";
+  value: string;
+}
+
+function postingTextParts(doc: DocumentRow, propertyName: string | null): PostingTextPart[] {
+  // PENDING DECISION, not made here -- briefing section 2's last paragraph, reserved for the
+  // client (see .dev/client/open-items/2026-12-11-fix-lexware-posting-text-composition.md):
+  // option (a), built below, leaves the payment-method part out when none is recognised. Option
+  // (b) is to refuse the push until one is set on the document instead, the same shape as
+  // refuseMissingVatRate further down -- swap in that call here once the client decides.
+  const paymentMethod = germanPaymentMethod(doc.payment_method);
+  const candidates: (PostingTextPart | null)[] = [
+    paymentMethod ? { key: "paymentMethod", value: paymentMethod } : null,
+    doc.service_description?.trim()
+      ? { key: "serviceDescription", value: doc.service_description.trim() }
+      : null,
+    doc.payment_reference?.trim()
+      ? { key: "paymentReference", value: doc.payment_reference.trim() }
+      : null,
+    propertyName?.trim() ? { key: "property", value: propertyName.trim() } : null,
+  ];
+  return candidates.filter((part): part is PostingTextPart => part !== null);
+}
+
+const POSTING_TEXT_SEPARATOR = " · ";
+const POSTING_TEXT_MAX_LENGTH = 255;
+
+// Never shortens the payment reference -- it is how a reader finds the matching order or bank
+// transaction again. The service description absorbs a trim instead, since it still reads fine
+// shortened with an ellipsis.
+function buildNote(doc: DocumentRow, propertyName: string | null, wording: InvoiceWording): string {
+  const parts = postingTextParts(doc, propertyName);
+  if (parts.length === 0) return wording.documentFallbackLabel;
+
+  const joined = (list: PostingTextPart[]) =>
+    list.map((part) => part.value).join(POSTING_TEXT_SEPARATOR);
+  const text = joined(parts);
+  if (text.length <= POSTING_TEXT_MAX_LENGTH) return text;
+
+  const serviceDescriptionPart = parts.find((part) => part.key === "serviceDescription");
+  if (!serviceDescriptionPart) return text.slice(0, POSTING_TEXT_MAX_LENGTH);
+
+  const overBy = text.length - POSTING_TEXT_MAX_LENGTH;
+  const keep = Math.max(0, serviceDescriptionPart.value.length - overBy - 1);
+  serviceDescriptionPart.value = `${serviceDescriptionPart.value.slice(0, keep)}…`;
+  const shortened = joined(parts);
+  return shortened.length <= POSTING_TEXT_MAX_LENGTH
+    ? shortened
+    : shortened.slice(0, POSTING_TEXT_MAX_LENGTH);
+}
+
+// Null disables the cut-off entirely, same as before this setting existed -- the value itself is
+// set from the admin panel, never decided here. Shown to the bookkeeper through the same
+// lexoffice_sync_error mechanism every other refusal in this file already uses.
+function refuseDocumentBeforeCutoff(doc: DocumentRow, cutoffDate: string | null): void {
+  if (!cutoffDate || !doc.document_date || doc.document_date >= cutoffDate) return;
+  throw new Error(
+    `This document is dated before ${cutoffDate}, the date set for starting Lexware transfers. ` +
+      "It is not sent automatically. Enter it in Lexware by hand if it still needs to be there.",
+  );
 }
 
 function hasConfidentFigures(doc: DocumentRow): boolean {
@@ -285,15 +448,21 @@ function refuseVatRateTheCategoryCannotCarry(doc: DocumentRow, allowed: number[]
   );
 }
 
-// Lexware rejects a nonzero rate on these reverse-charge categories; confirmed live (406
-// invalid_taxamount), not guessed. No field marks this on the category, only the name.
-const ZERO_RATE_ONLY_CATEGORY = /Zu prüfen|Durchlaufende Posten|Geldtransit|Privatentnahmen|Privateinlagen/;
+// Lexware rejects a nonzero rate on these; confirmed live (406 invalid_taxamount), not guessed. No
+// field marks this on the category, only the name. "Zu prüfen"/"Durchlaufende Posten"/"Geldtransit"
+// need a human to resolve what the document actually is, so a nonzero rate still refuses. A private
+// withdrawal or deposit (money leaving/entering the company for a private reason) is definitionally
+// zero-rated instead, so those two force the rate to zero rather than stopping the push -- see
+// forcesZeroRate below.
+const ZERO_RATE_ONLY_CATEGORY = /Zu prüfen|Durchlaufende Posten|Geldtransit/;
+const ZERO_RATE_OVERRIDE_CATEGORY = /Privatentnahmen|Privateinlagen/;
 const REVERSE_CHARGE_CATEGORY = /§13b|Innergemeinschaftlicher Erwerb/;
 const RATE_LEXWARE_NEVER_ACCEPTS = 20;
 
 interface CategoryRateRule {
   allowsZeroRateOnly: boolean;
   isReverseCharge: boolean;
+  forcesZeroRate: boolean;
 }
 
 async function categoryRateRule(
@@ -309,6 +478,7 @@ async function categoryRateRule(
     rule: {
       allowsZeroRateOnly: ZERO_RATE_ONLY_CATEGORY.test(matched.name),
       isReverseCharge: REVERSE_CHARGE_CATEGORY.test(matched.name),
+      forcesZeroRate: ZERO_RATE_OVERRIDE_CATEGORY.test(matched.name),
     },
   };
 }
@@ -353,31 +523,103 @@ function taxAmountFor(taxAmount: number, isReverseCharge: boolean): number {
   return isReverseCharge ? 0 : taxAmount;
 }
 
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+// Splits a gross figure at a VAT rate into its net and tax parts -- the tax part is always gross
+// minus net, never computed the other way round, so the two reassembled always equal the gross
+// figure exactly, whatever rounding the rate itself introduces.
+function splitGross(grossAmount: number, vatRatePercent: number): { netAmount: number; taxAmount: number } {
+  const netAmount = round2(grossAmount / (1 + vatRatePercent / 100));
+  return { netAmount, taxAmount: round2(grossAmount - netAmount) };
+}
+
+interface VoucherLine {
+  grossAmount: number;
+  vatRate: number;
+}
+
+// Each raw line keeps its own rate, which is what lets a 7%/19% mixed document push at all. Any
+// rounding left over from splitting every line separately is folded into the last one, so the
+// items a voucher carries always sum to exactly the figures the document itself reports, never a
+// cent short or over -- `targetGrossAmount`/`targetTaxAmount` are those already-reverse-charge- and
+// zero-rate-adjusted document totals, not recomputed from the lines here.
+function voucherItemsFromLines(
+  lines: VoucherLine[],
+  categoryId: string,
+  taxType: "net" | "gross",
+  isReverseCharge: boolean,
+  forcesZeroRate: boolean,
+  targetGrossAmount: number,
+  targetTaxAmount: number,
+): LexofficeVoucherItem[] {
+  const items = lines.map((line) => {
+    const taxRatePercent = forcesZeroRate ? 0 : line.vatRate;
+    const { netAmount, taxAmount: splitTax } = splitGross(line.grossAmount, taxRatePercent);
+    const taxAmount = isReverseCharge ? 0 : splitTax;
+    const amount = taxType === "net" || isReverseCharge ? netAmount : line.grossAmount;
+    return { amount: round2(amount), taxAmount: round2(taxAmount), taxRatePercent, categoryId };
+  });
+
+  const targetAmountSum = round2(
+    taxType === "net" ? targetGrossAmount - targetTaxAmount : targetGrossAmount,
+  );
+  const amountDrift = round2(
+    targetAmountSum - round2(items.reduce((sum, item) => sum + item.amount, 0)),
+  );
+  const taxDrift = round2(
+    targetTaxAmount - round2(items.reduce((sum, item) => sum + item.taxAmount, 0)),
+  );
+  const last = items[items.length - 1];
+  last.amount = round2(last.amount + amountDrift);
+  last.taxAmount = round2(last.taxAmount + taxDrift);
+  return items;
+}
+
 async function buildVoucherPayload(
   doc: DocumentRow,
   category: CategoryRow,
   contactId: string,
   isReverseCharge: boolean,
+  forcesZeroRate: boolean,
+  propertyName: string | null,
+  lineItems: DocumentLineItemRow[],
 ): Promise<LexofficePurchaseVoucherInput> {
   const tax = await taxDefaults();
   const wording = await invoiceWording();
   const amountNet = doc.amount_net ?? 0;
   const amountGross = doc.amount_gross ?? amountNet;
-  const taxAmount = taxAmountFor(
-    doc.vat_amount ?? Math.max(0, amountGross - amountNet),
-    isReverseCharge,
-  );
-  const grossToSend = isReverseCharge ? amountNet : amountGross;
   const open = hasConfidentFigures(doc);
+  const taxType: "net" | "gross" = open ? "net" : "gross";
 
-  const voucherItem: LexofficeVoucherItem = {
-    amount: open ? amountNet : grossToSend,
+  // A private withdrawal books the full amount that left the company account, not its net
+  // portion -- there is no VAT to deduct once the rate is forced to zero.
+  const grossToSend = forcesZeroRate ? amountGross : (isReverseCharge ? amountNet : amountGross);
+  const taxAmount = forcesZeroRate || isReverseCharge
+    ? 0
+    : taxAmountFor(doc.vat_amount ?? Math.max(0, amountGross - amountNet), isReverseCharge);
+
+  // Several real line items only when the document actually has more than one -- a single row (or
+  // none, the common case for a document the pipeline never itemised) keeps using the document's
+  // own aggregate figures exactly as before, so every document that already pushes correctly today
+  // keeps pushing the same way.
+  const lines: VoucherLine[] = lineItems.length > 1
+    ? lineItems.map((item) => ({
+      grossAmount: item.amount ?? 0,
+      vatRate: Number(item.vat_rate ?? doc.vat_rate ?? 0),
+    }))
+    : [{ grossAmount: grossToSend, vatRate: Number(doc.vat_rate ?? 0) }];
+
+  const voucherItems = voucherItemsFromLines(
+    lines,
+    category.lexware_category_id as string,
+    taxType,
+    isReverseCharge,
+    forcesZeroRate,
+    grossToSend,
     taxAmount,
-    // Non-null: refuseMissingVatRate already ran before this was called, and only ever stops
-    // a null rate, never substitutes one, so there is nothing left to default here.
-    taxRatePercent: doc.vat_rate as number,
-    categoryId: category.lexware_category_id as string,
-  };
+  );
 
   return {
     type: "purchaseinvoice",
@@ -387,10 +629,10 @@ async function buildVoucherPayload(
     dueDate: open ? dueDateFor(doc, tax.paymentTermDays) : doc.due_date ?? undefined,
     totalGrossAmount: grossToSend,
     totalTaxAmount: taxAmount,
-    taxType: open ? "net" : "gross",
+    taxType,
     contactId,
-    voucherItems: [voucherItem],
-    remark: buildNote(doc, wording),
+    voucherItems,
+    remark: buildNote(doc, propertyName, wording),
   };
 }
 
@@ -419,6 +661,8 @@ Deno.serve(async (req) => {
     }
     claimedId = doc.id;
 
+    refuseDocumentBeforeCutoff(doc, (await taxDefaults()).lexwareTransferCutoffDate);
+
     if (!doc.supplier_id) throw new Error("This document has no supplier yet. Add one first.");
     if (!doc.category_id) throw new Error("This document has no category yet. Add one first.");
 
@@ -439,6 +683,7 @@ Deno.serve(async (req) => {
     await refuseRateTheCategoryRejects(db, apiKey, doc, category);
     const categoryRule = await categoryRateRule(db, apiKey, category);
     const isReverseCharge = categoryRule?.rule.isReverseCharge ?? false;
+    const forcesZeroRate = categoryRule?.rule.forcesZeroRate ?? false;
 
     const file = await loadDocumentFile(db, doc.id);
     const stored = file?.storage_bucket && file?.storage_path ? file : null;
@@ -446,14 +691,24 @@ Deno.serve(async (req) => {
       ? await downloadAttachment(db, stored)
       : { attachment: null, tooLargeBytes: null };
 
+    const propertyName = doc.property_id ? await loadPropertyName(db, doc.property_id) : null;
+    const lineItems = await loadLineItems(db, doc.id);
+
     const contactId = await resolveVendorContactId(db, apiKey, supplier);
-    const payload = await buildVoucherPayload(doc, category, contactId, isReverseCharge);
+    const payload = await buildVoucherPayload(
+      doc,
+      category,
+      contactId,
+      isReverseCharge,
+      forcesZeroRate,
+      propertyName,
+      lineItems,
+    );
 
     const alreadyThere = await findPurchaseVoucher(
       db,
       apiKey,
       payload.voucherNumber,
-      contactId,
       payload.voucherDate,
       payload.totalGrossAmount,
     );

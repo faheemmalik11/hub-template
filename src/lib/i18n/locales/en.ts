@@ -4401,6 +4401,30 @@ const en = {
     cancel: "Cancel",
     accountNumber: "Account number",
     accountName: "Account name",
+    history: {
+      button: "History",
+      title: "History: {{category}}",
+      subtitle: "Changes to this account mapping and who made them.",
+      empty: "No changes to this mapping yet.",
+      emptyHint: "A change appears here once the account is edited or confirmed.",
+      type: {
+        account_mapping_changed: "Account changed",
+        account_mapping_confirmed: "Confirmed",
+        account_mapping_unconfirmed: "Confirmation removed",
+      },
+      outgoingNotCovered:
+        "Outgoing invoices have no link to a category yet, so no list can be shown here.",
+      affected: {
+        show: "Show documents booked under the old account",
+        hide: "Hide documents",
+        empty: "No document was booked under the old account in this period.",
+        col: {
+          issuer: "Issuer",
+          number: "Invoice number",
+          amount: "Amount",
+        },
+      },
+    },
     aiImport: {
       button: "Import with AI",
       title: "Import the chart of accounts with AI",
@@ -4665,6 +4689,10 @@ const en = {
         title: "Outgoing invoice review",
         desc: "Whether a commission invoice needs a check before it goes to Lexware.",
       },
+      invoiceText: {
+        title: "Accompanying text on the invoice",
+        desc: "Title, introduction and remark printed on the PDF alongside the invoice line, for the buyer or seller who receives it. Still empty. The client has to approve the wording first.",
+      },
       reminders: {
         title: "Reminders",
         desc: "When to remind administrators about a sale that still needs attention.",
@@ -4723,6 +4751,14 @@ const en = {
       paymentDueDateReminderDays: "Remind after this many days (no payment due date set)",
       donationThresholdAmount: "Threshold (purchase price)",
       donationAmount: "Donation amount",
+      invoiceTitleTemplate: "Title (template)",
+      invoiceIntroductionTemplate: "Introduction (template)",
+      invoiceRemarkTemplate: "Remark (template)",
+    },
+    invoiceText: {
+      placeholdersHint:
+        "Available placeholders: {{property}} for the property, {{deal_side}} for buyer or seller, {{notary_date}} for the notary date. Leave empty to leave the field out of the invoice.",
+      untestedHint: "Documented by Lexware, but not yet tested against the real API.",
     },
     timezoneInvalid: "Please select a time zone.",
     donationThresholdAmountInvalid: "Please enter a number greater than 0.",

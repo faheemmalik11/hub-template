@@ -22,6 +22,7 @@ import {
   Inbox,
   Landmark,
   LayoutDashboard,
+  Link2,
   ListChecks,
   LogOut,
   UserRound,
@@ -184,6 +185,7 @@ const nav: NavEntry[] = [
       { labelKey: "nav.companies", to: "/companies", icon: Building2 },
       { labelKey: "nav.properties", to: "/properties", icon: Folder },
       { labelKey: "nav.categories", to: "/categories", icon: FolderTree },
+      { labelKey: "nav.accountMapping", to: "/account-mapping", icon: Link2 },
     ],
   },
   {

@@ -26,6 +26,7 @@ import {
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { TablePagination } from "@/components/data-table/table-pagination";
 import { AiImportChartOfAccountsDialog } from "@/components/assignment/ai-import-chart-of-accounts-dialog";
+import { AccountMappingHistoryDialog } from "@/components/assignment/account-mapping-history-dialog";
 import { pageTitle } from "@/config/brand";
 import { errorText, formatDateTimeShort } from "@/lib/data/format";
 import type { CostAnalysisAccountMapping } from "@/lib/data/types";
@@ -292,9 +293,15 @@ function AccountMappingTable() {
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Button variant="ghost" size="sm" onClick={() => startEdit(m)}>
-                          {t("chartOfAccounts.edit")}
-                        </Button>
+                        <div className="flex justify-end gap-1">
+                          <AccountMappingHistoryDialog
+                            mapping={m}
+                            categoryName={categoryById.get(m.category_id)?.name ?? "—"}
+                          />
+                          <Button variant="ghost" size="sm" onClick={() => startEdit(m)}>
+                            {t("chartOfAccounts.edit")}
+                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ),
@@ -334,9 +341,15 @@ function AccountMappingTable() {
                       {confirmedLabel(m)}
                     </span>
                   </div>
-                  <Button variant="ghost" size="sm" onClick={() => startEdit(m)}>
-                    {t("chartOfAccounts.edit")}
-                  </Button>
+                  <div className="flex gap-1">
+                    <AccountMappingHistoryDialog
+                      mapping={m}
+                      categoryName={categoryById.get(m.category_id)?.name ?? "—"}
+                    />
+                    <Button variant="ghost" size="sm" onClick={() => startEdit(m)}>
+                      {t("chartOfAccounts.edit")}
+                    </Button>
+                  </div>
                 </div>
               </div>
             ))}

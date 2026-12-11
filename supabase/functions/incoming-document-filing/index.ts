@@ -359,6 +359,15 @@ Deno.serve(async (req) => {
       .update({ published_at: new Date().toISOString() })
       .eq("id", documentId)
       .is("published_at", null);
+    // Mirrors book-keeping's own mark_filed(): filed_at is the canonical "is this filed" column,
+    // the one book-keeping's own pending-filing queries check and the one the client reads. Guarded
+    // independently of published_at so a retry on a document that already has published_at set (but
+    // was filed before this column was written here) still gets filed_at filled in.
+    await db
+      .from(TABLE.documents)
+      .update({ filed_at: new Date().toISOString() })
+      .eq("id", documentId)
+      .is("filed_at", null);
 
     log(documentId, `filed as ${item.filedAs}`);
     return jsonResponse({ documentId, filed: true, webUrl: item.webUrl });
