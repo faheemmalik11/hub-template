@@ -52,6 +52,10 @@ git in sync across the local worktree, `origin/van-oepen`, and the client's own 
   Lexware and filing -- confirmed this is book-keeping working as designed, not an open question.
 - Account-mapping notes and trash deletion reasons read in plain German, not internal English
   shorthand.
+- The commission practice flow can no longer reach a real Lexware push: a later migration had
+  silently dropped the demo check from `lexoffice_invoice_push_now()` while adding the
+  accounting-check gate. Restored on `dev` first (`supabase/schema/0126`), merged, applied live,
+  verified against both a demo and a real deal in a test database before touching production.
 
 ## Still open
 
@@ -70,9 +74,8 @@ git in sync across the local worktree, `origin/van-oepen`, and the client's own 
 
 ## Known limitations
 
-- The outgoing-invoice Lexware push has no demo-mode guard -- running the commission practice flow
-  to its last step sends a real, undeletable Lexware invoice.
-- The invoices-paid leg of the costs-closed gate is untested live -- creating a test deal risks
-  the same real-invoice issue above.
+- The invoices-paid leg of the costs-closed gate is untested live -- creating a test deal to
+  check it would itself create a real Lexware invoice, now safe from the demo flow specifically
+  but still a real document once a non-demo deal is used to test it.
 - `Aktivitätsprotokoll`'s reason column shows book-keeping's own raw text verbatim, by design (see
   `src/lib/data/activity-log-format.ts`) -- not translated, not a gap to close.
