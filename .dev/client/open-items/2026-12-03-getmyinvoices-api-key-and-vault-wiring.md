@@ -7,7 +7,7 @@ store it in the vault the same way as the Lexware key, rather than leaving it in
 Resolved 2026-12-03: the key was generated with full access (the existing key only had "Desktop
 App" permission). Adding the source then failed "Test connection" with "Invalid user agent" --
 GetMyInvoices now refuses any request whose User-Agent does not name the calling account
-(format G-{number}, shown on the account's own API & MCP Access page). This was a real bug in
+(format G-{number}, shown on the account's own API & MCP Access page). This was a real gap in
 book-keeping itself, affecting every tenant using this provider, not something specific to van
 Oepen: the GetMyInvoices adapter (`src/adapters/inbound/getmyinvoices/client.py`) never set a
 User-Agent at all, and the admin panel's own separate "Test connection" probe

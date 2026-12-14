@@ -10,7 +10,7 @@ simpler definition from `0032_referrer_bonuses.sql`. Two later schema files
 (`0036_referrer_bonus_rules_configurable.sql`, `0043_referrer_bonus_stage_timing.sql`) both
 contain a rewritten version of this same function that reads all four settings via
 `deal_stage_reached()`, but the rewrite was never actually applied to the database, and both
-rewrites had their own bug: they dropped the `not is_legacy_payout` filter 0032's live version
+rewrites had their own issue: they dropped the `not is_legacy_payout` filter 0032's live version
 has (0043's committed body did keep `status <> 'cancelled'`, contrary to what this entry first
 said -- see the correction note added to the plan below). Fixed on `dev` first
 (`supabase/schema/0104_referrer_bonus_tier_restores_filters.sql`, commit `1e449b8`), merged into

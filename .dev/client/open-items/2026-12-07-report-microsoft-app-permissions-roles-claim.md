@@ -27,7 +27,7 @@ four permissions granted: `Files.ReadWrite.All`, `Mail.ReadWrite`, `Sites.Select
 He also traced which Graph calls the app actually makes (`/sites?search=*` for the picker,
 `/sites/{id}/drives` and folders beneath, `mailFolders` read-only, `sendMail`) and concluded
 `Files.ReadWrite.All` is the only broad grant actually load-bearing right now, because
-`Sites.Selected` alone cannot enumerate sites for the picker (a Graph limitation, not a bug).
+`Sites.Selected` alone cannot enumerate sites for the picker (a Graph limitation).
 Required rollback order, his own words: pick the filing folder first while `Files.ReadWrite.All`
 is still granted, then remove it, then confirm filing still works on `Sites.Selected` alone
 against the stored folder id -- removing it before the folder is picked empties the picker.

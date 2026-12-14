@@ -107,7 +107,7 @@ documents" rule, section 11):
   Hamburg GmbH, Komplett Konzept Verwertung GmbH, Sitis GmbH, Worldconnection GmbH, die maschinerie
   GmbH, Apothekerei Dr. Grintz e.K. -- confirmed via `suppliers.accounting_external_id is null` that
   none have been resolved before). No near-name match for any of them; each would correctly get a
-  brand-new Lexware contact, which is the right outcome, not a bug.
+  brand-new Lexware contact, which is the right outcome, working as intended.
 
 **Conclusion**: causes 1 and 2 stay fixed-in-code, unproven-against-a-real-document for now. Nothing
 live currently exercises either failure mode. The code path is shared with cause 3's now-proven fix

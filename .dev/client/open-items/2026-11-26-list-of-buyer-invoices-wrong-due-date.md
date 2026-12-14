@@ -11,7 +11,7 @@ Investigated 2026-12-04, not yet resolved: checked live, both the Hub's own data
 directly (read-only). The ~80 invoices visible in Lexware's own voucher list almost all trace back
 to deals bulk-imported with one identical timestamp (2026-11-25 12:47:05, no property attached) --
 historical data brought in for reporting, not created live through the Hub's own push, so a wrong
-due date on one of those isn't a Hub bug. Spot-checked one visible anomaly (RE202611-0173, 60 days
+due date on one of those isn't something wrong with the Hub. Spot-checked one visible anomaly (RE202611-0173, 60 days
 instead of 7) -- its customer ("Franzek, Jörg") doesn't exist in the Hub's own `customers` table at
 all, confirming it wasn't created via the Hub either. Only one deal in the Hub's database shows a
 genuine live `invoiced` status from an organic push (created 2026-11-10), matching the one real
@@ -46,7 +46,7 @@ Lexware data, verified live:
   invoice -- buyer and seller alike -- the property's own `payment_due_date`, with no buyer-specific
   term at all. Migration `0094_buyer_payment_term_days.sql`, applied 2026-11-25 08:00, added the
   column and the branch that fixed this. If the two invoices Fabian means were created before
-  2026-11-25, this bug is the likely explanation -- but it is not something that needs fixing
+  2026-11-25, this is the likely explanation -- but it is not something that needs fixing
   today, only explaining.
 - **Nothing left to investigate on our side without the invoice numbers.** Queried
   `outgoing_invoices` live for `kind = 'commission'`: exactly 2 rows exist in the whole table, and

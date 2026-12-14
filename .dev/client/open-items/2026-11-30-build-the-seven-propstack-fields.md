@@ -2,7 +2,7 @@
 
 `referrer_contact` built, tested both match paths, deployed and live (30 Nov). The other four
 (`referrer_tier`, `commission_share_user`, `commission_share_model`, `handover_bonus_user`) sync
-correctly (a real sync bug found and fixed along the way) but are not wired into who actually
+correctly (a real sync issue found and corrected along the way) but are not wired into who actually
 gets paid. Update, 1 Dec: the client answered five of the six open sub-questions today (only the
 two-referrer case, Q3, is still open, cost only). Still genuinely blocked on the other half:
 checked live 1 Dec, all four fields are still null on every property, nobody has created the

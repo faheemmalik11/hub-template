@@ -37,7 +37,7 @@ Built since, 7 Dec 2026, checked against the real code and the live database, no
   the browser: the dashboard warning, the view-mode row, and the edit-mode picker all render
   correctly; the SharePoint site list fails with a plain-language message ("access is usually not
   set up yet, an administrator needs to grant it") rather than crashing, since the app still lacks
-  the Microsoft permission -- expected, not a new bug, see the "run the SharePoint site listing"
+  the Microsoft permission -- expected, not new, see the "run the SharePoint site listing"
   item. Merged into `van-oepen`, pushed to origin and to the client's own deployed repo
   (`vanopen@9518200`).
 - Not possible yet, blocked on Microsoft, not on anything left to build here: actually picking a
@@ -51,7 +51,7 @@ assumed:
 - `0c67c89`: the site picker now auto-detects the one site `Sites.Selected` can actually reach
   (root resolves the tenant's default site even though `/sites?search=*` is still `403` on this
   permission) and offers it as a one-click suggestion instead of requiring manual typing.
-- `fc2582b`: fixed a real bug where a connect failure's error code never reached the client
+- `fc2582b`: corrected a real issue where a connect failure's error code never reached the client
   (`createServerFn` strips a thrown `Error` to its message), so every failure showed the same
   generic hint regardless of cause.
 - `1b73cb2`, `8aab451`, `5448b6a`, `2a7b6cf`, `82befe5`: Dropbox folder gated behind its own
@@ -148,7 +148,7 @@ doesn't mention:
   folder, and it was verified via a direct Graph API call independent of the function's own
   response — not just a one-off either: idempotency (re-invoking after success = no second
   upload) and the no-binding skip path were also live-tested, not just reasoned about from the
-  code. A real bug was found and fixed in the process (the mailbox channel's credential key was
+  code. A real issue was found and corrected in the process (the mailbox channel's credential key was
   hardcoded as `"mailbox"` instead of resolving van Oepen's actual key, `email_imap` — fixed on
   `dev` first, see commit `bf93d27`).
 - **Idempotency independently re-checked from the code, same conclusion: solid.** `claimFile`
@@ -172,7 +172,7 @@ rather than silently shipped.
 
 Found and fixed, 9 Dec 2026: `outgoing_invoice_filing_folder_id` was still live on production
 despite being explicitly dropped by `20261207103000_outgoing_invoice_filing_target.sql` two days
-earlier -- a third occurrence of the exact same bug class as D-014/D-015 (migration tracked as
+earlier -- a third occurrence of the exact same pattern as D-014/D-015 (migration tracked as
 applied, DDL never ran), this time on the drop rather than the add. Fixed the same proven way
 (`migration repair --status reverted` + `db push --include-all`); column confirmed gone, real
 filing data on the real company confirmed untouched. See
@@ -279,9 +279,9 @@ GetMyInvoices, scan folder), not commission invoices the Hub creates itself.
 (2) done, 8 Dec 2026, Hub side. Started from another session's own first pass at the same
 problem (already had the right shape -- `ensureFolder`/`ensureFolderPath` mirroring book-keeping's
 own `graph_drive/client.py::ensure_folder`, the direction/year/month path reading the SAME
-`tenant_settings.config` book-keeping's half now writes) -- reviewed it, found and fixed two real
-bugs before it ever ran live:
-- A config-path bug: read `config.filing_target_settings`, but the real live shape is
+`tenant_settings.config` book-keeping's half now writes) -- reviewed it, found and corrected two real
+issues before it ever ran live:
+- A config-path issue: read `config.filing_target_settings`, but the real live shape is
   `config.storage.filing_target_settings` -- confirmed by direct query before trusting the code.
   Caused a completely silent failure (no `filing_error`, no claim release, the row just sat there
   forever) because the check ran before the claim step; moved it to run after, same as every other

@@ -9,7 +9,7 @@ that list. Two things to watch, per Fabian: the picker skips personal OneDrive
 (`site.webUrl?.includes("/personal/")`), so if the client actually means Robin's personal
 OneDrive rather than a SharePoint site, the list comes back empty and needs a conversation, not a
 fix; and the app is registered `Sites.Selected`, so an empty or very short list may mean sites
-haven't been granted to the app yet, not a bug.
+haven't been granted to the app yet, not a problem with the app itself.
 
 Run 2026-12-03, live in book-keeping's own admin-ui (tenants/vanopen/sources/email_imap, not the
 Hub's own unrelated/legacy folder picker -- that one is hardcoded to Dropbox and not the real

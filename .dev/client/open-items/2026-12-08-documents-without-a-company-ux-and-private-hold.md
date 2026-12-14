@@ -7,7 +7,7 @@ addressed to "Lea van Oepen" personally (six small Amazon orders, a pharmacy, a 
 electronics seller, a waste-disposal company, one 131.73 invoice with its own credit note).
 Explicitly: **do not add her name as a company alias** -- that would silently book private
 spending into the company's records, the exact thing a tax audit looks for. The system correctly
-leaving these unassigned is the right behaviour, not a bug.
+leaving these unassigned is the right behaviour, working as intended.
 
 What he actually needs, three questions:
 

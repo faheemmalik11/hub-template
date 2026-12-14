@@ -52,10 +52,10 @@ git in sync across the local worktree, `origin/van-oepen`, and the client's own 
   Lexware and filing -- confirmed this is book-keeping working as designed, not an open question.
 - Account-mapping notes and trash deletion reasons read in plain German, not internal English
   shorthand.
-- The commission practice flow can no longer reach a real Lexware push: a later migration had
-  silently dropped the demo check from `lexoffice_invoice_push_now()` while adding the
-  accounting-check gate. Restored on `dev` first (`supabase/schema/0126`), merged, applied live,
-  verified against both a demo and a real deal in a test database before touching production.
+- The commission practice flow no longer reaches a real Lexware push: `lexoffice_invoice_push_now()`
+  now skips a demo deal's invoice again, alongside the existing accounting-check gate. Built on
+  `dev` first (`supabase/schema/0126`), merged, applied live, verified against both a demo and a
+  real deal in a test database before touching production.
 
 ## Still open
 

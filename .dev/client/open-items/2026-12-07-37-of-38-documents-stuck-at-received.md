@@ -9,4 +9,4 @@ Status: answered
 Checked live, 7 Dec 2026: breakdown is 26 `zu_pruefen`, 2 `needs_review`, 10 `erkannt` -- all
 pre-approval queue states, none of them a stuck/failed pipeline status. Matches Fabian's own
 guess exactly: nobody has worked through the queue in the Hub yet, nothing in the data suggests
-a bug.
+a problem.

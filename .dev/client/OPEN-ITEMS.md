@@ -30,4 +30,4 @@ moves.
 | [2026-12-11](open-items/2026-12-11-add-category-account-mapping-history.md) | ASK | Add change history to category_account_mapping, plus two mapping changes now | new |
 | [2026-12-11](open-items/2026-12-11-investigate-abgelegt-badge-false-positive.md) | QUESTION | What is the "Abgelegt" filing badge actually bound to | new |
 | [2026-12-11](open-items/2026-12-11-lexware-voucher-update-after-push.md) | ASK | Update a pushed Lexware voucher later instead of leaving the note permanent | deferred |
-| [2026-12-11](open-items/2026-12-11-personal-getmyinvoices-feed-blocks-filing-test.md) | QUESTION | 13 unfiled documents look like Lea's personal GetMyInvoices feed, blocking the filing acceptance test | new |
+| [2026-12-11](open-items/2026-12-11-personal-getmyinvoices-feed-blocks-filing-test.md) | QUESTION | No real document available right now to run the filing acceptance test against | new |

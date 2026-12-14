@@ -8,7 +8,7 @@ this branch alone.
 
 Source: .dev/client/conversation/2026-12-07-1942-client.md
 
-Investigated 7 Dec 2026: not a code bug. `src/lib/i18n/locales/de.ts`'s `team.role.assistant`
+Investigated 7 Dec 2026: not a code issue. `src/lib/i18n/locales/de.ts`'s `team.role.assistant`
 ("Assistenz") and `team.role.bookkeeper` ("Buchhaltung") were already distinct, confirmed via
 `git log -p --follow` -- each key was introduced once, already with its current value, no prior
 collision. The real duplicate was in live production data: `public.roles` had

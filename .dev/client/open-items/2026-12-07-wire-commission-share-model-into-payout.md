@@ -27,7 +27,7 @@ The `notary` (handover) bonus's gating stays independent of this field on purpos
 Fabian's own message: handover_bonus_user and commission_share_user/model are two separate CRM
 fields for two separate bonus types, not one derivation.
 
-A real bug was found and fixed during independent review, not after shipping: the company-lead
+A real issue was found and corrected during independent review, not after shipping: the company-lead
 recipient fallback (`leadShareRecipient`) only ever fell back to `acquiredBy`, never `handledBy`.
 Before this change that was safe, because the branch only fired when `acquiredBy` was already
 known non-null. The CRM override makes the branch reachable with `acquiredBy` empty (a real,
@@ -35,7 +35,7 @@ clearable field in the UI), which would have left a deal stuck "waiting for a br
 with `handled_by` populated. Fixed: falls back through `acquiredBy` then `handler`
 (`handledBy ?? acquiredBy`), with a regression test.
 
-Tested three ways: 23 unit tests (`bonuses.test.ts`, 5 new, including the bug's exact edge case),
+Tested three ways: 23 unit tests (`bonuses.test.ts`, 5 new, including that exact edge case),
 lint and typecheck clean, and live in the browser against a real deal (notarised, property
 CRM-5609605) with a temporary test value written directly to the property's
 `commission_share_model`/`commission_share_user_external_id` -- confirmed a "Share (company lead)"

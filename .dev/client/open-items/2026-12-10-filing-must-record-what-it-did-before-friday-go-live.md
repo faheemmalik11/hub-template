@@ -111,7 +111,7 @@ What remains is exactly what Fabian asked for: the same proof, against the real 
 destination, once Robin confirms the move.
 
 Found and fixed, same day: the self-service site/folder picker (`src/components/inbox/
-filing-destination-section.tsx`) had a real bug -- its `onSiteChange` discarded the real Graph
+filing-destination-section.tsx`) had a real issue -- its `onSiteChange` discarded the real Graph
 site id and stored only the URL's hostname, which every SharePoint site on this tenant shares, so
 picking a different site silently fell back to the tenant's default site instead. Confirmed live by
 reproducing it, then fixed, merged, pushed. Also derisked the pending site switch directly: pointed
