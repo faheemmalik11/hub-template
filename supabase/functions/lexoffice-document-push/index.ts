@@ -289,7 +289,7 @@ async function blobToBase64(blob: Blob): Promise<string> {
 
 // Only the forms the pipeline is known to write, rendered the way the client's tax firm reads
 // them. An unrecognised value (including "Bezahlt", which names a paid status, not a method) is
-// never guessed at -- see the PENDING DECISION note on postingTextParts just below.
+// never guessed at -- see the decision note on postingTextParts just below.
 const PAYMENT_METHOD_LABELS: Record<string, string> = {
   directdebit: "Lastschrift",
   sepalastschrift: "Lastschrift",
@@ -319,11 +319,11 @@ interface PostingTextPart {
 }
 
 function postingTextParts(doc: DocumentRow, propertyName: string | null): PostingTextPart[] {
-  // PENDING DECISION, not made here -- briefing section 2's last paragraph, reserved for the
-  // client (see .dev/client/open-items/2026-12-11-fix-lexware-posting-text-composition.md):
-  // option (a), built below, leaves the payment-method part out when none is recognised. Option
-  // (b) is to refuse the push until one is set on the document instead, the same shape as
-  // refuseMissingVatRate further down -- swap in that call here once the client decides.
+  // The client chose to leave the payment-method part out of the text when none is recognised,
+  // rather than refuse the push until one is set on the document (the same shape as
+  // refuseMissingVatRate further down) -- most of the waiting backlog has no payment method
+  // recorded, and blocking on it would mean typing one in by hand for almost all of them.
+  // See .dev/client/open-items/2026-12-11-fix-lexware-posting-text-composition.md for the decision.
   const paymentMethod = germanPaymentMethod(doc.payment_method);
   const candidates: (PostingTextPart | null)[] = [
     paymentMethod ? { key: "paymentMethod", value: paymentMethod } : null,
