@@ -129,3 +129,19 @@ remaining step depends on Robin's folder, not on anything left to build here.
 
 Status: open -- waiting on Robin to move the real folder before the final validation against it can
 run.
+
+## 2026-12-11, folder is in place; the blocker has moved, not cleared
+
+Fabian confirmed the folder move and pointed all four destinations himself (14:04 message,
+`.dev/client/conversation/2026-12-11-1404-client.md`) -- the "waiting on Robin" blocker above is
+resolved.
+
+The final validation Fabian asked for ("one real document through end to end after the switch,
+with the record from point 1 showing it") is still not done, for a different reason now: every
+currently unfiled document is already `private_hold = true`, correctly held back by book-keeping's
+own pipeline (see `.dev/client/open-items/2026-12-11-personal-getmyinvoices-feed-blocks-filing-test.md`
+for the full check). There is no real, non-private document in the backlog right now to run the
+final validation against.
+
+Status: open -- waiting on a real, non-private document to arrive through the channel, or for
+Fabian to point to one directly.

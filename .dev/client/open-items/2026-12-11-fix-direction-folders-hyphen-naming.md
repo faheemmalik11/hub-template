@@ -1,7 +1,7 @@
 # 2026-12-11, ASK, fix direction_folders to use the client's existing hyphenated names
 
 Source: conversation/2026-12-11-1404-client-briefing-faheem-11dez2026.md, section 1
-Status: new
+Status: done, 2026-12-11 -- verified live, see bottom of this file
 
 The four filing destinations are now correctly switched to the real team site
 (`immobilienvanoepengbr995.sharepoint.com/sites/ImmobilienvanOepenGbR`, folder `BUCHHALTUNG`) --
