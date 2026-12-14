@@ -15623,6 +15623,12 @@ begin
         insert into public.filing_failures (document_id, target, reason)
         values (p_document_id, p_target, nullif(btrim(coalesce(p_reason, '')), ''));
     end if;
+
+    -- postgres (book-keeping's own role) owns log_change_history too, so it bypasses its grant list.
+    perform public.log_change_history(
+        'documents', p_document_id, 'filing_failed',
+        format('Ablage fehlgeschlagen (%s): %s', p_target, coalesce(p_reason, ''))
+    );
 end;
 $$;
 
@@ -15648,6 +15654,13 @@ begin
      where document_id = p_document_id
        and target = p_target
        and acknowledged_at is null;
+
+    if found then
+        perform public.log_change_history(
+            'documents', p_document_id, 'filing_resolved',
+            format('Ablage erfolgreich nachgeholt (%s)', p_target)
+        );
+    end if;
 end;
 $$;
 
@@ -15666,6 +15679,9 @@ language plpgsql security definer set search_path = public
 as $$
 declare
     v_actor text := coalesce(nullif(auth.jwt() ->> 'email', ''), 'hub');
+    v_document_id uuid;
+    v_target text;
+    v_reason text;
 begin
     if not public.has_permission('documents.write') then
         raise exception 'acknowledge_filing_failure: permission denied';
@@ -15675,7 +15691,17 @@ begin
        set acknowledged_at = now(),
            acknowledged_by = v_actor
      where id = p_failure_id
-       and acknowledged_at is null;
+       and acknowledged_at is null
+    returning document_id, target, reason into v_document_id, v_target, v_reason;
+
+    -- v_reason carried along so the log entry still names the actual failure, not just its target.
+    if v_document_id is not null then
+        perform public.log_change_history(
+            'documents', v_document_id, 'filing_resolved',
+            format('Ablage-Fehler von Hand als erledigt markiert (%s): %s',
+                   v_target, coalesce(v_reason, ''))
+        );
+    end if;
 end;
 $$;
 
@@ -15708,3 +15734,153 @@ begin
     end if;
     raise notice '0122_filing_failures ok: table and all three functions in place';
 end $$;
+
+-- ===================================================================== 0123_outgoing_invoice_text_templates.sql
+
+-- Lexware's invoice API accepts title/introduction/remark alongside the line items; the Hub's own
+-- payload never set them, so a commission invoice carries no text beyond "Maklerprovision: <property>".
+-- The wording a buyer or seller actually reads is a client's own call, not something to invent here, so
+-- these three ship as empty templates: a client fills them in from the invoice settings screen, with
+-- {{property}}, {{deal_side}} and {{notary_date}} filled in by lexoffice-invoice-push when the invoice
+-- is built. An empty template sends nothing for that field, same as today.
+
+begin;
+
+alter table public.invoice_settings
+    add column if not exists invoice_title_template text not null default '',
+    add column if not exists invoice_introduction_template text not null default '',
+    add column if not exists invoice_remark_template text not null default '';
+
+comment on column public.invoice_settings.invoice_title_template is
+    'Template for Lexware''s invoice title field. Placeholders: {{property}}, {{deal_side}}, '
+    '{{notary_date}}. Empty means the field is left out of the invoice.';
+comment on column public.invoice_settings.invoice_introduction_template is
+    'Template for Lexware''s invoice introduction field (documented by Lexware, not yet proven '
+    'against the live API). Same placeholders as invoice_title_template.';
+comment on column public.invoice_settings.invoice_remark_template is
+    'Template for Lexware''s invoice remark field (documented by Lexware, not yet proven against '
+    'the live API). Same placeholders as invoice_title_template.';
+
+commit;
+
+-- ===================================================================== 0124_lexware_transfer_cutoff_date.sql
+
+-- Null disables the cut-off entirely -- every document is eligible for transfer, the behaviour
+-- before this setting existed. The value itself is a client decision, set later from the admin
+-- panel, never guessed here.
+
+begin;
+
+alter table public.invoice_settings
+    add column if not exists lexware_transfer_cutoff_date date;
+
+comment on column public.invoice_settings.lexware_transfer_cutoff_date is
+    'Documents dated before this are never sent to Lexware. Null disables the cut-off entirely.';
+
+commit;
+
+-- ===================================================================== 0125_marketplace_platforms.sql
+
+-- A bookkeeper who books every marketplace purchase (Amazon, eBay, ...) onto one collective
+-- contact, regardless of which seller actually issued the invoice: the Lexware push otherwise
+-- creates a new contact per seller, wrong for any client whose bookkeeper works this way, not only
+-- one. A general rule rather than a name matched in code: a supplier points at the platform it
+-- sells through, and the platform carries the one contact name (and, once resolved, id) every
+-- supplier selling through it shares.
+
+begin;
+
+create table if not exists public.marketplace_platforms (
+    id uuid primary key default gen_random_uuid(),
+    name text not null unique,
+    collective_contact_name text not null,
+    accounting_external_id text,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+comment on table public.marketplace_platforms is
+    'One row per marketplace a bookkeeper books under a single collective contact. Suppliers point here through marketplace_platform_id.';
+comment on column public.marketplace_platforms.collective_contact_name is
+    'The name searched for, and created with, in Lexware -- never any one supplier''s own name.';
+comment on column public.marketplace_platforms.accounting_external_id is
+    'The resolved Lexware contact id, cached the same way suppliers.accounting_external_id is.';
+
+drop trigger if exists marketplace_platforms_touch on public.marketplace_platforms;
+create trigger marketplace_platforms_touch before update on public.marketplace_platforms
+    for each row execute function public.set_updated_at();
+
+alter table public.suppliers
+    add column if not exists marketplace_platform_id uuid references public.marketplace_platforms(id);
+
+create index if not exists suppliers_marketplace_platform_idx
+    on public.suppliers (marketplace_platform_id) where marketplace_platform_id is not null;
+
+alter table public.marketplace_platforms enable row level security;
+
+drop policy if exists marketplace_platforms_read on public.marketplace_platforms;
+create policy marketplace_platforms_read on public.marketplace_platforms for select to authenticated
+    using (public.may_read('master_data.read'));
+
+drop policy if exists marketplace_platforms_write on public.marketplace_platforms;
+create policy marketplace_platforms_write on public.marketplace_platforms for all to authenticated
+    using (public.may_write('master_data.write'))
+    with check (public.may_write('master_data.write'));
+
+grant select, insert, update, delete on public.marketplace_platforms to authenticated;
+
+commit;
+
+-- ===================================================================== 0126_lexoffice_invoice_push_restores_demo_guard.sql
+
+-- 0091_lexware_never_pushes_practice_data.sql taught lexoffice_invoice_push_now() to skip a
+-- practice deal's invoice. 0098_outgoing_invoice_accounting_check.sql replaced the same function
+-- to add the accounting-check gate, and its new body dropped that is_demo check entirely --
+-- running the commission practice flow to its last step has been sending a real, undeletable
+-- Lexware invoice since. Restoring the check here, alongside the accounting-check gate it should
+-- have kept.
+
+begin;
+
+create or replace function public.lexoffice_invoice_push_now() returns trigger
+    language plpgsql security definer set search_path to 'public'
+    as $$
+declare
+  v_key text;
+  v_url text;
+  v_require_check boolean;
+  v_is_demo boolean;
+begin
+  select coalesce(p.is_demo, false) into v_is_demo
+    from public.deals d
+    join public.properties p on p.id = d.property_id
+   where d.id = new.deal_id;
+  if coalesce(v_is_demo, false) then
+    return null;
+  end if;
+
+  select require_accounting_check into v_require_check from public.invoice_settings where id = true;
+  if coalesce(v_require_check, false) and new.accounting_checked_at is null then
+    return null;
+  end if;
+
+  v_key := public.deployment_secret('service_role_key');
+  v_url := public.deployment_secret('project_url');
+  if v_key is null or v_url is null then
+    return null;
+  end if;
+
+  perform net.http_post(
+    url := rtrim(v_url, '/') || '/functions/v1/lexoffice-invoice-push',
+    headers := jsonb_build_object(
+      'Content-Type', 'application/json',
+      'Authorization', 'Bearer ' || v_key
+    ),
+    body := jsonb_build_object('outgoing_invoice_id', new.id),
+    timeout_milliseconds := 30000
+  );
+  return null;
+end;
+$$;
+
+commit;
