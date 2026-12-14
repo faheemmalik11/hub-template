@@ -56,6 +56,13 @@ git in sync across the local worktree, `origin/van-oepen`, and the client's own 
   now skips a demo deal's invoice again, alongside the existing accounting-check gate. Built on
   `dev` first (`supabase/schema/0126`), merged, applied live, verified against both a demo and a
   real deal in a test database before touching production.
+- A real deal (Herzogstraße 27, Bottrop) had its buyer and seller set to fake test customers left
+  over from testing -- restored to the real parties (Michelle & Michael Lenk, Alois Köster) and
+  its status rolled back off a stale `invoiced`. No real invoice was ever sent under the fake
+  names. Confirmed live.
+- No test data left live in the database: the two fake customers above, two orphaned fake
+  properties, and a handful of fake customers/documents already sitting in trash are all
+  soft-deleted, not visible anywhere in the app.
 
 ## Still open
 
