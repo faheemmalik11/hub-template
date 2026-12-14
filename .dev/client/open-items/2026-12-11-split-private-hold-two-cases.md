@@ -1,7 +1,7 @@
 # 2026-12-11, ASK, split private_hold into two genuinely different cases
 
 Source: conversation/2026-12-11-1404-client-briefing-faheem-11dez2026.md, section 6
-Status: new
+Status: done, proven live (see below) -- this header was left stale until 14 Dec's index audit
 
 `private_hold` is one flag today, but covers two situations that must be handled oppositely:
 

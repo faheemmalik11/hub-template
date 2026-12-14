@@ -1,7 +1,8 @@
 # 2026-12-11, QUESTION, what is the "Abgelegt" filing badge actually bound to
 
 Source: conversation/2026-12-11-1404-client-briefing-faheem-11dez2026.md, section 10
-Status: new
+Status: answered internally, fix built and backfilled live, not yet sent to Fabian (see below);
+this header was left stale until 14 Dec's index audit
 
 A document's detail screen shows a badge reading "Abgelegt" with a link, on a document whose
 `filed_at` and `storage_path` are both null and which has never actually been filed anywhere.

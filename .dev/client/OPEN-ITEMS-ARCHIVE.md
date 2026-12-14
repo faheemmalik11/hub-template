@@ -54,3 +54,6 @@ The file itself stays in `open-items/`, only the row moved.
 | [2026-12-07](open-items/2026-12-07-role-dropdown-shows-buchhaltung-twice.md) | ASK | Role dropdown shows "Buchhaltung" twice | done |
 | [2026-12-03](open-items/2026-12-03-could-kmags-datev-pull-double-book.md) | QUESTION | Could KMAG's DATEV pull double-book anything the Hub sends | done |
 | [2026-12-11](open-items/2026-12-11-clean-up-test-documents-before-handover.md) | ASK | Remove leftover test documents before the 16:30 handover | done |
+| [2026-12-03](open-items/2026-12-03-mandatory-referrer-turnover-question-before-payout.md) | ASK | Move the turnover question to the referrer (after go-live) | done |
+| [2026-12-11](open-items/2026-12-11-fix-lexware-posting-text-composition.md) | ASK | Fix the Lexware posting text -- composition, German, no default payment method | done |
+| [2026-12-11](open-items/2026-12-11-add-category-account-mapping-history.md) | ASK | Add change history to category_account_mapping, plus two mapping changes now | done |

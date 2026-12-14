@@ -1,7 +1,8 @@
 # 2026-12-11, ASK, turn on finalise-in-Lexware and add accompanying invoice text templates
 
 Source: conversation/2026-12-11-1404-client-briefing-faheem-11dez2026.md, section 7
-Status: new
+Status: in_progress -- setting live, acceptance test blocked on no real ready deal (see below);
+this header was left stale until 14 Dec's index audit
 
 Two faults on outgoing invoices:
 
