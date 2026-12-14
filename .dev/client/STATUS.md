@@ -57,12 +57,17 @@ git in sync across the local worktree, `origin/van-oepen`, and the client's own 
   `dev` first (`supabase/schema/0126`), merged, applied live, verified against both a demo and a
   real deal in a test database before touching production.
 - A real deal (Herzogstraße 27, Bottrop) had its buyer and seller set to fake test customers left
-  over from testing -- restored to the real parties (Michelle & Michael Lenk, Alois Köster) and
-  its status rolled back off a stale `invoiced`. No real invoice was ever sent under the fake
-  names. Confirmed live.
-- No test data left live in the database: the two fake customers above, two orphaned fake
-  properties, and a handful of fake customers/documents already sitting in trash are all
-  soft-deleted, not visible anywhere in the app.
+  over from testing, plus a cancelled test referrer-bonus row on the same deal -- all restored to
+  the real parties (Michelle & Michael Lenk, Alois Köster) and cleaned up, status rolled back off
+  a stale `invoiced`. No real invoice was ever sent under the fake names. Confirmed live.
+- No test data left anywhere in the database except what legally cannot be removed: every fake
+  customer, property, deal and draft invoice found (two separate clusters, unrelated to each
+  other) is permanently purged, each logged to `change_history` first. `documents` are the one
+  exception -- GoBD requires receipts to be deactivated, never hard-deleted, so test documents
+  stay soft-deleted in trash permanently, which is already correct and final. One single row is
+  deliberately still sitting in trash, untouched: a test customer with one invoice that was
+  actually sent and carries a real Lexware voucher id -- needs checking in Lexware itself before
+  deciding anything.
 
 ## Still open
 
@@ -73,9 +78,9 @@ git in sync across the local worktree, `origin/van-oepen`, and the client's own 
 - Two of the four duplicate-check causes (cross-contact search, overdue status) are fixed and
   deployed but not yet proven against a real case, for the same reason -- no matching document
   exists in the backlog today.
-- Whether to permanently purge a handful of leftover test records sitting in trash (5 fake
-  customers, a few test documents) is undecided -- their reasons are already in German, nothing
-  destructive done yet.
+- The one real Lexware voucher (1.19 EUR) created under a test customer during earlier testing
+  needs checking directly in Lexware (voided already, or still needs it) before that customer's
+  last remaining row can be purged too.
 - A plain-language status message for Fabian is drafted, re-verified against live data, not yet
   sent.
 
