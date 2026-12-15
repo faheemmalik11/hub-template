@@ -58,4 +58,5 @@ The file itself stays in `open-items/`, only the row moved.
 | [2026-12-11](open-items/2026-12-11-fix-lexware-posting-text-composition.md) | ASK | Fix the Lexware posting text -- composition, German, no default payment method | done |
 | [2026-12-11](open-items/2026-12-11-add-category-account-mapping-history.md) | ASK | Add change history to category_account_mapping, plus two mapping changes now | done |
 | [2026-12-15](open-items/2026-12-15-mailbox-channel-renamed-folder.md) | ASK | Mailbox channel down since 14 Dec 18:00 -- error, and was anything lost | done |
+| [2026-12-11](open-items/2026-12-11-split-private-hold-two-cases.md) | ASK | Split private_hold into two genuinely different cases | done |
 | [2026-12-15](open-items/2026-12-15-edit-panel-silently-discards-unsaved-changes.md) | ASK | Edit panel silently discards unsaved changes on an outside click/Escape | done |

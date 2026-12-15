@@ -23,7 +23,6 @@ moves.
 | [2026-12-11](open-items/2026-12-11-send-lexware-line-items-not-aggregated.md) | ASK | Send real Lexware line items instead of one aggregated voucher item | new |
 | [2026-12-11](open-items/2026-12-11-fix-lexware-duplicate-and-contact-matching.md) | ASK | Fix the Lexware duplicate check and supplier-contact matching | in_progress (causes 3+4 proven live; 1+2 fixed, no real candidate exists to prove them) |
 | [2026-12-11](open-items/2026-12-11-build-backlog-transfer-cutoff-date-setting.md) | ASK | Build a cut-off-date setting for the existing document backlog | new |
-| [2026-12-11](open-items/2026-12-11-split-private-hold-two-cases.md) | ASK | Split private_hold into two genuinely different cases | done (proven live) |
 | [2026-12-11](open-items/2026-12-11-fix-outgoing-invoice-draft-switch-and-text.md) | ASK | Turn on finalise-in-Lexware and add accompanying invoice text templates | in_progress (setting live, test blocked -- no real ready deal) |
 | [2026-12-11](open-items/2026-12-11-investigate-abgelegt-badge-false-positive.md) | QUESTION | What is the "Abgelegt" filing badge actually bound to | answered internally, not yet sent to Fabian |
 | [2026-12-11](open-items/2026-12-11-lexware-voucher-update-after-push.md) | ASK | Update a pushed Lexware voucher later instead of leaving the note permanent | deferred |
