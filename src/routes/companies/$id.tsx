@@ -15,6 +15,7 @@ import {
 import { toast } from "sonner";
 
 import { AssignmentDialog } from "@/components/properties/assignment-dialog";
+import { DiscardChangesDialog } from "@/components/records/discard-changes-dialog";
 import { KnownSpellingsCard } from "@/components/master-data/known-spellings-card";
 
 import { Badge } from "@/components/ui/badge";
@@ -198,6 +199,7 @@ function CompanyDetailPage() {
   } | null>(null);
   const [edit, setEdit] = useState(false);
   const [form, setForm] = useState<GForm | null>(null);
+  const [discardConfirm, setDiscardConfirm] = useState(false);
   const [error, setError] = useState<Record<string, string>>({});
   const [period, setPeriod] = useState(ALL_PERIODS);
   const [fromDate, setFromDate] = useState("");
@@ -1078,7 +1080,17 @@ function CompanyDetailPage() {
         </TabsContent>
       </Tabs>
 
-      <Sheet open={edit} onOpenChange={(o) => (o ? undefined : cancel())}>
+      <Sheet
+        open={edit}
+        onOpenChange={(o) => {
+          if (o) return;
+          if (isDirty) {
+            setDiscardConfirm(true);
+            return;
+          }
+          cancel();
+        }}
+      >
         <SheetContent
           side="right"
           className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-xl"
@@ -1232,6 +1244,14 @@ function CompanyDetailPage() {
           </SheetFooter>
         </SheetContent>
       </Sheet>
+      <DiscardChangesDialog
+        open={discardConfirm}
+        onOpenChange={setDiscardConfirm}
+        onDiscard={() => {
+          setDiscardConfirm(false);
+          cancel();
+        }}
+      />
     </div>
   );
 }

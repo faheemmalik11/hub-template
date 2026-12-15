@@ -31,6 +31,7 @@ import {
 import { toast } from "sonner";
 import { useEmitOnboardingEvent } from "@/kit/components/onboarding";
 
+import { DiscardChangesDialog } from "@/components/records/discard-changes-dialog";
 import { KnownSpellingsCard } from "@/components/master-data/known-spellings-card";
 
 import { Button } from "@/components/ui/button";
@@ -237,6 +238,7 @@ function SupplierDetailPage() {
 
   const [edit, setEdit] = useState(false);
   const [form, setForm] = useState<LForm | null>(null);
+  const [discardConfirm, setDiscardConfirm] = useState(false);
   const [deleteReason, setDeleteReason] = useState("");
   const [ibanHistoryOpen, setIbanHistoryOpen] = useState(false);
   /**
@@ -1575,7 +1577,17 @@ function SupplierDetailPage() {
         </div>
       </div>
 
-      <Dialog open={edit} onOpenChange={(o) => (o ? undefined : cancel())}>
+      <Dialog
+        open={edit}
+        onOpenChange={(o) => {
+          if (o) return;
+          if (hatChanges) {
+            setDiscardConfirm(true);
+            return;
+          }
+          cancel();
+        }}
+      >
         {/* Radix focuses the first field when a dialog opens, which drops a caret into the Name
             field before anyone has decided to type there. Focus goes to the panel instead, so
             Escape and Tab still work and no field looks half filled in. */}
@@ -1642,6 +1654,14 @@ function SupplierDetailPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <DiscardChangesDialog
+        open={discardConfirm}
+        onOpenChange={setDiscardConfirm}
+        onDiscard={() => {
+          setDiscardConfirm(false);
+          cancel();
+        }}
+      />
     </div>
   );
 }
