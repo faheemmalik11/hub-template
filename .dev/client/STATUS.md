@@ -5,7 +5,7 @@ this file each session rather than appending to it. Session-by-session history l
 `status/`, one dated file per session, see `status/README.md`, consulted only when searching old
 history. Verify against the actual code before relying on any line here.
 
-Last updated: 2026-12-14.
+Last updated: 2026-12-15.
 
 ## Who and what
 
@@ -52,6 +52,17 @@ git in sync across the local worktree, `origin/van-oepen`, and the client's own 
   Lexware and filing -- confirmed this is book-keeping working as designed, not an open question.
 - Account-mapping notes and trash deletion reasons read in plain German, not internal English
   shorthand.
+- The `email_imap` mailbox channel is healthy again: it had failed on every run since 14 Dec
+  18:00 because the source IMAP folder was renamed on the mail server itself (`INBOX.Ablage
+  OneDrive` -> `INBOX.Rechnungen_Ablage OneDrive`), not a Graph-permission issue. Confirmed nothing
+  was lost or skipped (every failed run never opened the folder, so never touched a message).
+  Fixed via the Hub's own source-folder setting; clean on the next scheduled run.
+- The company and supplier edit panels no longer silently discard unsaved changes. The real bug
+  behind Fabian's "save that did nothing" report: `onOpenChange` on both screens' edit
+  Sheet/Dialog called `cancel()` with no confirmation on any close trigger (Escape, outside click,
+  the corner "X"), not only the Cancel button -- a stray click near Save reproduced it exactly.
+  Both screens now confirm ("Discard changes?") before closing with unsaved edits, via a new
+  shared `DiscardChangesDialog` component.
 - The commission practice flow no longer reaches a real Lexware push: `lexoffice_invoice_push_now()`
   now skips a demo deal's invoice again, alongside the existing accounting-check gate. Built on
   `dev` first (`supabase/schema/0126`), merged, applied live, verified against both a demo and a
@@ -83,6 +94,11 @@ git in sync across the local worktree, `origin/van-oepen`, and the client's own 
   last remaining row can be purged too.
 - A plain-language status message for Fabian is drafted, re-verified against live data, not yet
   sent.
+- Notify someone when an intake source fails twice in a row (Fabian's ask, 15 Dec) -- investigated
+  end to end, not yet built, deferred by explicit instruction to a future session. See
+  `open-items/2026-12-15-pipeline-source-failure-notifications.md` for what's already known:
+  which piece is Hub code, which is book-keeping config, and the one unanswered ops question
+  (whether `relay-alerts` even runs on a schedule).
 
 ## Known limitations
 

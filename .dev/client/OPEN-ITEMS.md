@@ -28,3 +28,4 @@ moves.
 | [2026-12-11](open-items/2026-12-11-investigate-abgelegt-badge-false-positive.md) | QUESTION | What is the "Abgelegt" filing badge actually bound to | answered internally, not yet sent to Fabian |
 | [2026-12-11](open-items/2026-12-11-lexware-voucher-update-after-push.md) | ASK | Update a pushed Lexware voucher later instead of leaving the note permanent | deferred |
 | [2026-12-11](open-items/2026-12-11-personal-getmyinvoices-feed-blocks-filing-test.md) | QUESTION | No real document available right now to run the filing acceptance test against | new |
+| [2026-12-15](open-items/2026-12-15-pipeline-source-failure-notifications.md) | ASK | Notify someone when an intake source fails twice in a row | new |
