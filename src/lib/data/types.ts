@@ -164,6 +164,7 @@ export interface Company {
   delete_reason: string | null;
   created_at: string;
   updated_at: string;
+  is_demo: boolean;
 }
 
 // Objekt (Immobilie/Projekt) — Stammdaten-Tabelle `objekte`. belege.objekt_id referenziert diese
@@ -187,6 +188,7 @@ export interface Property {
   deleted_at: string | null;
   deleted_by: string | null;
   delete_reason: string | null;
+  is_demo: boolean;
 }
 
 // Direct property ↔ company assignment — table `property_companies` (migration 0083). Replaces

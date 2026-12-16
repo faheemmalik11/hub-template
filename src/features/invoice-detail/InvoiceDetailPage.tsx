@@ -1027,12 +1027,18 @@ function DocumentDetail({ doc }: { doc: Document }) {
   // `?? []` on its own mints a fresh array every render, which makes every downstream useMemo that
   // depends on it recompute every render. Memoized once here so the master-data lists are stable
   // identities for the lookups below.
-  const companies = useMemo(() => companiesQ.data ?? [], [companiesQ.data]);
+  const companies = useMemo(() => {
+    const all = companiesQ.data ?? [];
+    return activePracticeTaskId === PRACTICE_INVOICE_TASK_ID ? all.filter((g) => g.is_demo) : all;
+  }, [companiesQ.data, activePracticeTaskId]);
   const company = useMemo(
     () => companies.find((g) => g.code === doc.company_code) ?? null,
     [companies, doc.company_code],
   );
-  const properties = useMemo(() => propertiesQ.data ?? [], [propertiesQ.data]);
+  const properties = useMemo(() => {
+    const all = propertiesQ.data ?? [];
+    return activePracticeTaskId === PRACTICE_INVOICE_TASK_ID ? all.filter((o) => o.is_demo) : all;
+  }, [propertiesQ.data, activePracticeTaskId]);
   const property = useMemo(
     () => properties.find((o) => o.code === doc.property_code) ?? null,
     [properties, doc.property_code],
