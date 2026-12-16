@@ -19,6 +19,7 @@ export interface OnboardingTargetTracking {
   /** Whether the current target sits inside an open Dialog/AlertDialog, so the caller can draw
    *  itself above that dialog instead of underneath it. */
   targetInDialog: boolean;
+  matchedTarget: string | null;
 }
 
 export function useOnboardingTargetTracking(
@@ -29,6 +30,7 @@ export function useOnboardingTargetTracking(
   const onWrongPage = Boolean(target && stepPath && !pathname.startsWith(stepPath));
   const [rect, setRect] = useState<SpotlightRect | null>(null);
   const [targetInDialog, setTargetInDialog] = useState(false);
+  const [matchedTarget, setMatchedTarget] = useState<string | null>(null);
   const [visibleArea, setVisibleArea] = useState<SpotlightVisibleArea>(initialSpotlightVisibleArea);
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export function useOnboardingTargetTracking(
     if (!target || onWrongPage) {
       setRect(null);
       setTargetInDialog(false);
+      setMatchedTarget(null);
       return;
     }
 
@@ -99,9 +102,11 @@ export function useOnboardingTargetTracking(
             : { top: box.top, left: box.left, width: box.width, height: box.height },
         );
         setTargetInDialog(!!element.closest('[role="dialog"], [role="alertdialog"]'));
+        setMatchedTarget(element.getAttribute("data-tour"));
       } else {
         setRect(null);
         setTargetInDialog(false);
+        setMatchedTarget(null);
       }
       frame = requestAnimationFrame(measure);
     };
@@ -136,5 +141,5 @@ export function useOnboardingTargetTracking(
       rect.left > visibleArea.left + visibleArea.width + 1),
   );
 
-  return { rect, visibleArea, onWrongPage, targetOffScreen, targetInDialog };
+  return { rect, visibleArea, onWrongPage, targetOffScreen, targetInDialog, matchedTarget };
 }

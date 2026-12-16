@@ -92,6 +92,10 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         path: INVOICE_DETAIL_PATH,
         pageLabel: pageInvoice,
         helpText: t("onboarding.practice.companyPropertyHelp"),
+        targetInstructions: {
+          "invoice-detail-company": t("onboarding.practice.companyInstruction"),
+          "invoice-detail-property": t("onboarding.practice.propertyInstruction"),
+        },
         completionCondition: {
           eventType: "document_updated",
           recordId: "{lastUploadedId}",

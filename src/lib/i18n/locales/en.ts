@@ -1291,6 +1291,8 @@ const en = {
         "Compare the gross amount in the app with the amount on the file. Change only that amount. Net plus VAT must equal the gross amount.",
       companyPropertyInstruction:
         "Pick the practice company and the practice property. The company code starts with DEMO- and the property code ends with -P1.",
+      companyInstruction: "Pick the practice company. Its code starts with DEMO-.",
+      propertyInstruction: "Pick the practice property. Its code ends with -P1.",
       companyPropertyOutcome:
         "Every invoice belongs to exactly one company and one property. The right company sends it to the right books and the right approver. The right property shows you what each building really costs.",
       companyPropertyHelp:

@@ -50,8 +50,10 @@ export function OnboardingHighlight({
   } = runner;
   const target = isFinished ? null : currentStep.target;
   const stepPath = isFinished ? null : resolvedStepPath(currentStep.path);
-  const { rect, visibleArea, onWrongPage, targetOffScreen, targetInDialog } =
+  const { rect, visibleArea, onWrongPage, targetOffScreen, targetInDialog, matchedTarget } =
     useOnboardingTargetTracking(target, stepPath, pathname);
+  const instruction =
+    (matchedTarget && currentStep.targetInstructions?.[matchedTarget]) || currentStep.instruction;
   const [topObstruction, setTopObstruction] = useState(0);
   const [cardElement, setCardElement] = useState<HTMLDivElement | null>(null);
   const [cardHeight, setCardHeight] = useState(0);
@@ -111,6 +113,7 @@ export function OnboardingHighlight({
   const card = (
     <OnboardingLearningCard
       step={currentStep}
+      instruction={instruction}
       stepIndex={currentStepIndex}
       stepCount={task.steps.length}
       labels={labels}

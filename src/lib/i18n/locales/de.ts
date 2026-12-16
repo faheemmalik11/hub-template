@@ -1359,6 +1359,8 @@ const de = {
         "Vergleichen Sie den Bruttobetrag in der App mit dem Betrag auf der Datei. Ändern Sie nur diesen Betrag. Netto plus Umsatzsteuer muss den Bruttobetrag ergeben.",
       companyPropertyInstruction:
         "Wählen Sie die Übungsgesellschaft und das Übungsobjekt. Das Kürzel der Gesellschaft beginnt mit DEMO-, das Kürzel des Objekts endet auf -P1.",
+      companyInstruction: "Wählen Sie die Übungsgesellschaft. Ihr Kürzel beginnt mit DEMO-.",
+      propertyInstruction: "Wählen Sie das Übungsobjekt. Sein Kürzel endet auf -P1.",
       companyPropertyOutcome:
         "Jede Rechnung gehört zu genau einer Gesellschaft und einem Objekt. Die richtige Gesellschaft landet in der richtigen Buchhaltung und beim richtigen Freigeber. Das richtige Objekt zeigt Ihnen, was jedes Gebäude wirklich kostet.",
       companyPropertyHelp:

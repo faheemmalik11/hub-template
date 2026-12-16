@@ -31,6 +31,7 @@ export interface OnboardingStep {
   completionCondition: OnboardingCompletionCondition | null;
   group?: string;
   helpText?: string;
+  targetInstructions?: Record<string, string>;
   expectedOutcome?: string;
   deviationQuestion?: OnboardingDeviationQuestion;
   path?: string;

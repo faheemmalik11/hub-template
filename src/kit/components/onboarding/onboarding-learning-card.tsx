@@ -7,6 +7,7 @@ import { SampleFileChip } from "./sample-file-chip";
 
 export interface OnboardingLearningCardProps {
   step: OnboardingStep;
+  instruction: string;
   stepIndex: number;
   stepCount: number;
   labels: OnboardingHighlightLabels;
@@ -21,6 +22,7 @@ export interface OnboardingLearningCardProps {
 
 export function OnboardingLearningCard({
   step,
+  instruction,
   stepIndex,
   stepCount,
   labels,
@@ -45,7 +47,7 @@ export function OnboardingLearningCard({
           </span>
         </div>
         <p className="mt-2 text-[15px] font-semibold leading-snug text-popover-foreground sm:text-[17px]">
-          {step.instruction}
+          {instruction}
         </p>
         {step.expectedOutcome && (
           <div className="mt-2 rounded-lg bg-muted/50 p-2.5">
