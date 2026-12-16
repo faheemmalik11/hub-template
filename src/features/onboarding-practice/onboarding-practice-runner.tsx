@@ -544,13 +544,28 @@ function OrphanedPracticeModeBanner() {
 }
 
 export function OnboardingPracticeRunner() {
-  const { activeTaskId } = useOnboardingPractice();
+  const { activeTaskId, stopTask } = useOnboardingPractice();
   const { t } = useTranslation();
   const { can } = useAuth();
   const task = useMemo(
     () => (activeTaskId ? findPracticeTask(activeTaskId, t, can) : null),
     [activeTaskId, t, can],
   );
+  const { data: active } = useQuery({
+    queryKey: PRACTICE_MODE_ACTIVE_QUERY_KEY,
+    queryFn: readPracticeModeActive,
+    enabled: !!activeTaskId,
+    staleTime: 0,
+    refetchInterval: PRACTICE_MODE_HEARTBEAT_MS,
+    refetchOnWindowFocus: true,
+  });
+
+  useEffect(() => {
+    if (activeTaskId && active === false) stopTask();
+  }, [activeTaskId, active, stopTask]);
+
+  if (!activeTaskId) return null;
+  if (active === false) return null;
   if (!task) return <OrphanedPracticeModeBanner />;
   return <ActivePracticeTask key={task.id} task={task} />;
 }
