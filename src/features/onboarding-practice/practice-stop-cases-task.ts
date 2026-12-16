@@ -154,7 +154,7 @@ export function buildStopCasesPracticeTask(t: PracticeTranslate): OnboardingTask
         role: "preparer",
         instruction: text("aiGreenInstruction"),
         expectedOutcome: text("aiGreenOutcome"),
-        target: "invoice-detail-fields",
+        target: "invoice-detail-amounts",
         path: AI_INVOICE_PATH,
         pageLabel: pageInvoice,
         completionCondition: null,

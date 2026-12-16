@@ -1389,7 +1389,7 @@ const en = {
         "Read why this document needs review. There is no amount and no invoice number.",
       flyerWhyOutcome:
         "Without an amount and an invoice number, the Hub cannot book this document. It stops and waits for you.",
-      flyerSetAsideInstruction: "Mark this document as not relevant, and write a short reason.",
+      flyerSetAsideInstruction: "Mark this document as not relevant. You can add a short reason.",
       flyerSetAsideOutcome:
         "The document leaves the normal workflow, and your reason is kept on record. You can undo this later if needed.",
       flyerSetAsideHelp:

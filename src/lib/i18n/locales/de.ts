@@ -1461,7 +1461,7 @@ const de = {
       flyerWhyOutcome:
         "Ohne Betrag und Rechnungsnummer kann der Hub dieses Dokument nicht buchen. Er hält an und wartet auf Sie.",
       flyerSetAsideInstruction:
-        "Markieren Sie dieses Dokument als nicht relevant und schreiben Sie einen kurzen Grund.",
+        "Markieren Sie dieses Dokument als nicht relevant. Sie können einen kurzen Grund angeben.",
       flyerSetAsideOutcome:
         "Das Dokument verlässt den normalen Ablauf, und Ihr Grund bleibt gespeichert. Sie können das später rückgängig machen.",
       flyerSetAsideHelp:
