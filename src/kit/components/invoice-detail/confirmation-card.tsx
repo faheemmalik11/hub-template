@@ -79,6 +79,8 @@ export function ConfirmationCard({
   propertyCompanyLinks,
   documentTypeOptions,
   noCompanyCode,
+  requiredCompanyCode,
+  requiredPropertyCode,
   onConfirm,
   labels,
 }: {
@@ -88,6 +90,8 @@ export function ConfirmationCard({
   propertyCompanyLinks: ConfirmationCardPropertyCompanyLink[];
   documentTypeOptions: ComboboxOption[];
   noCompanyCode: string;
+  requiredCompanyCode?: string;
+  requiredPropertyCode?: string;
   onConfirm: (input: ConfirmationCardConfirmInput) => Promise<void>;
   labels: ConfirmationCardLabels;
 }) {
@@ -96,11 +100,6 @@ export function ConfirmationCard({
   const [documentType, setDocumentType] = useState(document.documentType ?? "");
   const [isInvoice, setIsInvoice] = useState(document.isInvoice);
   const [saving, setSaving] = useState(false);
-
-  type TouchedField = "company" | "property" | "documentType" | "isInvoice";
-  const [touched, setTouched] = useState<Set<TouchedField>>(new Set());
-  const touch = (field: TouchedField) =>
-    setTouched((prev) => (prev.has(field) ? prev : new Set(prev).add(field)));
 
   const company = useMemo(
     () => companies.find((candidate) => candidate.code === companyCode) ?? null,
@@ -218,7 +217,11 @@ export function ConfirmationCard({
       <div className="grid items-start gap-4 sm:grid-cols-2">
         <div
           className="space-y-1"
-          data-tour={touched.has("company") ? undefined : "invoice-detail-company"}
+          data-tour={
+            requiredCompanyCode != null && companyCode !== requiredCompanyCode
+              ? "invoice-detail-company"
+              : undefined
+          }
         >
           <span className="text-sm text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
             {labels.companyLabel}
@@ -226,10 +229,7 @@ export function ConfirmationCard({
           <Combobox
             ariaLabel={labels.companyLabel}
             value={companyCode}
-            onValueChange={(value) => {
-              touch("company");
-              setCompanyCode(value);
-            }}
+            onValueChange={setCompanyCode}
             placeholder={labels.companyPlaceholder}
             options={companyOptions}
           />
@@ -237,7 +237,11 @@ export function ConfirmationCard({
 
         <div
           className="space-y-1"
-          data-tour={touched.has("property") ? undefined : "invoice-detail-property"}
+          data-tour={
+            requiredPropertyCode != null && propertyCode !== requiredPropertyCode
+              ? "invoice-detail-property"
+              : undefined
+          }
         >
           <span className="text-sm text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
             {labels.propertyLabel}
@@ -245,10 +249,7 @@ export function ConfirmationCard({
           <Combobox
             ariaLabel={labels.propertyLabel}
             value={propertyCode || ""}
-            onValueChange={(value) => {
-              touch("property");
-              setPropertyCode(value === NO_SELECTION ? "" : value);
-            }}
+            onValueChange={(value) => setPropertyCode(value === NO_SELECTION ? "" : value)}
             placeholder={labels.propertyPlaceholder}
             options={propertyOptions}
           />
@@ -263,10 +264,7 @@ export function ConfirmationCard({
                 size="sm"
                 variant="ghost"
                 className="h-6 gap-1 rounded-full border-transparent bg-sky-100 px-2 text-xs text-sky-900 shadow-none hover:bg-sky-200"
-                onClick={() => {
-                  touch("company");
-                  setCompanyCode(companySuggestion.code);
-                }}
+                onClick={() => setCompanyCode(companySuggestion.code)}
               >
                 <Check className="size-3" />
                 {labels.companySuggestionAccept}
@@ -290,10 +288,7 @@ export function ConfirmationCard({
                       size="sm"
                       variant="ghost"
                       className="h-6 rounded-full border-transparent bg-sky-100 px-2 text-xs text-sky-900 shadow-none hover:bg-sky-200"
-                      onClick={() => {
-                        touch("property");
-                        setPropertyCode(suggestion.code);
-                      }}
+                      onClick={() => setPropertyCode(suggestion.code)}
                     >
                       {labels.propertySuggestion(
                         suggestion.code,
@@ -318,10 +313,7 @@ export function ConfirmationCard({
           <Combobox
             ariaLabel={labels.documentTypeLabel}
             value={documentType || ""}
-            onValueChange={(value) => {
-              touch("documentType");
-              setDocumentType(value === NO_SELECTION ? "" : value);
-            }}
+            onValueChange={(value) => setDocumentType(value === NO_SELECTION ? "" : value)}
             placeholder={labels.documentTypePlaceholder}
             options={documentTypeComboOptions}
           />
@@ -332,13 +324,7 @@ export function ConfirmationCard({
             {labels.isInvoiceLabel}
           </span>
           <div className="flex items-center gap-2">
-            <Switch
-              checked={isInvoice}
-              onCheckedChange={(checked) => {
-                touch("isInvoice");
-                setIsInvoice(checked);
-              }}
-            />
+            <Switch checked={isInvoice} onCheckedChange={setIsInvoice} />
             <span className="text-sm text-amber-800 group-data-[confirmed=true]:text-emerald-900">
               {isInvoice ? labels.isInvoiceYes : labels.isInvoiceNo}
             </span>

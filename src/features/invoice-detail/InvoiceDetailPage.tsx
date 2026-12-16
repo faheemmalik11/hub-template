@@ -49,6 +49,7 @@ import {
   PRACTICE_INVOICE_TASK_ID,
   practiceInvoiceAmountIsWrong,
 } from "@/features/onboarding-practice/practice-invoice-task";
+import { demoCompanyAndPropertyCodes } from "@/features/onboarding-practice/practice-placeholder-values";
 import { documentUpdatedEventData } from "@/features/onboarding-practice/document-updated-event";
 import { runTransactionMatching } from "@/lib/api/matching.functions";
 import { invalidateMatchState } from "@/data/shared";
@@ -572,6 +573,8 @@ function DocumentDetail({ doc }: { doc: Document }) {
   });
   useEffect(() => emitDocumentOpenedOnMount.current(), []);
   const { activeTaskId: activePracticeTaskId } = useOnboardingPractice();
+  const { appUserId } = useAuth();
+  const { demoCompanyCode, demoPropertyCode } = demoCompanyAndPropertyCodes(appUserId);
   const practiceGrossAmountNeedsFix =
     activePracticeTaskId === PRACTICE_INVOICE_TASK_ID &&
     practiceInvoiceAmountIsWrong(doc.amount_gross);
@@ -1325,8 +1328,6 @@ function DocumentDetail({ doc }: { doc: Document }) {
   // stays what the badges count.
   const checks = useMemo(() => checkCard(doc), [doc]);
   const reasonsDetail = checks.reasons;
-
-  const { appUserId } = useAuth();
 
   const canApprove = canAlsPerson(PERMISSIONS.invoicesApprove);
   const canFinalApprove = canAlsPerson(PERMISSIONS.invoicesApproveFinal);
@@ -3682,6 +3683,12 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     }),
                   }))}
                   noCompanyCode={COMPANY_WITHOUT}
+                  requiredCompanyCode={
+                    activePracticeTaskId === PRACTICE_INVOICE_TASK_ID ? demoCompanyCode : undefined
+                  }
+                  requiredPropertyCode={
+                    activePracticeTaskId === PRACTICE_INVOICE_TASK_ID ? demoPropertyCode : undefined
+                  }
                   onConfirm={handleConfirmationCardConfirm}
                   labels={confirmationCardLabels}
                 />
