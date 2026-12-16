@@ -8,6 +8,7 @@ import {
   OnboardingCompletionModal,
   OnboardingHighlight,
   OnboardingPracticeModeBanner,
+  OnboardingSessionExpiredModal,
   OnboardingTaskPanel,
   useOnboardingEvents,
 } from "@/kit/components/onboarding";
@@ -155,17 +156,18 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
   const queryClient = useQueryClient();
   const stopTaskRef = useRef(stopTask);
   stopTaskRef.current = stopTask;
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [resumingSession, setResumingSession] = useState(false);
   useEffect(() => {
     let cancelled = false;
     void readPracticeModeActive().then((active) => {
       if (cancelled || active) return;
-      stopTaskRef.current();
-      void queryClient.invalidateQueries();
+      setSessionExpired(true);
     });
     return () => {
       cancelled = true;
     };
-  }, [queryClient]);
+  }, []);
 
   const resolvedTask = useMemo<OnboardingTask>(
     () =>
@@ -302,6 +304,23 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     }
   };
 
+  const resumeSession = async () => {
+    setResumingSession(true);
+    try {
+      await setPracticeMode(true);
+      setSessionExpired(false);
+      await queryClient.invalidateQueries();
+    } finally {
+      setResumingSession(false);
+    }
+  };
+
+  const restartAfterExpiry = async () => {
+    await setPracticeMode(true);
+    setSessionExpired(false);
+    await restartTask();
+  };
+
   const leavingRef = useRef(false);
   const finishTutorial = () => {
     leavingRef.current = true;
@@ -373,8 +392,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     const keepAlive = () =>
       void extendPracticeModeIfActive(() => !cancelled && !leavingRef.current).then((wasActive) => {
         if (wasActive || cancelled) return;
-        stopTaskRef.current();
-        return queryClient.invalidateQueries();
+        setSessionExpired(true);
       });
     const heartbeat = setInterval(keepAlive, PRACTICE_MODE_HEARTBEAT_MS);
     const keepAliveWhenTabReturns = () => {
@@ -386,7 +404,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
       clearInterval(heartbeat);
       document.removeEventListener("visibilitychange", keepAliveWhenTabReturns);
     };
-  }, [onStepPath, queryClient]);
+  }, [onStepPath]);
 
   return (
     <>
@@ -417,6 +435,18 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
           void restartTask();
           runner.restart();
         }}
+      />
+      <OnboardingSessionExpiredModal
+        open={sessionExpired}
+        continuePending={resumingSession}
+        labels={{
+          title: t("onboarding.practice.sessionExpiredTitle"),
+          message: t("onboarding.practice.sessionExpiredMessage"),
+          continueButton: t("onboarding.practice.resumeButton"),
+          restartButton: t("onboarding.practice.restartButton"),
+        }}
+        onContinue={() => void resumeSession()}
+        onRestart={() => void restartAfterExpiry()}
       />
       <div
         className={cn(

@@ -1250,6 +1250,9 @@ const en = {
       completionMessage: "You have completed every step. Exit the practice, or do it again.",
       completionExit: "Exit the practice",
       completionRestart: "Start again",
+      sessionExpiredTitle: "Practice mode has ended",
+      sessionExpiredMessage:
+        "This happens automatically after a break. Your practice data so far is still there. Continue, or start over?",
       startChecking: "Checking where your practice stands...",
       startTitle: "Practice: process an invoice",
       startIntro:

@@ -1317,6 +1317,9 @@ const de = {
         "Sie haben alle Schritte abgeschlossen. Beenden Sie die Übung oder starten Sie sie noch einmal.",
       completionExit: "Übung beenden",
       completionRestart: "Noch einmal starten",
+      sessionExpiredTitle: "Übungsmodus wurde beendet",
+      sessionExpiredMessage:
+        "Das passiert automatisch nach einer Pause. Ihre bisherigen Übungsdaten sind noch da. Möchten Sie weitermachen oder von vorn beginnen?",
       startChecking: "Der Stand Ihrer Übung wird geprüft …",
       startTitle: "Übung: Eine Rechnung bearbeiten",
       startIntro:

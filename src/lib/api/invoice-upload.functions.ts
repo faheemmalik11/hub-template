@@ -90,6 +90,20 @@ export const createUploadedInvoices = createServerFn({ method: "POST" })
 
     const ids: string[] = [];
     for (const f of data.files) {
+      // Practice mode can lapse between the learner picking this file and the upload reaching here
+      // (the 30-minute window, a background tab, a pause longer than the client's own renewal).
+      // Without this, the sample file would be created as a REAL document with none of the scripted
+      // fields below, then sit on "Beleg wird gelesen" forever -- book-keeping's reader never
+      // extracts it because it was never meant to be read, and it was never meant to be read
+      // because it carries no real invoice content.
+      if (!isPractice && f.filename === PRACTICE_INVOICE_SAMPLE_FILENAME) {
+        throw new AppError(
+          "Practice mode has expired. Resume or restart the exercise, then upload again.",
+          409,
+          "PRACTICE_MODE_EXPIRED",
+        );
+      }
+
       // The sample file for the "process an invoice" practice task carries none of the fields a
       // real AI extraction would have filled in: no invoice number, no supplier, an issuer that
       // would otherwise read as the filename itself. Without them, bank matching (step 8) has
