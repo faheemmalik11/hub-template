@@ -2186,7 +2186,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
   // "open" voucher), a negative amount. Checked here, before sending, instead of only finding out
   // from Lexware's own 406 after the fact.
   const lexofficeReadinessIssues = useMemo(() => {
-    if (!lexofficeDocumentSyncOn || doc.accounting_external_id) return [];
+    if (!lexofficeDocumentSyncOn || doc.accounting_external_id || doc.is_demo) return [];
     const issues: { text: string; onFix?: () => void; linkTo?: string }[] = [];
     if (!doc.supplier_id) {
       issues.push({
@@ -2227,6 +2227,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
   }, [
     lexofficeDocumentSyncOn,
     doc.accounting_external_id,
+    doc.is_demo,
     doc.supplier_id,
     doc.category_id,
     doc.due_date,
@@ -2341,7 +2342,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
       toast.error(t("documents.detail.workflow.companyRequiredForFinalApprove"));
       return;
     }
-    if (action.nextStatus === "approved_final" && lexofficeDocumentSyncOn) {
+    if (action.nextStatus === "approved_final" && lexofficeDocumentSyncOn && !doc.is_demo) {
       if (lexofficeReadinessIssues.length > 0) {
         toast.error(t("documents.detail.lexoffice.readiness.blocked"));
         return;

@@ -1293,6 +1293,7 @@ const en = {
         "Pick the practice company and the practice property. The company code starts with DEMO- and the property code ends with -P1.",
       companyInstruction: "Pick the practice company. Its code starts with DEMO-.",
       propertyInstruction: "Pick the practice property. Its code ends with -P1.",
+      companyPropertyConfirmInstruction: "Company and property are set. Click Confirm to save.",
       companyPropertyOutcome:
         "Every invoice belongs to exactly one company and one property. The right company sends it to the right books and the right approver. The right property shows you what each building really costs.",
       companyPropertyHelp:

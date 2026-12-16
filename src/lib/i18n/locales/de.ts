@@ -1361,6 +1361,8 @@ const de = {
         "Wählen Sie die Übungsgesellschaft und das Übungsobjekt. Das Kürzel der Gesellschaft beginnt mit DEMO-, das Kürzel des Objekts endet auf -P1.",
       companyInstruction: "Wählen Sie die Übungsgesellschaft. Ihr Kürzel beginnt mit DEMO-.",
       propertyInstruction: "Wählen Sie das Übungsobjekt. Sein Kürzel endet auf -P1.",
+      companyPropertyConfirmInstruction:
+        "Gesellschaft und Objekt sind gesetzt. Klicken Sie auf Bestätigen, um zu speichern.",
       companyPropertyOutcome:
         "Jede Rechnung gehört zu genau einer Gesellschaft und einem Objekt. Die richtige Gesellschaft landet in der richtigen Buchhaltung und beim richtigen Freigeber. Das richtige Objekt zeigt Ihnen, was jedes Gebäude wirklich kostet.",
       companyPropertyHelp:
