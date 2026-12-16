@@ -319,6 +319,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     await setPracticeMode(true);
     setSessionExpired(false);
     await restartTask();
+    runner.restart();
   };
 
   const leavingRef = useRef(false);
