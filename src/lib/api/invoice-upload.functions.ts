@@ -95,6 +95,12 @@ export const createUploadedInvoices = createServerFn({ method: "POST" })
       // would otherwise read as the filename itself. Without them, bank matching (step 8) has
       // nothing to anchor the practice transaction to besides the amount, which alone never clears
       // the candidate threshold. Filled in here, once, instead of being left for step 8 to fail on.
+      //
+      // A practice document never reaches a real extraction: book-keeping's own upload-channel
+      // reader skips every `is_demo` row on purpose, so nothing would ever fill `extracted` in and
+      // the row would sit on "Beleg wird gelesen" forever. Writing the scripted result here
+      // instead of waiting on it, with the gross total wrong on purpose (step 3 has the learner
+      // catch and correct it) -- the same thing a real misread would look like.
       const practiceSampleFields =
         isPractice && f.filename === PRACTICE_INVOICE_SAMPLE_FILENAME
           ? {
@@ -102,6 +108,23 @@ export const createUploadedInvoices = createServerFn({ method: "POST" })
               invoice_number: PRACTICE_INVOICE.invoiceNumber,
               document_date: PRACTICE_INVOICE.documentDate,
               due_date: PRACTICE_INVOICE.dueDate,
+              amount_net: PRACTICE_INVOICE.amountNet,
+              vat_rate: PRACTICE_INVOICE.vatRate,
+              vat_amount: PRACTICE_INVOICE.vatAmount,
+              amount_gross: PRACTICE_INVOICE.wronglyExtractedAmountGross,
+              extracted: {
+                dokumenttyp: "rechnung",
+                ist_rechnung: true,
+                rechnungssteller: PRACTICE_INVOICE.issuer,
+                rechnungsnummer: PRACTICE_INVOICE.invoiceNumber,
+                beleg_datum: PRACTICE_INVOICE.documentDate,
+                faelligkeit: PRACTICE_INVOICE.dueDate,
+                betrag_netto: PRACTICE_INVOICE.amountNet,
+                ust_satz: PRACTICE_INVOICE.vatRate,
+                ust_betrag: PRACTICE_INVOICE.vatAmount,
+                betrag_brutto: PRACTICE_INVOICE.wronglyExtractedAmountGross,
+                waehrung: "EUR",
+              },
             }
           : { issuer: f.filename };
       const { error: invoiceError } = await db.from(TABLE.documents).insert({

@@ -3296,21 +3296,40 @@ begin
 
   -- 1) The changed-bank-account invoice. document_bank_accounts is what makes
   -- useInvoiceBankAccounts say this account came off the document rather than off the supplier.
+  --
+  -- intake_channel is 'upload', same as a real uploaded invoice, so `extracted` is written here
+  -- directly: book-keeping's own reader skips every is_demo row on purpose, so nothing would ever
+  -- fill it in otherwise, and the row would sit on "Beleg wird gelesen" forever (isDocumentBeingRead
+  -- in document-reading.ts).
   select id into v_iban_doc_id from public.documents
    where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-IBAN-1';
   if v_iban_doc_id is not null then
-    update public.documents set deleted_at = null where id = v_iban_doc_id and deleted_at is not null;
+    update public.documents
+       set deleted_at = null,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+             'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+             'waehrung', 'EUR'
+           )
+     where id = v_iban_doc_id;
   else
     insert into public.documents (
       document_type, is_invoice, intake_channel, source, status, workflow_status,
       issuer, supplier_id, invoice_number, document_date, due_date,
       amount_net, vat_rate, vat_amount, amount_gross, currency,
-      is_demo, demo_owner_user_id
+      extracted, is_demo, demo_owner_user_id
     )
     values (
-      'rechnung', true, 'manual', 'manual', 'needs_review', 'received',
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
       'Stadtwerke Nord GmbH', v_supplier_id, 'STOP-IBAN-1', current_date - 10, current_date + 20,
       150.00, 19, 28.50, 178.50, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+        'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+        'waehrung', 'EUR'
+      ),
       true, v_user_id
     )
     returning id into v_iban_doc_id;
@@ -3331,19 +3350,31 @@ begin
    where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-AI-1';
   if v_ai_doc_id is not null then
     update public.documents
-       set deleted_at = null, amount_net = 1200.00, amount_gross = 1475.60
+       set deleted_at = null, amount_net = 1200.00, amount_gross = 1475.60,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+             'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+             'waehrung', 'EUR'
+           )
      where id = v_ai_doc_id;
   else
     insert into public.documents (
       document_type, is_invoice, intake_channel, source, status, workflow_status,
       issuer, invoice_number, document_date, due_date,
       amount_net, vat_rate, vat_amount, amount_gross, currency,
-      is_demo, demo_owner_user_id
+      extracted, is_demo, demo_owner_user_id
     )
     values (
-      'rechnung', true, 'manual', 'manual', 'needs_review', 'received',
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
       'Gebäudereinigung Blitz GmbH', 'STOP-AI-1', current_date - 5, current_date + 25,
       1200.00, 19, 235.60, 1475.60, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+        'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+        'waehrung', 'EUR'
+      ),
       true, v_user_id
     )
     returning id into v_ai_doc_id;
@@ -3356,17 +3387,25 @@ begin
   if v_flyer_doc_id is not null then
     update public.documents
        set deleted_at = null, not_relevant_at = null, not_relevant_by = null,
-           not_relevant_note = null, workflow_status = 'received'
+           not_relevant_note = null, workflow_status = 'received',
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'werbung', 'ist_rechnung', false,
+             'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+           )
      where id = v_flyer_doc_id;
   else
     insert into public.documents (
       document_type, is_invoice, intake_channel, source, status, workflow_status,
       issuer, invoice_number, document_date,
-      is_demo, demo_owner_user_id
+      extracted, is_demo, demo_owner_user_id
     )
     values (
-      'werbung', false, 'manual', 'manual', 'needs_review', 'received',
+      'werbung', false, 'upload', 'manual', 'needs_review', 'received',
       'Büromöbel Profi Werbung', 'STOP-FLYER-1', current_date - 2,
+      jsonb_build_object(
+        'dokumenttyp', 'werbung', 'ist_rechnung', false,
+        'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+      ),
       true, v_user_id
     )
     returning id into v_flyer_doc_id;
