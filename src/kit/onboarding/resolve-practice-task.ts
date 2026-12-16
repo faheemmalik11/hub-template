@@ -68,6 +68,9 @@ export function resolvePracticeTask(
       return {
         ...step,
         target: fillPlaceholders(step.target, placeholders),
+        ...(step.clickTarget
+          ? { clickTarget: fillPlaceholders(step.clickTarget, placeholders) }
+          : {}),
         ...(step.path ? { path: fillPlaceholders(step.path, placeholders) } : {}),
         completionCondition: fillCondition(step.completionCondition, placeholders),
       };

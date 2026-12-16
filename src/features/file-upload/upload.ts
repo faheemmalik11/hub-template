@@ -28,8 +28,11 @@ export class UploadError extends Error {
 }
 function resumableEndpoint(): string {
   const url = new URL(import.meta.env.VITE_SUPABASE_URL as string);
-  const ref = url.hostname.split(".")[0];
-  return `https://${ref}.storage.supabase.co/storage/v1/upload/resumable`;
+  if (url.hostname.endsWith(".supabase.co")) {
+    const ref = url.hostname.split(".")[0];
+    return `https://${ref}.storage.supabase.co/storage/v1/upload/resumable`;
+  }
+  return `${url.origin}/storage/v1/upload/resumable`;
 }
 
 export async function uploadToStorage(

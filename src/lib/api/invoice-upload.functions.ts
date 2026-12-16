@@ -16,7 +16,7 @@ import { AppError } from "./errors";
 import { TABLE } from "@/config/tables";
 import {
   PRACTICE_INVOICE,
-  PRACTICE_INVOICE_SAMPLE_FILENAME,
+  isPracticeSampleUpload,
 } from "@/features/onboarding-practice/practice-invoice-task";
 
 const FileSchema = z.object({
@@ -96,7 +96,7 @@ export const createUploadedInvoices = createServerFn({ method: "POST" })
       // fields below, then sit on "Beleg wird gelesen" forever -- book-keeping's reader never
       // extracts it because it was never meant to be read, and it was never meant to be read
       // because it carries no real invoice content.
-      if (!isPractice && f.filename === PRACTICE_INVOICE_SAMPLE_FILENAME) {
+      if (!isPractice && isPracticeSampleUpload(f)) {
         throw new AppError(
           "Practice mode has expired. Resume or restart the exercise, then upload again.",
           409,
@@ -116,7 +116,7 @@ export const createUploadedInvoices = createServerFn({ method: "POST" })
       // instead of waiting on it, with the gross total wrong on purpose (step 3 has the learner
       // catch and correct it) -- the same thing a real misread would look like.
       const practiceSampleFields =
-        isPractice && f.filename === PRACTICE_INVOICE_SAMPLE_FILENAME
+        isPractice && isPracticeSampleUpload(f)
           ? {
               issuer: PRACTICE_INVOICE.issuer,
               invoice_number: PRACTICE_INVOICE.invoiceNumber,

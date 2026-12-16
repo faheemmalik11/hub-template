@@ -484,6 +484,17 @@ const TAB_ITEMS = [
   { value: "verlauf", labelKey: "documents.detail.tab.verlauf" },
 ] as const;
 
+// English spotlight-target ids for each tab, keyed off the tab's own (German) value so a practice
+// step can target one tab precisely without putting more German into a new identifier.
+const TAB_TOUR_ID: Record<(typeof TAB_ITEMS)[number]["value"], string> = {
+  uebersicht: "overview",
+  freigabe: "approval",
+  zahlung: "payment",
+  lieferant: "supplier",
+  details: "fields",
+  verlauf: "history",
+};
+
 // Formular → DB-Änderungen (nur geänderte Felder); leere Strings → null.
 // `invalid` lists numeric fields whose input couldn't be parsed — the caller must
 // reject those instead of writing (a wrong number is worse than no change).
@@ -552,7 +563,8 @@ function DocumentDetail({ doc }: { doc: Document }) {
   // Whichever external bookkeeping system owns payment tracking and the tax-firm handover for
   // this tenant today (only Lexware so far) — add it here with `||`, every check below reads
   // this, none of them read a specific integration's flag directly.
-  const paymentsHandledExternally = lexofficeDocumentSyncOn;
+  // A demo document never reaches Lexware regardless of the tenant's own sync setting.
+  const paymentsHandledExternally = lexofficeDocumentSyncOn && !doc.is_demo;
   const requireCompanyBeforeFinalApprove =
     useApprovalSettings().data?.requireCompanyBeforeFinalApprove ?? false;
   const propertiesQ = useProperties();
@@ -2852,6 +2864,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
       <IconMenu
         label={t("documents.detail.action.mehr")}
         className="size-8"
+        tourId="invoice-detail-more-menu"
         onSelect={(id) => {
           if (id === "linkKopieren") linkCopy();
           else if (id === "regelnAnwenden") rulesApply();
@@ -3600,20 +3613,22 @@ function DocumentDetail({ doc }: { doc: Document }) {
 
           {/* Review box: the checks that did NOT pass, and nothing else. Lives in src/kit so
               the other hub repos render the same card from the same data. */}
-          <ReviewCard
-            lines={checkReasonsText}
-            labels={{
-              title: t("documents.detail.review.title"),
-              checkCount: (count) => t("documents.detail.review.pruefungen", { count }),
-              choose: t("documents.detail.review.waehlen"),
-              fix: t("documents.detail.review.beheben"),
-            }}
-            anchorId={REVIEW_ANCHOR}
-            open={reviewOpen}
-            onOpenChange={setReviewOpen}
-            flash={reviewFlash}
-            onNavigate={jumpZu}
-          />
+          <div data-tour="invoice-detail-review">
+            <ReviewCard
+              lines={checkReasonsText}
+              labels={{
+                title: t("documents.detail.review.title"),
+                checkCount: (count) => t("documents.detail.review.pruefungen", { count }),
+                choose: t("documents.detail.review.waehlen"),
+                fix: t("documents.detail.review.beheben"),
+              }}
+              anchorId={REVIEW_ANCHOR}
+              open={reviewOpen}
+              onOpenChange={setReviewOpen}
+              flash={reviewFlash}
+              onNavigate={jumpZu}
+            />
+          </div>
 
           {/* Why there is nothing to do, next to the controls that decide it, rather than inside
               the header card. Acting as is what changes this sentence, so the two belong on one
@@ -3653,7 +3668,12 @@ function DocumentDetail({ doc }: { doc: Document }) {
 
               <TabsList className="hidden h-auto w-full flex-wrap justify-start gap-1 sm:flex">
                 {TAB_ITEMS.map(({ value, labelKey }) => (
-                  <TabsTrigger key={value} value={value} className="px-3 py-1.5 text-base">
+                  <TabsTrigger
+                    key={value}
+                    value={value}
+                    data-tour={`invoice-detail-tab-${TAB_TOUR_ID[value]}`}
+                    className="px-3 py-1.5 text-base"
+                  >
                     {t(labelKey)}
                   </TabsTrigger>
                 ))}
@@ -4604,7 +4624,10 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     {/* The account nobody has vouched for yet is called out HERE, where the
                         payment decision is made, rather than on the supplier's master data. */}
                     {currentAccount && !currentAccount.confirmed_at && (
-                      <div className="mb-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
+                      <div
+                        data-tour="invoice-detail-payment-warning"
+                        className="mb-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900"
+                      >
                         <TriangleAlert className="mt-0.5 size-4 shrink-0" />
                         <span className="text-base">
                           {t("documents.detail.lieferant.konten.neuHinweis")}
@@ -5188,7 +5211,15 @@ function DocumentDetail({ doc }: { doc: Document }) {
                   ) : generalHistory.length > 0 ? (
                     <ol className="space-y-3">
                       {generalHistory.map((v) => (
-                        <li key={v.id} className="flex gap-3">
+                        <li
+                          key={v.id}
+                          data-tour={
+                            v.type === "not_relevant"
+                              ? "invoice-detail-history-not-relevant"
+                              : undefined
+                          }
+                          className="flex gap-3"
+                        >
                           <span
                             className={cn(
                               "mt-1.5 size-2 shrink-0 rounded-full",

@@ -101,6 +101,8 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     scrollToTarget: t("onboarding.practice.scrollToTarget"),
     scrollToTargetButton: t("onboarding.practice.scrollToTargetButton"),
     sampleFileButton: t("onboarding.practice.panelSampleFile"),
+    clickBlockedHint: (stepInstruction: string) =>
+      t("onboarding.practice.clickBlockedHint", { instruction: stepInstruction }),
   };
   const { stopTask, setAllowedPath } = useOnboardingPractice();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -320,6 +322,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     setSessionExpired(false);
     await restartTask();
     runner.restart();
+    events?.reset();
   };
 
   const leavingRef = useRef(false);
@@ -435,6 +438,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
           setCompletionModalOpen(false);
           void restartTask();
           runner.restart();
+          events?.reset();
         }}
       />
       <OnboardingSessionExpiredModal
@@ -463,7 +467,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
             <ChevronUp className="size-4" aria-hidden />
             {t("onboarding.practice.panelExpand")}
             <span className="tabular-nums text-primary-foreground/80">
-              {Math.min(runner.currentStepIndex, task.steps.length)}/{task.steps.length}
+              {Math.min(runner.currentStepIndex + 1, task.steps.length)}/{task.steps.length}
             </span>
           </Button>
         ) : (
@@ -489,9 +493,13 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
               pathname={pathname}
               onNavigate={navigateToOnboardingStepPath}
               onClose={leaveTutorial}
-              onRestart={() => void restartTask()}
+              onRestart={() => {
+                void restartTask();
+                runner.restart();
+                events?.reset();
+              }}
               restartPending={restarting}
-              className="max-h-[calc(100vh-14rem)] overflow-y-auto"
+              className="max-h-[calc(100vh-14rem)]"
             />
           </>
         )}

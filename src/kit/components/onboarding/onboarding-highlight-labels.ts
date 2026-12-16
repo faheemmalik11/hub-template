@@ -9,6 +9,7 @@ export interface OnboardingHighlightLabels {
   scrollToTarget: string;
   scrollToTargetButton: string;
   sampleFileButton?: string;
+  clickBlockedHint: (stepInstruction: string) => string;
 }
 
 export const englishOnboardingHighlightLabels: OnboardingHighlightLabels = {
@@ -21,4 +22,5 @@ export const englishOnboardingHighlightLabels: OnboardingHighlightLabels = {
   goToPageButton: "Go there",
   scrollToTarget: "It is further down this page.",
   scrollToTargetButton: "Show me",
+  clickBlockedHint: (stepInstruction) => `${stepInstruction} Or use Pause to leave the practice.`,
 };

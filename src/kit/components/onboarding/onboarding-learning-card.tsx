@@ -68,6 +68,7 @@ export function OnboardingLearningCard({
               label={labels.sampleFileButton ?? ""}
               sampleFileUrl={step.sampleFileUrl}
               sampleFileName={step.sampleFileName}
+              displayFileName={step.sampleFileDisplayName}
             />
           </div>
         )}

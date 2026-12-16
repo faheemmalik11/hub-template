@@ -962,7 +962,8 @@ function SupplierDetailPage() {
                                   <Tooltip>
                                     <TooltipTrigger asChild>
                                       <button
-                                        className="flex size-7 cursor-pointer items-center justify-center rounded text-amber-700 transition-colors hover:bg-background hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
+                                        data-tour={`supplier-bank-account-confirm-button-${k.id}`}
+                                        className="flex size-7 cursor-pointer items-center justify-center rounded border border-amber-300 bg-amber-50 text-amber-700 transition-colors hover:bg-amber-100 hover:text-amber-900 disabled:cursor-not-allowed disabled:opacity-50"
                                         aria-label={t("suppliers.detail.bankAccounts.new.confirm")}
                                         disabled={confirmBankAccount.isPending}
                                         onClick={() =>

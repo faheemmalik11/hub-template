@@ -39,17 +39,26 @@ export function IconMenu({
   onSelect,
   label,
   className,
+  tourId,
 }: {
   items: IconMenuItem[];
   onSelect: (id: string) => void;
   /** The trigger's accessible name. */
   label: string;
   className?: string;
+  /** Onboarding spotlight target for the trigger button, same convention as Section's tourId. */
+  tourId?: string;
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon" aria-label={label} className={className}>
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label={label}
+          className={className}
+          data-tour={tourId}
+        >
           <MoreVertical className="size-4" />
         </Button>
       </DropdownMenuTrigger>

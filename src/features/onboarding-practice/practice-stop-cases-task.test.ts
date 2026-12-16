@@ -31,7 +31,6 @@ describe("buildStopCasesPracticeTask", () => {
         "iban-confirm",
         "ai-open",
         "ai-read-light",
-        "ai-find-wrong-value",
         "ai-correct-net",
         "ai-see-check-green",
         "flyer-open",

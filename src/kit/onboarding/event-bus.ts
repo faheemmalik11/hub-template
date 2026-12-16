@@ -5,6 +5,10 @@ export interface OnboardingEventBus {
   subscribe(handler: OnboardingEventHandler): () => void;
   /** The most recent event of this type, for a condition that opts into checking it on subscribe. */
   lastEventOfType(eventType: string): OnboardingEvent | undefined;
+  /** Drops every remembered "last event of type" -- call on task restart so a step whose
+   *  completion condition an earlier attempt already satisfied does not replay-complete itself
+   *  against a record a reseed just put back into its unfixed state. */
+  reset(): void;
 }
 
 export function createOnboardingEventBus(): OnboardingEventBus {
@@ -28,5 +32,9 @@ export function createOnboardingEventBus(): OnboardingEventBus {
     return lastEventByType.get(eventType);
   }
 
-  return { emit, subscribe, lastEventOfType };
+  function reset(): void {
+    lastEventByType.clear();
+  }
+
+  return { emit, subscribe, lastEventOfType, reset };
 }
