@@ -8,7 +8,7 @@ then clicking Save sometimes closed the panel with no error and nothing written;
 same steps saved correctly the second time.
 
 Investigated: the save mechanism itself (mutation, RLS, DB triggers) is sound and was confirmed
-working via live testing. The actual cause is a UX gap, not a save-logic bug --
+working via live testing. The actual cause is a UX gap, not a save-logic problem --
 `<Sheet open={edit} onOpenChange={(o) => (o ? undefined : cancel())}>` (and the identical
 `<Dialog ...>` pattern on the supplier edit screen) called `cancel()` -- discarding the in-progress
 form state with zero confirmation and zero feedback -- on ANY close trigger: pressing Escape,

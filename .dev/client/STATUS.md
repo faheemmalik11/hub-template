@@ -7,6 +7,16 @@ history. Verify against the actual code before relying on any line here.
 
 Last updated: 2026-12-15.
 
+## WORK STOPPED — do not start or continue anything on van Oepen
+
+Fabian ordered a stop on all van Oepen work on 2026-12-15, 16:00 (`conversation/2026-12-15-1600-client.md`),
+part of a review across every project he runs. Covers BugHerd and the open points from his 15 Dec
+message. Do not start anything new, do not continue anything in progress, do not fix or finish any
+open item, no matter how small, until he lifts this in his own words in this channel. The one
+exception he named: tell him here (and WhatsApp +49 157 39179110) if live operation breaks, then
+wait for his answer before touching it. Status report sent back the same day:
+`conversation/2026-12-15-1615-reply.md`.
+
 ## Who and what
 
 People (from `planning/communication/README.md`, full detail there):
@@ -57,7 +67,7 @@ git in sync across the local worktree, `origin/van-oepen`, and the client's own 
   OneDrive` -> `INBOX.Rechnungen_Ablage OneDrive`), not a Graph-permission issue. Confirmed nothing
   was lost or skipped (every failed run never opened the folder, so never touched a message).
   Fixed via the Hub's own source-folder setting; clean on the next scheduled run.
-- The company and supplier edit panels no longer silently discard unsaved changes. The real bug
+- The company and supplier edit panels no longer silently discard unsaved changes. The real cause
   behind Fabian's "save that did nothing" report: `onOpenChange` on both screens' edit
   Sheet/Dialog called `cancel()` with no confirmation on any close trigger (Escape, outside click,
   the corner "X"), not only the Cancel button -- a stray click near Save reproduced it exactly.

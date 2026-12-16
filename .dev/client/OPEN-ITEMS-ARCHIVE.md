@@ -60,3 +60,4 @@ The file itself stays in `open-items/`, only the row moved.
 | [2026-12-15](open-items/2026-12-15-mailbox-channel-renamed-folder.md) | ASK | Mailbox channel down since 14 Dec 18:00 -- error, and was anything lost | done |
 | [2026-12-11](open-items/2026-12-11-split-private-hold-two-cases.md) | ASK | Split private_hold into two genuinely different cases | done |
 | [2026-12-15](open-items/2026-12-15-edit-panel-silently-discards-unsaved-changes.md) | ASK | Edit panel silently discards unsaved changes on an outside click/Escape | done |
+| [2026-12-16](open-items/2026-12-16-practice-stuck-reading-and-live-invoice-list-outage.md) | ASK | Practice exercises broken plus a live Incoming Invoices outage | done |
