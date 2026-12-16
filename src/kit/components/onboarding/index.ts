@@ -45,3 +45,8 @@ export {
   OnboardingPracticeStart,
   type OnboardingPracticeStartProps,
 } from "./onboarding-practice-start";
+export {
+  OnboardingSessionExpiredModal,
+  type OnboardingSessionExpiredModalProps,
+  type OnboardingSessionExpiredModalLabels,
+} from "./onboarding-session-expired-modal";
