@@ -223,6 +223,7 @@ function StepCircle({
             disabled={disabled}
             onClick={interaction.onSelect}
             aria-label={interaction.hint}
+            data-tour={`workflow-step-${step.id}`}
             className={cn(
               CIRCLE,
               HIT_AREA,

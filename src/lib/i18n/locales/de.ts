@@ -1347,6 +1347,7 @@ const de = {
         "Lernen Sie, wie Sie eine Rechnung hochladen, prüfen, zuordnen, freigeben und bezahlen.",
       uploadInstruction: "Laden Sie die Beispielrechnung hoch.",
       uploadOutcome: "Der Beleg kommt hier in den Hub. Ab jetzt liest das System ihn für Sie aus.",
+      sampleFileDisplayName: "Beispielrechnung.pdf",
       openInstruction: "Öffnen Sie die hochgeladene Rechnung.",
       openOutcome:
         "Beim Öffnen sehen Sie die Datei und die erkannten Daten nebeneinander. So prüfen Sie, ob das System richtig gelesen hat.",
@@ -1391,6 +1392,7 @@ const de = {
       goToPageButton: "Seite öffnen",
       scrollToTarget: "Die gesuchte Stelle ist weiter unten auf der Seite.",
       scrollToTargetButton: "Zeigen Sie mir die Stelle",
+      clickBlockedHint: "{{instruction}} Oder verlassen Sie die Übung über Pausieren.",
       bannerLabel: "Übungsmodus",
     },
     stopCases: {
@@ -1419,10 +1421,10 @@ const de = {
       ibanOpenInstruction: "Öffnen Sie die markierte Übungsrechnung.",
       ibanOpenOutcome:
         "Diese Rechnung nennt eine andere Bankverbindung als bisher. Hier hält der Hub an.",
-      ibanWarningInstruction: "Öffnen Sie den Reiter für Zahlung und Bankabgleich.",
+      ibanWarningInstruction: "Öffnen Sie den Reiter „Zahlung & Abgleich“.",
       ibanWarningOutcome: "Hier sehen Sie das Konto, auf das die Rechnung die Zahlung verlangt.",
       ibanCheckInstruction:
-        "Lesen Sie den Hinweis: Diese Bankverbindung ist neu für diesen Lieferanten. Fragen Sie beim Lieferanten nach, ob das Konto wirklich ihm gehört, über einen Kontakt, dem Sie schon vertrauen.",
+        "Dieser Schritt ist nur zum Lesen. In der echten Situation würden Sie jetzt beim Lieferanten anrufen und das Konto prüfen, über Kontaktdaten, die Sie schon kennen, nicht über die Angaben auf der Rechnung. Im nächsten Schritt bestätigen Sie das Konto.",
       ibanCheckOutcome:
         "Eine neue Bankverbindung ist ein typisches Zeichen für Betrug. Darum wird nicht auf Verdacht bezahlt. Nur ein bereits bekannter Weg gibt wirkliche Sicherheit.",
       ibanWarningHelp:
@@ -1441,17 +1443,12 @@ const de = {
         "Lesen Sie, warum diese Rechnung geprüft werden muss. Der Hub nennt, welche Prüfung nicht aufgeht.",
       aiLightOutcome:
         "Prüfung nötig heißt nicht, dass die Rechnung falsch ist. Es heißt, dass eine Person nachsehen muss, bevor es weitergeht.",
-      aiFindInstruction:
-        "Vergleichen Sie Netto, Umsatzsteuer und Brutto mit der Datei. Netto plus Umsatzsteuer ergibt nicht den Bruttobetrag. Welcher Betrag passt nicht?",
-      aiFindOutcome:
-        "Sie müssen herausfinden, welcher Betrag falsch gelesen wurde. Nur den Bruttobetrag zu ändern würde den echten Fehler verdecken.",
-      aiFindHelp: "Brutto und Umsatzsteuer passen zueinander. Der Nettobetrag ist der Ausreißer.",
       aiCorrectInstruction:
-        "Bearbeiten Sie die Beträge und korrigieren Sie den Nettobetrag. Speichern Sie die Änderung.",
+        "Vergleichen Sie Netto, Umsatzsteuer und Brutto mit der Datei. Netto plus Umsatzsteuer ergibt nicht den Bruttobetrag. Bearbeiten Sie die Beträge und korrigieren Sie den Nettobetrag. Speichern Sie die Änderung.",
       aiCorrectOutcome:
-        "Mit dem richtigen Netto stimmt die Rechnung wieder. Sie haben die Ursache behoben, nicht nur das Ergebnis.",
+        "Sie müssen herausfinden, welcher Betrag falsch gelesen wurde, nicht nur den Bruttobetrag anpassen. Mit dem richtigen Netto stimmt die Rechnung wieder.",
       aiCorrectHelp:
-        "Klicken Sie auf das Bearbeiten-Symbol bei den Beträgen. Ändern Sie nur den Nettobetrag. Netto plus Umsatzsteuer muss den Bruttobetrag ergeben.",
+        "Brutto und Umsatzsteuer passen zueinander, der Nettobetrag ist der Ausreißer. Klicken Sie auf das Bearbeiten-Symbol bei den Beträgen und ändern Sie nur den Nettobetrag.",
       aiDeviation: "Woran erkennen Sie, welcher Betrag falsch gelesen wurde?",
       aiGreenInstruction:
         "Sehen Sie sich die Beträge noch einmal an. Die Prüfung der Summe ist jetzt erfüllt. Der Hub rechnet sie nach jeder Änderung neu.",
@@ -1461,11 +1458,11 @@ const de = {
       flyerOpenOutcome:
         "Dieses Dokument muss geprüft werden, obwohl es keine Rechnung ist. Der Hub wirft nichts weg, ohne dass eine Person entscheidet.",
       flyerWhyInstruction:
-        "Lesen Sie, warum dieses Dokument geprüft werden muss. Es gibt keinen Betrag und keine Rechnungsnummer.",
+        "Lesen Sie, warum dieses Dokument geprüft werden muss. Es liest sich überhaupt nicht wie eine Rechnung.",
       flyerWhyOutcome:
-        "Ohne Betrag und Rechnungsnummer kann der Hub dieses Dokument nicht buchen. Er hält an und wartet auf Sie.",
+        "Der Hub ist sich nicht sicher, ob dieses Dokument in den Rechnungsablauf gehört. Er hält an und wartet, bis eine Person entscheidet.",
       flyerSetAsideInstruction:
-        "Markieren Sie dieses Dokument als nicht relevant. Sie können einen kurzen Grund angeben.",
+        "Öffnen Sie das ⋯-Menü und wählen Sie „Nicht relevant“. Sie können einen kurzen Grund angeben und dann bestätigen.",
       flyerSetAsideOutcome:
         "Das Dokument verlässt den normalen Ablauf, und Ihr Grund bleibt gespeichert. Sie können das später rückgängig machen.",
       flyerSetAsideHelp:
@@ -2172,6 +2169,8 @@ const de = {
         konfidenz_unter_schwelle:
           "{{gefunden}} % · für die automatische Freigabe sind {{noetig}} % nötig",
         nicht_relevant: "Liest sich nicht als Rechnung, die dieser Ablauf verarbeitet",
+        // Same gate as nicht_relevant, under checks.ts's own id spelling for the same key.
+        not_relevant: "Liest sich nicht als Rechnung, die dieser Ablauf verarbeitet",
         gesellschaft_fehlt: "Keine Gesellschaft aus Empfänger oder Objekt zuzuordnen",
         manuell_markiert: "Beim Einlesen zur Prüfung gegeben",
         keine_ueberweisung_belegt:

@@ -1279,6 +1279,7 @@ const en = {
       taskGoal: "Learn how to upload, check, assign, approve and pay an invoice.",
       uploadInstruction: "Upload the sample invoice.",
       uploadOutcome: "The invoice enters the Hub here. From now on the system reads it for you.",
+      sampleFileDisplayName: "sample-invoice.pdf",
       openInstruction: "Open the invoice you just uploaded.",
       openOutcome:
         "Opening it shows the file and the data the system read side by side. This is how you check the reading.",
@@ -1321,6 +1322,7 @@ const en = {
       goToPageButton: "Open the page",
       scrollToTarget: "It is further down this page.",
       scrollToTargetButton: "Show me where",
+      clickBlockedHint: "{{instruction}} Or use Pause to leave the practice.",
       bannerLabel: "Practice mode",
     },
     stopCases: {
@@ -1349,10 +1351,10 @@ const en = {
       ibanOpenInstruction: "Open the marked practice invoice.",
       ibanOpenOutcome:
         "This invoice names a different bank account than before. This is where the Hub stops.",
-      ibanWarningInstruction: "Open the tab that shows payment and bank matching.",
+      ibanWarningInstruction: 'Open the "Payment & reconciliation" tab.',
       ibanWarningOutcome: "Here you see the account the invoice asks you to pay.",
       ibanCheckInstruction:
-        "Read the warning: this bank account is new for this supplier. Ask the supplier if the account really belongs to them, using contact details you already trust.",
+        "This step is just for reading. In real life, you would now call the supplier to check the account, using contact details you already trust, not the invoice itself. You confirm the account in the next step.",
       ibanCheckOutcome:
         "A new bank account is a common sign of fraud. That is why nothing gets paid on suspicion. Only a channel you already trust gives real certainty.",
       ibanWarningHelp:
@@ -1369,17 +1371,12 @@ const en = {
         "Read why this invoice needs review. The Hub names which check did not pass.",
       aiLightOutcome:
         "Needing review does not mean the invoice is wrong. It means a person has to look before it goes any further.",
-      aiFindInstruction:
-        "Compare the net amount, VAT and gross amount with the file. Net plus VAT does not equal the gross amount. Which amount is wrong?",
-      aiFindOutcome:
-        "You have to find which amount was read wrongly. Changing only the gross amount would hide the real error.",
-      aiFindHelp:
-        "The gross amount and the VAT amount fit together. The net amount is the odd one out.",
-      aiCorrectInstruction: "Edit the amounts and correct the net amount. Save your change.",
+      aiCorrectInstruction:
+        "Compare the net amount, VAT and gross amount with the file. Net plus VAT does not equal the gross amount. Edit the amounts and correct the net amount. Save your change.",
       aiCorrectOutcome:
-        "With the right net amount, the invoice adds up again. You fixed the real problem, not just the result.",
+        "You have to find which amount was read wrongly, not just change the gross amount to match. With the right net amount, the invoice adds up again.",
       aiCorrectHelp:
-        "Click the edit icon on the amounts card. Change only the net amount. Net plus VAT must equal the gross amount.",
+        "The gross amount and the VAT amount fit together, the net amount is the odd one out. Click the edit icon on the amounts card and change only the net amount.",
       aiDeviation: "How do you tell which amount was read wrongly?",
       aiGreenInstruction:
         "Look at the amounts again. The check for the total now passes. The Hub checks this again after every change.",
@@ -1389,10 +1386,11 @@ const en = {
       flyerOpenOutcome:
         "This document needs review, even though it is not an invoice. The Hub never discards anything without a person deciding.",
       flyerWhyInstruction:
-        "Read why this document needs review. There is no amount and no invoice number.",
+        "Read why this document needs review. It does not read as an invoice at all.",
       flyerWhyOutcome:
-        "Without an amount and an invoice number, the Hub cannot book this document. It stops and waits for you.",
-      flyerSetAsideInstruction: "Mark this document as not relevant. You can add a short reason.",
+        "The Hub is not sure this document belongs in the invoice workflow. It stops and waits for a person to decide.",
+      flyerSetAsideInstruction:
+        'Open the ⋯ menu and choose "Not relevant". You can add a short reason, then confirm.',
       flyerSetAsideOutcome:
         "The document leaves the normal workflow, and your reason is kept on record. You can undo this later if needed.",
       flyerSetAsideHelp:
@@ -2105,6 +2103,8 @@ const en = {
         iban_mehrere: "{{count}} IBANs on the document, please pick the account",
         konfidenz_unter_schwelle: "{{gefunden}}% · auto-approval requires {{noetig}}%",
         nicht_relevant: "Does not read as an invoice this pipeline handles",
+        // Same gate as nicht_relevant, under checks.ts's own id spelling for the same key.
+        not_relevant: "Does not read as an invoice this pipeline handles",
         gesellschaft_fehlt: "No company could be resolved from the recipient or the property",
         manuell_markiert: "Sent to review during ingest",
         keine_ueberweisung_belegt:

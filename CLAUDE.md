@@ -48,6 +48,15 @@ being brought in, can instead be **a long-lived branch of this repository**, off
    push the branch to `origin`, and if that client still keeps their own separate deployed repo, run
    `scripts/client/push-client-repo.sh <client-key>` to mirror it there too.
 
+**Live-testing a change against a client's own running dev server, before it is committed**: while a
+fix is still being shaped on `dev` and not yet ready to commit, copying the edited file straight into
+the client's worktree (`cp`, not `git merge`) lets their already-running `vite dev` server hot-reload
+it immediately, so it can be clicked through on that client's own branded, real data before the change
+is considered done. This is a convenience for that iteration loop only, never a substitute for step 2
+above: once the fix is settled, commit it on `dev` first, then `git merge dev` into the worktree the
+normal way, so the worktree's own git history actually carries the commit instead of a loose,
+untracked file left sitting on top of whatever `dev` commit the worktree last merged.
+
 **The reverse direction, just as strict**: find something to fix while in a client's worktree that
 is not that client's name, brand or data? Fix it on `dev` first (step 1), then merge `dev` into the
 client branch to pick it up (step 2). Never fix it only on the branch you happen to be in — that is

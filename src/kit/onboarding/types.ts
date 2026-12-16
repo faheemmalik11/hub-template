@@ -28,6 +28,7 @@ export interface OnboardingStep {
   type: OnboardingStepType;
   instruction: string;
   target: string;
+  clickTarget?: string;
   completionCondition: OnboardingCompletionCondition | null;
   group?: string;
   helpText?: string;
@@ -42,6 +43,8 @@ export interface OnboardingStep {
   role?: string;
   sampleFileUrl?: string;
   sampleFileName?: string;
+  /** Shown label only — the actual filename (download, drag, upload) stays sampleFileName. */
+  sampleFileDisplayName?: string;
   sampleFileDropPath?: string;
 }
 

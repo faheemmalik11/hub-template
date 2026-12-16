@@ -51,21 +51,53 @@ export function OnboardingTaskPanel({
   restartPending = false,
   className,
 }: OnboardingTaskPanelProps) {
-  const { task, currentStep, stepStatuses, isFinished, showHelp, completeInfoStep, restart } =
-    runner;
-  const completedCount = stepStatuses.filter((status) => status === "done").length;
+  const {
+    task,
+    currentStep,
+    currentStepIndex,
+    stepStatuses,
+    isFinished,
+    showHelp,
+    completeInfoStep,
+    restart,
+  } = runner;
+  // Matches the "Step N of total" wording on the spotlight card: the step being worked on right
+  // now, not how many are already done -- those read as two different numbers for the same
+  // moment (e.g. card says "Step 4 of 16" while this said "3/16") even though both are correct by
+  // their own definition.
+  const displayStep = Math.min(currentStepIndex + 1, task.steps.length);
   const target = isFinished ? null : currentStep.target;
   const stepPath = isFinished ? null : resolvedStepPath(currentStep.path);
   const { onWrongPage, targetOffScreen } = useOnboardingTargetTracking(target, stepPath, pathname);
   const renderStepExtra = (step: OnboardingStep, _index: number, status: OnboardingStepStatus) => {
-    if (status !== "active" || !step.sampleFileUrl || !labels.sampleFileButton) return null;
-    if (step.sampleFileDropPath && pathname !== step.sampleFileDropPath) return null;
+    if (status !== "active") return null;
+    const sampleFileUrl = step.sampleFileUrl;
+    const showSampleFile = Boolean(
+      sampleFileUrl &&
+      labels.sampleFileButton &&
+      (!step.sampleFileDropPath || pathname === step.sampleFileDropPath),
+    );
+    const showNextButton = step.type === "info" && !onWrongPage && !targetOffScreen;
+    if (!showSampleFile && !showNextButton) return null;
     return (
-      <SampleFileChip
-        label={labels.sampleFileButton}
-        sampleFileUrl={step.sampleFileUrl}
-        sampleFileName={step.sampleFileName}
-      />
+      <>
+        {showSampleFile && sampleFileUrl && (
+          <SampleFileChip
+            label={labels.sampleFileButton!}
+            sampleFileUrl={sampleFileUrl}
+            sampleFileName={step.sampleFileName}
+            displayFileName={step.sampleFileDisplayName}
+          />
+        )}
+        {showNextButton && (
+          <div className={showSampleFile ? "mt-2" : undefined}>
+            {step.helpText && <p className="mb-2 text-sm text-muted-foreground">{step.helpText}</p>}
+            <Button size="sm" onClick={completeInfoStep}>
+              {labels.nextButton}
+            </Button>
+          </div>
+        )}
+      </>
     );
   };
 
@@ -79,13 +111,13 @@ export function OnboardingTaskPanel({
       <div className="flex items-center gap-3 bg-[var(--onboarding-accent,var(--primary))] px-4 py-3 text-primary-foreground">
         <div className="relative shrink-0 rounded-full bg-card p-0.5">
           <ProgressRing
-            completed={completedCount}
+            completed={displayStep}
             total={task.steps.length}
             size={44}
             strokeWidth={4}
           />
           <span className="absolute inset-0 grid place-items-center text-[10px] font-bold text-foreground tabular-nums">
-            {completedCount}/{task.steps.length}
+            {displayStep}/{task.steps.length}
           </span>
         </div>
         <div className="min-w-0 flex-1">
@@ -96,7 +128,7 @@ export function OnboardingTaskPanel({
           )}
         </div>
       </div>
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {isFinished && (
           <div className="rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-700">
             {labels.finishedTitle}
@@ -132,16 +164,11 @@ export function OnboardingTaskPanel({
         {!isFinished &&
           !onWrongPage &&
           !targetOffScreen &&
-          (currentStep.type === "info" || (showHelp && currentStep.helpText)) && (
+          currentStep.type !== "info" &&
+          showHelp &&
+          currentStep.helpText && (
             <div className="rounded-lg bg-muted/40 p-3">
-              {(showHelp || currentStep.type === "info") && currentStep.helpText && (
-                <p className="text-sm text-muted-foreground">{currentStep.helpText}</p>
-              )}
-              {currentStep.type === "info" && (
-                <Button size="sm" className="mt-3" onClick={completeInfoStep}>
-                  {labels.nextButton}
-                </Button>
-              )}
+              <p className="text-sm text-muted-foreground">{currentStep.helpText}</p>
             </div>
           )}
         <OnboardingStepList
@@ -150,32 +177,32 @@ export function OnboardingTaskPanel({
           roleLabels={roleLabels}
           renderStepExtra={renderStepExtra}
         />
-        <div className="flex gap-2">
+      </div>
+      <div className="flex shrink-0 gap-2 border-t p-4">
+        <Button
+          variant="outline"
+          size="sm"
+          className="flex-1"
+          disabled={restartPending}
+          onClick={() => {
+            onRestart?.();
+            restart();
+          }}
+        >
+          {restartPending && <Loader2 className="size-3.5 animate-spin" />}
+          {labels.resetButton}
+        </Button>
+        {onClose && labels.closeButton && (
           <Button
             variant="outline"
             size="sm"
             className="flex-1"
             disabled={restartPending}
-            onClick={() => {
-              onRestart?.();
-              restart();
-            }}
+            onClick={onClose}
           >
-            {restartPending && <Loader2 className="size-3.5 animate-spin" />}
-            {labels.resetButton}
+            {labels.closeButton}
           </Button>
-          {onClose && labels.closeButton && (
-            <Button
-              variant="outline"
-              size="sm"
-              className="flex-1"
-              disabled={restartPending}
-              onClick={onClose}
-            >
-              {labels.closeButton}
-            </Button>
-          )}
-        </div>
+        )}
       </div>
     </div>
   );

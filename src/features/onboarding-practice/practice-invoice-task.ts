@@ -4,6 +4,28 @@ export const PRACTICE_INVOICE_TASK_ID = "process-an-invoice";
 
 export const PRACTICE_INVOICE_SAMPLE_FILENAME = "sample-invoice.pdf";
 
+// The checksum of public/seed/sample-invoice.pdf's bytes, unaffected by the filename a browser's
+// own download manager gives a repeat download ("sample-invoice (2).pdf", "(3)", ...) when the
+// learner uses the sample file's own download link more than once and then picks that file by
+// hand. Preferred over a filename match for exactly that reason; see isPracticeSampleUpload below.
+export const PRACTICE_INVOICE_SAMPLE_CHECKSUM_SHA256 =
+  "f2d6490019e7316117f58d9e6d42ba61b29310ac540e333b46cbf10f4a9d0ed0";
+
+// A name a browser's download manager gave a repeat download of the sample file, trimmed back to
+// the real one it's a copy of. The checksum match already covers this; the filename fallback
+// exists only for a caller with no checksum.
+function withoutDownloadDuplicateSuffix(filename: string): string {
+  return filename.replace(/ \(\d+\)(?=\.[^.]*$)/, "");
+}
+
+export function isPracticeSampleUpload(f: {
+  filename: string;
+  checksumSha256?: string | null;
+}): boolean {
+  if (f.checksumSha256) return f.checksumSha256 === PRACTICE_INVOICE_SAMPLE_CHECKSUM_SHA256;
+  return withoutDownloadDuplicateSuffix(f.filename) === PRACTICE_INVOICE_SAMPLE_FILENAME;
+}
+
 export const PRACTICE_INVOICE = {
   issuer: "Vattenfall Energievertrieb GmbH",
   invoiceNumber: "RE-2026-0914",
@@ -46,6 +68,7 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         pageLabel: pageInvoices,
         sampleFileUrl: `/seed/${PRACTICE_INVOICE_SAMPLE_FILENAME}`,
         sampleFileName: PRACTICE_INVOICE_SAMPLE_FILENAME,
+        sampleFileDisplayName: t("onboarding.practice.sampleFileDisplayName"),
         sampleFileDropPath: "/incoming-invoices/upload",
         completionCondition: { eventType: "document_uploaded" },
       },
@@ -114,7 +137,8 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         role: "approver",
         instruction: t("onboarding.practice.reviewInstruction"),
         expectedOutcome: t("onboarding.practice.reviewOutcome"),
-        target: "invoice-detail-header|invoice-detail-tabs",
+        target: "invoice-detail-header",
+        clickTarget: "workflow-step-in_review",
         path: INVOICE_DETAIL_PATH,
         pageLabel: pageInvoice,
         completionCondition: {
@@ -133,7 +157,8 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         role: "approver",
         instruction: t("onboarding.practice.approveInstruction"),
         expectedOutcome: t("onboarding.practice.approveOutcome"),
-        target: "invoice-detail-header|invoice-detail-tabs",
+        target: "invoice-detail-header",
+        clickTarget: "workflow-step-approved_final",
         path: INVOICE_DETAIL_PATH,
         pageLabel: pageInvoice,
         completionCondition: {
@@ -152,7 +177,8 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         role: "finalApprover",
         instruction: t("onboarding.practice.finalApproveInstruction"),
         expectedOutcome: t("onboarding.practice.finalApproveOutcome"),
-        target: "invoice-detail-header|invoice-detail-tabs",
+        target: "invoice-detail-header",
+        clickTarget: "workflow-step-approved_final",
         path: INVOICE_DETAIL_PATH,
         pageLabel: pageInvoice,
         completionCondition: {
@@ -167,7 +193,7 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         role: "payer",
         instruction: t("onboarding.practice.bankInstruction"),
         expectedOutcome: t("onboarding.practice.bankOutcome"),
-        target: "invoice-detail-tabs",
+        target: "invoice-detail-tab-payment",
         path: INVOICE_DETAIL_PATH,
         pageLabel: pageInvoice,
         helpText: t("onboarding.practice.bankHelp"),

@@ -5,9 +5,16 @@ export interface SampleFileChipProps {
   label: string;
   sampleFileUrl: string;
   sampleFileName?: string;
+  /** Shown instead of sampleFileName, if given — download/drag still use sampleFileName. */
+  displayFileName?: string;
 }
 
-export function SampleFileChip({ label, sampleFileUrl, sampleFileName }: SampleFileChipProps) {
+export function SampleFileChip({
+  label,
+  sampleFileUrl,
+  sampleFileName,
+  displayFileName,
+}: SampleFileChipProps) {
   const [draggableSampleFile, setDraggableSampleFile] = useState<File | null>(null);
 
   useEffect(() => {
@@ -53,7 +60,9 @@ export function SampleFileChip({ label, sampleFileUrl, sampleFileName }: SampleF
         <span draggable={false} className="shrink-0">
           <FileText className="size-4 text-muted-foreground" aria-hidden />
         </span>
-        <span className="text-sm font-medium text-foreground">{sampleFileName}</span>
+        <span className="text-sm font-medium text-foreground">
+          {displayFileName ?? sampleFileName}
+        </span>
         <span draggable={false} className="ml-auto shrink-0">
           <Download className="size-3.5 text-muted-foreground/60" aria-hidden />
         </span>
