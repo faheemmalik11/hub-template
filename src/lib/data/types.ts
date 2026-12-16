@@ -641,6 +641,7 @@ export interface Document {
   lexoffice_sync_requested_at?: string | null;
   lexoffice_sync_error?: string | null;
   lexoffice_open_amount?: number | null;
+  is_demo: boolean;
 }
 
 // ---- Filing failures (filing_failures, migration 0122) ----

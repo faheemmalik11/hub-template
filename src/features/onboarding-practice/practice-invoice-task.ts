@@ -95,6 +95,8 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         targetInstructions: {
           "invoice-detail-company": t("onboarding.practice.companyInstruction"),
           "invoice-detail-property": t("onboarding.practice.propertyInstruction"),
+          "confirmation-card-confirm": t("onboarding.practice.companyPropertyConfirmInstruction"),
+          "invoice-assignment": t("onboarding.practice.companyPropertyConfirmInstruction"),
         },
         completionCondition: {
           eventType: "document_updated",
