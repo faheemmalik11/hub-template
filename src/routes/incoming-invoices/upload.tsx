@@ -217,7 +217,7 @@ function UploadPage() {
       </div>
 
       <div
-        data-tour={open === 0 ? "incoming-upload-dropzone" : undefined}
+        data-tour={files.length === 0 ? "incoming-upload-dropzone" : undefined}
         onDragOver={(e) => {
           e.preventDefault();
           setDragOver(true);
