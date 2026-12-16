@@ -565,7 +565,7 @@ export function OnboardingPracticeRunner() {
   }, [activeTaskId, active, stopTask]);
 
   if (!activeTaskId) return null;
-  if (active === false) return null;
+  if (active === undefined || active === false) return null;
   if (!task) return <OrphanedPracticeModeBanner />;
   return <ActivePracticeTask key={task.id} task={task} />;
 }
