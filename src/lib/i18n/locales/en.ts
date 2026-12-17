@@ -1497,7 +1497,7 @@ const en = {
         "Both sides of this sale pay a commission, so the seller side needs its own fee too.",
       sellerPayerInstruction: "Pick TEST Seller as the paying party.",
       sellerPayerOutcome: "The seller side also needs at least one party who actually pays it.",
-      viewCalculationInstruction: 'Open the "Calculation" tab.',
+      viewCalculationInstruction: 'Click on the "Calculation" tab.',
       viewCalculationOutcome:
         "This shows the full commission math: each side's fee, VAT, and the total, line by line.",
       viewCalculationHelp: "This is the same breakdown the created invoices will use.",
