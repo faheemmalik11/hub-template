@@ -211,6 +211,12 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
           forcedStandInStepIds: paymentsHandledExternally
             ? new Set(["match-bank-payment"])
             : undefined,
+          // A learner who can give final approval too has the Hub itself skip "approved_first"
+          // and land the real click straight on "approved_final" (src/lib/data/format.ts's
+          // nextLegalActions) — the step's click target has to follow that same circle.
+          clickTargetOverrides: userRoles.includes("finalApprover")
+            ? { approve: "workflow-step-approved_final" }
+            : undefined,
           // Still requires opening the tab, so "Next step" can't skip past seeing the result.
           standInCompletionOverrides: paymentsHandledExternally
             ? {

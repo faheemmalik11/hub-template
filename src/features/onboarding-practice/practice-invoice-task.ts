@@ -184,7 +184,7 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         completionCondition: {
           eventType: "document_status_changed",
           recordId: "{lastUploadedId}",
-          data: { actionId: "final_approve" },
+          data: { nextStatus: "approved_final" },
         },
       },
       {
