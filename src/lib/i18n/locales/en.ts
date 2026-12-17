@@ -1241,7 +1241,7 @@ const en = {
       standInPay:
         "Your account can't book payments. We've confirmed it for you. Click \"Next step\" to continue.",
       standInPaySynced:
-        'Approving an invoice sends it to Lexoffice automatically, with no extra click. Lexoffice tracks the real bank payment and tells your Hub once it arrives, so the invoice here shows as paid on its own. For this practice invoice, we\'ve already confirmed that payment for you. Click "Next step" to continue.',
+        'Approving an invoice sends it to Lexoffice automatically, with no extra click. Lexoffice tracks the real bank payment and tells your Hub once it arrives, so the invoice here shows as paid on its own. For this practice invoice, we\'ve already confirmed that payment for you. Click on the "Payment & reconciliation" tab to see it, then click "Next step" to continue.',
       lexofficePushToast: "Sending to Lexoffice…",
       lexofficeConfirmedToast: "Lexoffice confirmed the payment",
       standInViewCalculation:
