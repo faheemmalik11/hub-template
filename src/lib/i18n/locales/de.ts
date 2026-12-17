@@ -1307,7 +1307,7 @@ const de = {
       standInPay:
         "Ihr Konto kann keine Zahlungen bestätigen. Wir haben das für Sie erledigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
       standInPaySynced:
-        "Wenn eine Rechnung freigegeben wird, geht sie automatisch an Lexoffice, ohne zusätzlichen Klick. Lexoffice verfolgt die echte Bankzahlung und meldet sie Ihrem Hub, sobald sie eingeht, sodass die Rechnung hier von selbst als bezahlt angezeigt wird. Für diese Übungsrechnung haben wir diese Zahlung bereits für Sie bestätigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
+        "Wenn eine Rechnung freigegeben wird, geht sie automatisch an Lexoffice, ohne zusätzlichen Klick. Lexoffice verfolgt die echte Bankzahlung und meldet sie Ihrem Hub, sobald sie eingeht, sodass die Rechnung hier von selbst als bezahlt angezeigt wird. Für diese Übungsrechnung haben wir diese Zahlung bereits für Sie bestätigt. Klicken Sie auf den Tab „Zahlung & Abgleich“, um sie zu sehen, und dann auf „Nächster Schritt“, um fortzufahren.",
       lexofficePushToast: "Wird an Lexoffice gesendet …",
       lexofficeConfirmedToast: "Lexoffice hat die Zahlung bestätigt",
       standInViewCalculation:
