@@ -64,7 +64,7 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         expectedOutcome: t("onboarding.practice.uploadOutcome"),
         target: "incoming-upload|incoming-upload-dropzone|incoming-upload-actions",
         placement: "bottom",
-        path: "/incoming-invoices",
+        path: "/incoming-invoices|/incoming-invoices/upload",
         pageLabel: pageInvoices,
         sampleFileUrl: `/seed/${PRACTICE_INVOICE_SAMPLE_FILENAME}`,
         sampleFileName: PRACTICE_INVOICE_SAMPLE_FILENAME,
