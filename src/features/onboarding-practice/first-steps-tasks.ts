@@ -48,7 +48,9 @@ export function firstStepsTasks(can: (permission: PermissionKey) => boolean): Fi
       titleKey: "home.firstSteps.stopCases.title",
       descriptionKey: "home.firstSteps.stopCases.description",
     },
-    can(PERMISSIONS.pagePaymentFile) ? PAYMENT_FILE_TASK_ENTRY : COMMISSION_DEAL_TASK_ENTRY,
+    can(PERMISSIONS.pagePaymentFile) && can(PERMISSIONS.paymentsWrite)
+      ? PAYMENT_FILE_TASK_ENTRY
+      : COMMISSION_DEAL_TASK_ENTRY,
   ];
 }
 

@@ -401,8 +401,13 @@ export function AppShell({ children }: { children: ReactNode }) {
       onboardingTourNav.items
         .filter((child) => linkVisible(child, can, permissionsUnavailable))
         .filter(
+          (child) => child.to !== "/onboarding-tour/payment-file" || can(PERMISSIONS.paymentsWrite),
+        )
+        .filter(
           (child) =>
-            child.to !== "/onboarding-tour/commission-deal" || !can(PERMISSIONS.pagePaymentFile),
+            child.to !== "/onboarding-tour/commission-deal" ||
+            !can(PERMISSIONS.pagePaymentFile) ||
+            !can(PERMISSIONS.paymentsWrite),
         ),
     [can, permissionsUnavailable],
   );
