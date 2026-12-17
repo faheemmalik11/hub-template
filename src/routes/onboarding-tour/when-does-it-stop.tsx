@@ -45,7 +45,15 @@ function WhenDoesItStopPracticePage() {
       seedPracticeData={seedPracticeData}
       findLiveRecordIds={findLiveStopCasesRecordIds}
       seedTaskRecords={() => seedStopCasesPracticeData(true)}
-      onStartFailed={() => toast.error(t("onboarding.practice.startFailed"))}
+      onStartFailed={(reason) =>
+        toast.error(
+          t(
+            reason === "network"
+              ? "onboarding.practice.startFailedNetwork"
+              : "onboarding.practice.startFailed",
+          ),
+        )
+      }
       onProgressLost={() => toast.info(t("onboarding.stopCases.progressLost"))}
     />
   );

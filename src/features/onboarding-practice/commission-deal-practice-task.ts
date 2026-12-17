@@ -238,13 +238,16 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
         target: "commission-calculation-tab",
         path: COMMISSION_DEAL_DETAIL_PATH,
         pageLabel: pageCommission,
-        completionCondition: { eventType: "commission_deal_calculation_viewed" },
+        completionCondition: {
+          eventType: "commission_deal_calculation_viewed",
+          recordId: "{dealId}",
+        },
       },
       {
         id: "commission-view-calculation-content",
         group: text("groupDetails"),
         type: "info",
-        role: "preparer",
+        role: "commissionViewer",
         instruction: text("viewCalculationContentInstruction"),
         expectedOutcome: text("viewCalculationContentOutcome"),
         helpText: text("viewCalculationHelp"),
@@ -276,7 +279,10 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
         target: "commission-ownership-tab",
         path: COMMISSION_DEAL_DETAIL_PATH,
         pageLabel: pageCommission,
-        completionCondition: { eventType: "commission_deal_ownership_viewed" },
+        completionCondition: {
+          eventType: "commission_deal_ownership_viewed",
+          recordId: "{dealId}",
+        },
       },
       {
         id: "commission-set-handled-by",

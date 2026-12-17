@@ -47,7 +47,15 @@ function ProcessAnInvoicePracticePage() {
       seedPracticeData={seedPracticeData}
       findLiveRecordIds={findLivePracticeDocumentIds}
       discardRecords={discardPracticeDocuments}
-      onStartFailed={() => toast.error(t("onboarding.practice.startFailed"))}
+      onStartFailed={(reason) =>
+        toast.error(
+          t(
+            reason === "network"
+              ? "onboarding.practice.startFailedNetwork"
+              : "onboarding.practice.startFailed",
+          ),
+        )
+      }
       onProgressLost={() => toast.info(t("onboarding.practice.progressLost"))}
     />
   );

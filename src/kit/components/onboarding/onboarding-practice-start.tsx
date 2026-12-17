@@ -35,7 +35,7 @@ export interface OnboardingPracticeStartProps {
   findLiveRecordIds: (recordIds: string[]) => Promise<string[]>;
   discardRecords?: (recordIds: string[]) => Promise<void>;
   seedTaskRecords?: () => Promise<string[]>;
-  onStartFailed: () => void;
+  onStartFailed: (reason: "network" | "unknown") => void;
   onProgressLost: () => void;
 }
 
@@ -91,8 +91,8 @@ export function OnboardingPracticeStart({
     await paintBeforeAnInstantAnswerHidesTheSpinner();
     try {
       await action();
-    } catch {
-      onStartFailed();
+    } catch (error) {
+      onStartFailed(error instanceof TypeError ? "network" : "unknown");
     } finally {
       setPendingAction(null);
     }

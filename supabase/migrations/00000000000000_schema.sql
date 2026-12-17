@@ -18457,3 +18457,108 @@ end;
 $function$;
 
 commit;
+
+-- ===================================================================== 0143_search_leaves_private_documents_out.sql
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.invoices_filter_ids(p_filter jsonb DEFAULT NULL::jsonb, p_archived boolean DEFAULT false)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+ SET statement_timeout TO '8s'
+AS $function$
+declare
+  v_scope text := case when p_archived then 'is not null' else 'is null' end;
+begin
+  return query execute
+    'select id from public.v_documents_search where archived_at ' || v_scope ||
+    ' and not_relevant_at is null and not private_hold' ||
+    case when p_filter is not null then ' and ' || public.search_filter_sql(p_filter) else '' end;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.invoices_filter_totals(p_filter jsonb DEFAULT NULL::jsonb, p_archived boolean DEFAULT false)
+ RETURNS TABLE(invoice_count bigint, total_gross numeric, total_net numeric, total_vat numeric)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+ SET statement_timeout TO '8s'
+AS $function$
+declare
+  v_scope text := case when p_archived then 'is not null' else 'is null' end;
+begin
+  return query execute
+    'select count(*)::bigint,
+            coalesce(sum(amount_gross), 0)::numeric,
+            coalesce(sum(amount_net), 0)::numeric,
+            coalesce(sum(vat_amount), 0)::numeric
+       from public.v_documents_search
+      where archived_at ' || v_scope ||
+    ' and not_relevant_at is null and not private_hold' ||
+    case when p_filter is not null then ' and ' || public.search_filter_sql(p_filter) else '' end;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.invoices_filter_breakdown(p_filter jsonb DEFAULT NULL::jsonb, p_archived boolean DEFAULT false, p_group_by text DEFAULT 'issuer'::text)
+ RETURNS TABLE(group_key text, invoice_count bigint, total_gross numeric)
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+ SET statement_timeout TO '8s'
+AS $function$
+declare
+  v_scope text := case when p_archived then 'is not null' else 'is null' end;
+  v_key text := case p_group_by
+                  when 'company'  then 'coalesce(company_code, ''NZO'')'
+                  when 'property' then 'property_code'
+                  when 'category' then 'cost_category'
+                  else 'issuer'
+                end;
+begin
+  return query execute
+    'select ' || v_key || '::text as group_key,
+            count(*)::bigint,
+            coalesce(sum(amount_gross), 0)::numeric
+       from public.v_documents_search
+      where archived_at ' || v_scope ||
+    ' and not_relevant_at is null and not private_hold' ||
+    case when p_filter is not null then ' and ' || public.search_filter_sql(p_filter) else '' end ||
+    ' group by 1 having ' || v_key || ' is not null
+      order by 3 desc
+      limit 5';
+end;
+$function$;
+
+commit;
+
+-- ===================================================================== 0144_deactivated_users_have_no_company_access.sql
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.has_company_access(p_company_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select case
+    when auth.uid() is not null and public.current_app_user_id() is null then false
+    when p_company_id is null then true
+    when public.is_admin() then true
+    when not exists (
+      select 1 from public.user_company_access a
+       where a.user_id = public.current_app_user_id() and a.can_view and a.deleted_at is null
+    ) then true
+    else exists (
+      select 1 from public.user_company_access a
+       where a.user_id = public.current_app_user_id()
+         and a.company_id = p_company_id
+         and a.can_view
+         and a.deleted_at is null
+    )
+  end;
+$function$;
+
+commit;

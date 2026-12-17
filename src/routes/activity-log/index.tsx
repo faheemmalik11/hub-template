@@ -42,6 +42,7 @@ import { PERMISSIONS } from "@/config/permissions";
 import { useTranslation } from "@/lib/i18n";
 import { pageTitle } from "@/config/brand";
 import type { ProcessingLog } from "@/lib/data/types";
+import { asPlainText } from "@/kit/lib/csv-safe";
 
 const TABS = ["verarbeitung", "aenderungen"] as const;
 type ActivityLogTab = (typeof TABS)[number];
@@ -232,7 +233,9 @@ function ProcessingLogTab() {
       ]),
     ];
     const csv = lines
-      .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(";"))
+      .map((row) =>
+        row.map((cell) => `"${asPlainText(String(cell)).replace(/"/g, '""')}"`).join(";"),
+      )
       .join("\r\n");
     downloadCsv(`protokoll-${isoDaysAgo(0)}.csv`, csv);
   }

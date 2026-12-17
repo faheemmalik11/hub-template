@@ -25,6 +25,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AppError } from "./errors";
 import { TABLE } from "@/config/tables";
+import { asPlainText } from "@/kit/lib/csv-safe";
 
 // Held well under the archive a browser can hold in memory as one base64 string. Reaching it stops
 // the archive growing rather than failing the whole export: a partial archive whose manifest names
@@ -66,7 +67,7 @@ function safeName(s: string): string {
 }
 
 function csvCell(v: unknown): string {
-  const s = v == null ? "" : String(v);
+  const s = v == null ? "" : typeof v === "number" ? String(v) : asPlainText(String(v));
   return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
