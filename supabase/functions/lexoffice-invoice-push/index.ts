@@ -56,7 +56,7 @@ interface DealRow {
   id: string;
   vat_rate: number;
   notarised_on: string | null;
-  property: { name: string; address: string | null } | null;
+  property: { name: string; address: string | null; is_demo: boolean } | null;
 }
 
 // German word for the recipient on the invoice PDF itself, not a translation of UI chrome.
@@ -211,7 +211,7 @@ async function loadCustomer(db: Db, customerId: string): Promise<CustomerRow> {
 async function loadDeal(db: Db, dealId: string): Promise<DealRow | null> {
   const { data, error } = await db
     .from(TABLE.deals)
-    .select("id, vat_rate, notarised_on, property:properties(name, address)")
+    .select("id, vat_rate, notarised_on, property:properties(name, address, is_demo)")
     .eq("id", dealId)
     .maybeSingle();
   if (error) throw new Error(`deal lookup failed: ${error.message}`);
@@ -373,6 +373,15 @@ Deno.serve(async (req) => {
       if (!invoice.customer_id) throw new Error("invoice has no customer to bill");
       const customer = await loadCustomer(db, invoice.customer_id);
       const deal = invoice.deal_id ? await loadDeal(db, invoice.deal_id) : null;
+
+      // Second, independent check — the DB trigger already skips demo deals before calling this.
+      if (deal?.property?.is_demo) {
+        await db
+          .from(TABLE.outgoingInvoices)
+          .update({ lexoffice_sync_requested_at: null })
+          .eq("id", invoice.id);
+        return jsonResponse({ skipped: "demo deal" });
+      }
 
       const apiKey = await lexofficeKey(db);
       const contactId = await resolveContactId(db, apiKey, customer);

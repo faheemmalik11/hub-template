@@ -38,6 +38,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ReviewLine } from "@/kit/ui";
 import { useEmitOnboardingEvent } from "@/kit/components/onboarding";
+import { useOnboardingPractice } from "@/kit/onboarding/practice-context";
 import { ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { UnsavedChangesGuard } from "@/components/records/unsaved-changes-guard";
 import { DealStatusStepper } from "@/components/commission/deal-status-stepper";
@@ -123,15 +124,18 @@ function CommissionDealPage() {
   const { t } = useTranslation();
   const dealQ = useDeal(id);
   useShellLeafLabel(dealQ.data ? (dealQ.data.property?.name ?? dealQ.data.property_label) : null);
+  const notFound = !dealQ.isLoading && !dealQ.error && !dealQ.data;
 
   return (
     <div>
-      <Link
-        to="/commission-deals"
-        className="mt-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="size-4" /> {t("commissionDeals.back")}
-      </Link>
+      {!notFound && (
+        <Link
+          to="/commission-deals"
+          className="mt-2 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
+        >
+          <ArrowLeft className="size-4" /> {t("commissionDeals.back")}
+        </Link>
+      )}
       {dealQ.isLoading ? (
         <div className="mt-4">
           <TableSkeleton rows={6} cols={2} />
@@ -141,7 +145,15 @@ function CommissionDealPage() {
           <ErrorState error={dealQ.error} onRetry={() => dealQ.refetch()} />
         </div>
       ) : !dealQ.data ? (
-        <p className="mt-6 text-muted-foreground">{t("commissionDeals.notFound")}</p>
+        <div className="mx-auto max-w-md py-20 text-center">
+          <h1 className="text-xl font-semibold tracking-tight text-foreground">
+            {t("commissionDeals.notFoundTitle")}
+          </h1>
+          <p className="mt-2 text-base text-muted-foreground">{t("commissionDeals.notFound")}</p>
+          <Button asChild className="mt-6">
+            <Link to="/commission-deals">{t("commissionDeals.toOverview")}</Link>
+          </Button>
+        </div>
       ) : (
         <DealEditor deal={dealQ.data} />
       )}
@@ -208,6 +220,12 @@ function DealEditor({ deal }: { deal: Deal }) {
   const syncsDealValues = useFeature(PERMISSIONS.propstackDealValuesSync);
   const showsUnmaintainedFields = useFeature(PERMISSIONS.propstackUnmaintainedFields);
   const [activeTab, setActiveTab] = useTabParam(DEAL_TABS, "dealDetails");
+  const { currentStepTab } = useOnboardingPractice();
+  useEffect(() => {
+    if (currentStepTab && (DEAL_TABS as readonly string[]).includes(currentStepTab)) {
+      setActiveTab(currentStepTab);
+    }
+  }, [currentStepTab, setActiveTab]);
   const [form, setForm] = useState<DealForm>(() => dealFormOf(deal, t));
   const [savedForm, setSavedForm] = useState(() => JSON.stringify(dealFormOf(deal, t)));
   const [dueDate, setDueDate] = useState(deal.property?.payment_due_date ?? "");
@@ -300,6 +318,10 @@ function DealEditor({ deal }: { deal: Deal }) {
   useEffect(() => {
     if (form.buyer.parties.some((party) => party.customerId))
       emitOnboardingEvent({ type: "commission_deal_buyer_payer_set", recordId: deal.id });
+  }, [form.buyer.parties, deal.id, emitOnboardingEvent]);
+  useEffect(() => {
+    if (form.buyer.parties.length > 1 && form.buyer.parties[1]?.customerId)
+      emitOnboardingEvent({ type: "commission_deal_buyer_co_payer_added", recordId: deal.id });
   }, [form.buyer.parties, deal.id, emitOnboardingEvent]);
   useEffect(() => {
     const buyerSharesExplicit =

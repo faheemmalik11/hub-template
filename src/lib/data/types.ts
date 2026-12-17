@@ -1932,6 +1932,10 @@ export interface Employee {
   covers_all_areas: boolean;
   /** The CRM broker this person is, so they see only what the CRM says is theirs. */
   crm_external_id: string | null;
+  /** A synthetic practice-mode stand-in, never a real person. useEmployees() excludes these by
+   *  default (0135_app_users_demo_flag_and_broker_stand_ins.sql); true only for a consumer that
+   *  asked for includeDemo. */
+  is_demo: boolean;
 }
 
 // Papierkorb (Briefing Screen 18) -- one row per soft-deleted record, from the v_trash view

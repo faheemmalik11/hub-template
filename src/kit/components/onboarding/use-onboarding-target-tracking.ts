@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-import { findOnboardingTarget } from "./find-onboarding-target";
+import { findOnboardingTarget, unionOnboardingTargetRect } from "./find-onboarding-target";
 import {
   initialSpotlightVisibleArea,
   readSpotlightVisibleArea,
@@ -91,7 +91,10 @@ export function useOnboardingTargetTracking(
         scrollToTargetIfNeeded(element);
       }
       if (element) {
-        const box = element.getBoundingClientRect();
+        const dataTourValue = element.getAttribute("data-tour");
+        const box =
+          (dataTourValue && unionOnboardingTargetRect(dataTourValue)) ||
+          element.getBoundingClientRect();
         setRect((current) =>
           current &&
           current.top === box.top &&

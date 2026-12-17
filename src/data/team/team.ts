@@ -145,6 +145,7 @@ interface EmployeeRow {
   area: ApprovalArea | null;
   covers_all_areas: boolean;
   crm_external_id: string | null;
+  is_demo: boolean;
   roles: { name: AppRole } | null;
   user_company_access: { company_id: string; can_view: boolean; deleted_at: string | null }[];
   user_permissions: { permission_key: string; granted: boolean }[];
@@ -217,9 +218,15 @@ export function useAppUserNameByEmail(email: string | null) {
 }
 
 // Returns every employee including super_admin; consumers that must exclude it filter on role_name themselves.
-export function useEmployees() {
+// Demo stand-ins (is_demo, e.g. the practice-mode broker identities from 0135_app_users_demo_flag_and_broker_stand_ins.sql)
+// are excluded by default: every screen this hook feeds — Team management, reports, any other
+// staff picker — must never show a synthetic row without asking for it. Pass includeDemo: true
+// only for a consumer that genuinely needs to see them (the practice-mode-aware ownership
+// dropdown on the commission-deal page).
+export function useEmployees(options?: { includeDemo?: boolean }) {
+  const includeDemo = options?.includeDemo ?? false;
   return useQuery({
-    queryKey: ["employees"],
+    queryKey: ["employees", { includeDemo }],
     staleTime: STALE,
     queryFn: async (): Promise<Employee[]> => {
       const { data: rolePerms, error: rolePermsError } = await sb
@@ -231,15 +238,17 @@ export function useEmployees() {
         if (!rolePermissions.has(rp.role_id)) rolePermissions.set(rp.role_id, new Set());
         rolePermissions.get(rp.role_id)!.add(rp.permission_key);
       }
-      const { data, error } = await sb
+      let query = sb
         .from(TABLE.appUsers)
         .select(
           "id, email, name, role_id, is_active, must_change_password, created_at, " +
-            "deputy_user_id, escalation_days, area, covers_all_areas, crm_external_id, " +
+            "deputy_user_id, escalation_days, area, covers_all_areas, crm_external_id, is_demo, " +
             "roles(name), user_company_access(company_id, can_view, deleted_at), " +
             "user_permissions(permission_key, granted)",
         )
         .order("email");
+      if (!includeDemo) query = query.eq("is_demo", false);
+      const { data, error } = await query;
       if (error) throw error;
       return ((data ?? []) as EmployeeRow[]).map((row) => ({
         id: row.id,
@@ -259,6 +268,7 @@ export function useEmployees() {
         area: row.area,
         covers_all_areas: row.covers_all_areas,
         crm_external_id: row.crm_external_id,
+        is_demo: row.is_demo,
         permissions: effectivePermissions(
           row.user_permissions ?? [],
           rolePermissions.get(row.role_id) ?? new Set<string>(),
