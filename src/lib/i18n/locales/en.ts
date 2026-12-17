@@ -1244,9 +1244,12 @@ const en = {
         'Approving an invoice sends it to Lexoffice automatically, with no extra click. Lexoffice tracks the real bank payment and tells your Hub once it arrives, so the invoice here shows as paid on its own. For this practice invoice, we\'ve already confirmed that payment for you. Click "Next step" to continue.',
       lexofficePushToast: "Sending to Lexoffice…",
       lexofficeConfirmedToast: "Lexoffice confirmed the payment",
+      standInViewCalculation:
+        "Your account can't see commission figures. That's normal for your role. Click \"Next step\" to continue.",
       rolePay: "Payment step",
       roleApprove: "Approval step",
       roleFinalApprove: "Final approval step",
+      roleCommissionViewer: "Commission view step",
       yourRole: "Your role: {{role}}",
       panelPause: "Pause the practice",
       panelClose: "Exit the practice",
@@ -1275,6 +1278,7 @@ const en = {
       progressLost:
         "The practice invoice no longer exists. The practice starts from the beginning.",
       startFailed: "That did not work. Please try again.",
+      startFailedNetwork: "Could not reach the server. Check your connection and try again.",
       panelCollapse: "Hide the steps",
       panelExpand: "Show the steps",
       pageInvoices: "Incoming invoices",

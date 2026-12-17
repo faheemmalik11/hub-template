@@ -49,7 +49,15 @@ function CommissionDealPracticePage() {
       seedTaskRecords={seedCommissionDealPracticeData}
       findLiveRecordIds={findLiveCommissionDealPracticeRecordIds}
       discardRecords={discardCommissionDealPracticeRecords}
-      onStartFailed={() => toast.error(t("onboarding.practice.startFailed"))}
+      onStartFailed={(reason) =>
+        toast.error(
+          t(
+            reason === "network"
+              ? "onboarding.practice.startFailedNetwork"
+              : "onboarding.practice.startFailed",
+          ),
+        )
+      }
       onProgressLost={() => toast.info(t("onboarding.commissionDeal.progressLost"))}
     />
   );

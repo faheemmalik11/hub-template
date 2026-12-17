@@ -91,11 +91,13 @@ export function practiceUserRoles(rights: {
   mayApprove: boolean;
   mayApproveFinal: boolean;
   mayPay: boolean;
+  mayViewCommission: boolean;
 }): string[] {
   return [
     rights.mayApprove && "approver",
     rights.mayApproveFinal && "finalApprover",
     rights.mayPay && "payer",
+    rights.mayViewCommission && "commissionViewer",
   ].filter((heldRole): heldRole is string => Boolean(heldRole));
 }
 

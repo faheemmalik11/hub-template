@@ -99,7 +99,10 @@ export function DealCommissionOverviewCard({
     ));
 
   return (
-    <section className="rounded-xl border border-border bg-card p-5">
+    <section
+      data-tour="commission-calculation-content"
+      className="rounded-xl border border-border bg-card p-5"
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand">

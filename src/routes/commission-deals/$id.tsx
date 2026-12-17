@@ -1146,13 +1146,11 @@ function DealEditor({ deal }: { deal: Deal }) {
                   onJumpToField={jumpToAnchor}
                 />
                 {seesCommission && (
-                  <div data-tour="commission-calculation-content">
-                    <DraftInvoicePreviewTeaser
-                      result={result}
-                      customerName={customerName}
-                      onViewPreview={() => setActiveTab("invoices")}
-                    />
-                  </div>
+                  <DraftInvoicePreviewTeaser
+                    result={result}
+                    customerName={customerName}
+                    onViewPreview={() => setActiveTab("invoices")}
+                  />
                 )}
               </TabsContent>
 

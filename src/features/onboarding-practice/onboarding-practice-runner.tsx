@@ -84,11 +84,13 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     mayApprove: can(PERMISSIONS.invoicesApprove),
     mayApproveFinal: can(PERMISSIONS.invoicesApproveFinal),
     mayPay,
+    mayViewCommission: can(PERMISSIONS.dealsCommissionRead),
   });
   const roleLabels = {
     approver: t("onboarding.practice.roleApprove"),
     finalApprover: t("onboarding.practice.roleFinalApprove"),
     payer: t("onboarding.practice.rolePay"),
+    commissionViewer: t("onboarding.practice.roleCommissionViewer"),
   };
   const panelLabels = {
     nextButton: t("onboarding.practice.panelNext"),
@@ -199,6 +201,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
             "send-for-review": t("onboarding.practice.standInReview"),
             approve: t("onboarding.practice.standInApprove"),
             "final-approve": t("onboarding.practice.standInFinalApprove"),
+            "commission-view-calculation-content": t("onboarding.practice.standInViewCalculation"),
             // This tenant's own Hub already matches the payment automatically once sync is on,
             // so there is nothing left to click even for a learner who holds the payer role.
             "match-bank-payment": paymentsHandledExternally

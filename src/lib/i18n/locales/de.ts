@@ -1310,9 +1310,12 @@ const de = {
         "Wenn eine Rechnung freigegeben wird, geht sie automatisch an Lexoffice, ohne zusätzlichen Klick. Lexoffice verfolgt die echte Bankzahlung und meldet sie Ihrem Hub, sobald sie eingeht, sodass die Rechnung hier von selbst als bezahlt angezeigt wird. Für diese Übungsrechnung haben wir diese Zahlung bereits für Sie bestätigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
       lexofficePushToast: "Wird an Lexoffice gesendet …",
       lexofficeConfirmedToast: "Lexoffice hat die Zahlung bestätigt",
+      standInViewCalculation:
+        "Ihr Konto kann keine Provisionsbeträge sehen. Das ist bei Ihrer Rolle normal. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
       rolePay: "Zahlungs-Schritt",
       roleApprove: "Freigabe-Schritt",
       roleFinalApprove: "Endfreigabe-Schritt",
+      roleCommissionViewer: "Provisionsansicht-Schritt",
       yourRole: "Ihre Rolle: {{role}}",
       panelPause: "Übung pausieren",
       panelClose: "Übung beenden",
@@ -1342,6 +1345,8 @@ const de = {
       endModeButton: "Übungsmodus beenden",
       progressLost: "Die Übungsrechnung gibt es nicht mehr. Die Übung startet deshalb von vorn.",
       startFailed: "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.",
+      startFailedNetwork:
+        "Der Server konnte nicht erreicht werden. Bitte Verbindung prüfen und erneut versuchen.",
       panelCollapse: "Schritte ausblenden",
       panelExpand: "Schritte anzeigen",
       pageInvoices: "Eingangsrechnungen",
