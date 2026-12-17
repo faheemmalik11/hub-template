@@ -1233,13 +1233,17 @@ const en = {
       panelFinished: "All done! You have completed every step.",
       panelSampleFile: "Sample file",
       standInReview:
-        "Normally you would send the invoice for review now. Your account cannot do that, so we do it for you.",
+        "Your account can't send invoices for review. We've sent it for you. Click \"Next step\" to continue.",
       standInApprove:
-        "Your approver would approve the invoice now. We do it for you, so you can continue.",
+        "Your account can't approve invoices. We've approved it for you. Click \"Next step\" to continue.",
       standInFinalApprove:
-        "Your final approver would approve the invoice now. We do it for you, so you can continue.",
+        "Your account can't give final approval. We've approved it for you. Click \"Next step\" to continue.",
       standInPay:
-        "Someone who may book payments would confirm this payment now. We do it for you, so you can continue.",
+        "Your account can't book payments. We've confirmed it for you. Click \"Next step\" to continue.",
+      standInPaySynced:
+        'Approving an invoice sends it to Lexoffice automatically, with no extra click. Lexoffice tracks the real bank payment and tells your Hub once it arrives, so the invoice here shows as paid on its own. For this practice invoice, we\'ve already confirmed that payment for you. Click "Next step" to continue.',
+      lexofficePushToast: "Sending to Lexoffice…",
+      lexofficeConfirmedToast: "Lexoffice confirmed the payment",
       rolePay: "Payment step",
       roleApprove: "Approval step",
       roleFinalApprove: "Final approval step",
@@ -1390,7 +1394,7 @@ const en = {
       flyerWhyOutcome:
         "The Hub is not sure this document belongs in the invoice workflow. It stops and waits for a person to decide.",
       flyerSetAsideInstruction:
-        'Open the ⋯ menu and choose "Not relevant". You can add a short reason, then confirm.',
+        'Open the ⋯ menu and choose "Not our invoice, back to the mailbox". Add a short reason, then confirm "Not relevant".',
       flyerSetAsideOutcome:
         "The document leaves the normal workflow, and your reason is kept on record. You can undo this later if needed.",
       flyerSetAsideHelp:
@@ -1498,12 +1502,14 @@ const en = {
       sellerPayerInstruction: "Pick TEST Seller as the paying party.",
       sellerPayerOutcome: "The seller side also needs at least one party who actually pays it.",
       viewCalculationInstruction: 'Click on the "Calculation" tab.',
-      viewCalculationOutcome:
+      viewCalculationOutcome: 'The "Calculation" tab opens.',
+      viewCalculationContentInstruction: "Look at the Commission calculation card.",
+      viewCalculationContentOutcome:
         "This shows the full commission math: each side's fee, VAT, and the total, line by line.",
       viewCalculationHelp: "This is the same breakdown the created invoices will use.",
       saveDetailsInstruction: 'Click "Save".',
       saveDetailsOutcome: "The sale is now complete and ready to be approved.",
-      openOwnershipInstruction: 'Open the "Ownership & Status" tab.',
+      openOwnershipInstruction: 'Click on the "Ownership & Status" tab.',
       openOwnershipOutcome:
         "This is where you set who handled the sale and who brought the lead in.",
       handledByInstruction: 'Set "Handled by" to the person who worked this sale.',
@@ -2752,6 +2758,28 @@ const en = {
         bezahltManuell: "Paid (manual)",
         bezahltManuellHint:
           "Normally a document is marked paid automatically via the confirmed bank reconciliation. Use this manual flag only for payments without bank reconciliation.",
+        bezahltStatus: {
+          manual: {
+            title: "Paid (manual)",
+            hint: "Normally a document is marked paid automatically via the confirmed bank reconciliation. Use this manual flag only for payments without bank reconciliation.",
+          },
+          bank_match: {
+            title: "Paid (bank reconciliation confirmed)",
+            hint: "A matching bank transaction was confirmed, so this was marked paid automatically.",
+          },
+          banksapi_payment: {
+            title: "Paid (transferred via BANKSapi)",
+            hint: "The payment was transferred via BANKSapi, so this was marked paid automatically.",
+          },
+          payment_file: {
+            title: "Paid (confirmed via payment file)",
+            hint: "A payment file confirmed this transfer, so this was marked paid automatically.",
+          },
+          lexware: {
+            title: "Paid (via Lexware)",
+            hint: "Lexware reported this payment, so this was marked paid automatically.",
+          },
+        },
         actingAs: "Acting as {{name}}",
         actingAsChoose: "Acting as",
         commentRequired: "Please add a comment.",
