@@ -6223,21 +6223,40 @@ begin
 
   -- 1) The changed-bank-account invoice. document_bank_accounts is what makes
   -- useInvoiceBankAccounts say this account came off the document rather than off the supplier.
+  --
+  -- intake_channel is 'upload', same as a real uploaded invoice, so `extracted` is written here
+  -- directly: book-keeping's own reader skips every is_demo row on purpose, so nothing would ever
+  -- fill it in otherwise, and the row would sit on "Beleg wird gelesen" forever (isDocumentBeingRead
+  -- in document-reading.ts).
   select id into v_iban_doc_id from public.documents
    where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-IBAN-1';
   if v_iban_doc_id is not null then
-    update public.documents set deleted_at = null where id = v_iban_doc_id and deleted_at is not null;
+    update public.documents
+       set deleted_at = null,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+             'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+             'waehrung', 'EUR'
+           )
+     where id = v_iban_doc_id;
   else
     insert into public.documents (
       document_type, is_invoice, intake_channel, source, status, workflow_status,
       issuer, supplier_id, invoice_number, document_date, due_date,
       amount_net, vat_rate, vat_amount, amount_gross, currency,
-      is_demo, demo_owner_user_id
+      extracted, is_demo, demo_owner_user_id
     )
     values (
-      'rechnung', true, 'manual', 'manual', 'needs_review', 'received',
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
       'Stadtwerke Nord GmbH', v_supplier_id, 'STOP-IBAN-1', current_date - 10, current_date + 20,
       150.00, 19, 28.50, 178.50, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+        'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+        'waehrung', 'EUR'
+      ),
       true, v_user_id
     )
     returning id into v_iban_doc_id;
@@ -6258,19 +6277,31 @@ begin
    where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-AI-1';
   if v_ai_doc_id is not null then
     update public.documents
-       set deleted_at = null, amount_net = 1200.00, amount_gross = 1475.60
+       set deleted_at = null, amount_net = 1200.00, amount_gross = 1475.60,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+             'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+             'waehrung', 'EUR'
+           )
      where id = v_ai_doc_id;
   else
     insert into public.documents (
       document_type, is_invoice, intake_channel, source, status, workflow_status,
       issuer, invoice_number, document_date, due_date,
       amount_net, vat_rate, vat_amount, amount_gross, currency,
-      is_demo, demo_owner_user_id
+      extracted, is_demo, demo_owner_user_id
     )
     values (
-      'rechnung', true, 'manual', 'manual', 'needs_review', 'received',
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
       'Gebäudereinigung Blitz GmbH', 'STOP-AI-1', current_date - 5, current_date + 25,
       1200.00, 19, 235.60, 1475.60, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+        'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+        'waehrung', 'EUR'
+      ),
       true, v_user_id
     )
     returning id into v_ai_doc_id;
@@ -6283,17 +6314,25 @@ begin
   if v_flyer_doc_id is not null then
     update public.documents
        set deleted_at = null, not_relevant_at = null, not_relevant_by = null,
-           not_relevant_note = null, workflow_status = 'received'
+           not_relevant_note = null, workflow_status = 'received',
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'werbung', 'ist_rechnung', false,
+             'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+           )
      where id = v_flyer_doc_id;
   else
     insert into public.documents (
       document_type, is_invoice, intake_channel, source, status, workflow_status,
       issuer, invoice_number, document_date,
-      is_demo, demo_owner_user_id
+      extracted, is_demo, demo_owner_user_id
     )
     values (
-      'werbung', false, 'manual', 'manual', 'needs_review', 'received',
+      'werbung', false, 'upload', 'manual', 'needs_review', 'received',
       'Büromöbel Profi Werbung', 'STOP-FLYER-1', current_date - 2,
+      jsonb_build_object(
+        'dokumenttyp', 'werbung', 'ist_rechnung', false,
+        'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+      ),
       true, v_user_id
     )
     returning id into v_flyer_doc_id;
@@ -15850,5 +15889,1404 @@ begin
   return null;
 end;
 $$;
+
+commit;
+
+-- ===================================================================== 0127_v_documents_list_is_direct_debit_column.sql
+
+-- v_documents_list exposes documents.* through select d.*, which freezes the column list at
+-- creation time (same trap 0052 already fixed for the lexoffice_* columns). The incoming-invoices
+-- list filters on is_direct_debit (src/data/documents/documents.ts), computed from payment_method
+-- via public.is_direct_debit(), but nothing ever added that computed column to the view, so the
+-- filter fails with "column v_documents_list.is_direct_debit does not exist" and the whole list
+-- fails to load. The three views are rebuilt together, same as 0052, since v_documents_search and
+-- v_documents_review select straight from v_documents_list and would otherwise stay frozen on the
+-- old column list even after this one is replaced.
+
+begin;
+
+drop view if exists public.v_documents_review;
+drop view if exists public.v_documents_search;
+drop view if exists public.v_documents_list;
+
+create or replace view public.v_documents_list with (security_invoker = true) as
+select d.*,
+       coalesce(s.name, d.issuer) as issuer_sort,
+       -- Every failed check adds its own weight, and low confidence adds a little more. Both come
+       -- from tables, so a client can reorder their own review list without a deploy.
+       (
+         coalesce((
+           select sum(r.weight)
+             from public.review_score_rules r
+            where r.is_active
+              and (r.applies_to_small_amounts or coalesce(d.is_small_amount, false) = false)
+              and d.validation ->> r.check_key = 'false'
+         ), 0)
+         +
+         coalesce((
+           select case
+                    when lowest is null then 0
+                    when lowest < b.low_below then b.low_weight
+                    when lowest < b.medium_below then b.medium_weight
+                    else 0
+                  end
+             from public.review_confidence_bands b
+             cross join lateral (
+               select min(e.value::numeric) as lowest
+                 from jsonb_each_text(coalesce(d.extracted -> b.confidence_key, '{}'::jsonb)) e
+                where e.value ~ '^[0-9.]+$'
+             ) c
+         ), 0)
+       )::integer as review_score,
+       exists (
+         select 1 from public.document_transaction_matches m
+          where m.document_id = d.id and m.status in ('candidate', 'auto')
+       ) as has_suggested_bank_match,
+       exists (
+         select 1 from public.document_transaction_matches m
+          where m.document_id = d.id and m.status = 'confirmed'
+       ) as has_confirmed_bank_match,
+       public.is_direct_debit(d.payment_method) as is_direct_debit
+  from public.documents d
+  left join public.suppliers s on s.id = d.supplier_id
+ where d.deleted_at is null
+   -- A document that was split into its parts is represented by those parts, not by itself.
+   and coalesce(d.status, '') <> 'split';
+
+create or replace view public.v_documents_search with (security_invoker = true) as
+select l.*,
+       lower(concat_ws(' ',
+           l.issuer,
+           l.invoice_number,
+           l.service_description,
+           l.cost_category,
+           to_char(l.amount_gross, 'FM9999999990.00'),
+           replace(to_char(l.amount_gross, 'FM9999999990.00'), '.', ','),
+           to_char(l.amount_gross, 'FM9,999,999,990.00'),
+           translate(to_char(l.amount_gross, 'FM9,999,999,990.00'), ',.', '.,')
+       )) as search_text
+  from public.v_documents_list l;
+
+create or replace view public.v_documents_review with (security_invoker = true) as
+select *
+  from public.v_documents_search
+ where workflow_status in ('received', 'in_review', 'query')
+    or review_score > 0
+    or traffic_light in ('yellow', 'red');
+
+commit;
+
+-- ===================================================================== 0128_outgoing_invoices_manual_bookings_demo_isolation.sql
+
+-- outgoing_invoices and manual_bookings carry no is_demo column of their own, and unlike
+-- payment_settings/payment_files/payment_file_items/payment_file_documents (0024_payment_files.sql),
+-- they were never actually given the company_demo_visible() policy that a comment in
+-- 0046_purge_demo_data.sql already claimed they had. Without it, a person in practice mode reads
+-- every real outgoing invoice and manual booking their company access allows, on the overview
+-- dashboard and on both screens directly.
+
+begin;
+
+do $$
+declare
+    t text;
+begin
+    foreach t in array array['outgoing_invoices', 'manual_bookings'] loop
+        execute format('drop policy if exists %I on public.%I', t || '_demo_owner', t);
+        execute format(
+            'create policy %I on public.%I as restrictive for all to authenticated '
+            || 'using (public.company_demo_visible(company_id)) '
+            || 'with check (public.company_demo_visible(company_id))',
+            t || '_demo_owner', t);
+    end loop;
+end
+$$;
+
+commit;
+
+-- ===================================================================== 0129_stop_cases_bank_account_upsert_without_on_conflict.sql
+
+-- seed_stop_cases_practice_data() used insert ... on conflict (supplier_id, iban) do update for
+-- both of the supplier's bank accounts. supplier_bank_accounts carries a before insert-or-update
+-- trigger (supplier_bank_accounts_single_default, 0014_triggers.sql) that writes to a SIBLING row
+-- of the same table as a side effect of setting is_default -- combined with on conflict do update,
+-- Postgres refuses that with "ON CONFLICT DO UPDATE command cannot affect row a second time".
+-- Confirmed live: the first-ever run for a person is a plain insert (nothing to conflict with),
+-- so this only ever broke on the second run -- every restart of this practice task, including the
+-- very "Start again" button meant to let someone try it again.
+--
+-- Fixed the same way every other upsert in this function already does it (the supplier and the
+-- three documents above): look the row up first, update if found, insert if not. No on conflict,
+-- so the trigger's sibling-row write is never in the same statement as this one's own conflict
+-- resolution.
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.seed_stop_cases_practice_data(p_reset boolean DEFAULT true) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_user_id uuid := public.current_app_user_id();
+  v_supplier_id uuid;
+  v_new_account_id uuid;
+  v_confirmed_account_id uuid;
+  v_iban_doc_id uuid;
+  v_ai_doc_id uuid;
+  v_flyer_doc_id uuid;
+begin
+  if v_user_id is null then
+    raise exception 'seed_stop_cases_practice_data: no signed-in app user';
+  end if;
+
+  select id into v_supplier_id from public.suppliers
+   where is_demo and demo_owner_user_id = v_user_id and name = 'Stadtwerke Nord GmbH';
+  if v_supplier_id is not null then
+    update public.suppliers set deleted_at = null where id = v_supplier_id and deleted_at is not null;
+  else
+    insert into public.suppliers (name, is_demo, demo_owner_user_id)
+    values ('Stadtwerke Nord GmbH', true, v_user_id)
+    returning id into v_supplier_id;
+  end if;
+
+  -- The account already on file. trg_supplier_default_account_sync copies this onto
+  -- suppliers.iban/bic/bank_name, so nothing writes that column directly.
+  select id into v_confirmed_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE89370400440532013000';
+  if v_confirmed_account_id is not null then
+    update public.supplier_bank_accounts
+       set is_active = true, is_default = true, is_payable = true,
+           confirmed_at = coalesce(confirmed_at, now()),
+           deleted_at = null, deleted_by = null, delete_reason = null
+     where id = v_confirmed_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, bank_name, source, is_active, is_default, is_payable,
+      confirmed_at, confirmed_by
+    )
+    values (
+      v_supplier_id, 'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank',
+      'human', true, true, true, now(), 'system'
+    );
+  end if;
+
+  -- The account this one practice invoice names. Left unconfirmed on every (re)start: a previous
+  -- run may have confirmed it, and the practice is meant to offer the same choice again.
+  select id into v_new_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE12500105170648489890';
+  if v_new_account_id is not null then
+    update public.supplier_bank_accounts
+       set is_active = true, is_payable = true, confirmed_at = null, confirmed_by = null,
+           deleted_at = null, deleted_by = null, delete_reason = null
+     where id = v_new_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, bank_name, source, is_active, is_default, is_payable,
+      confirmed_at, confirmed_by, first_seen_at
+    )
+    values (
+      v_supplier_id, 'DE12500105170648489890', 'INGDDEFFXXX', 'ING-DiBa',
+      'pipeline', true, false, true, null, null, now()
+    )
+    returning id into v_new_account_id;
+  end if;
+
+  -- 1) The changed-bank-account invoice. document_bank_accounts is what makes
+  -- useInvoiceBankAccounts say this account came off the document rather than off the supplier.
+  --
+  -- intake_channel is 'upload', same as a real uploaded invoice, so `extracted` is written here
+  -- directly: book-keeping's own reader skips every is_demo row on purpose, so nothing would ever
+  -- fill it in otherwise, and the row would sit on "Beleg wird gelesen" forever (isDocumentBeingRead
+  -- in document-reading.ts).
+  select id into v_iban_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-IBAN-1';
+  if v_iban_doc_id is not null then
+    update public.documents
+       set deleted_at = null,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+             'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+             'waehrung', 'EUR'
+           )
+     where id = v_iban_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, supplier_id, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      extracted, is_demo, demo_owner_user_id
+    )
+    values (
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
+      'Stadtwerke Nord GmbH', v_supplier_id, 'STOP-IBAN-1', current_date - 10, current_date + 20,
+      150.00, 19, 28.50, 178.50, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+        'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+        'waehrung', 'EUR'
+      ),
+      true, v_user_id
+    )
+    returning id into v_iban_doc_id;
+  end if;
+
+  insert into public.document_bank_accounts (document_id, supplier_bank_account_id, position, origin)
+  values (v_iban_doc_id, v_new_account_id, 1, 'invoice')
+  on conflict (document_id, supplier_bank_account_id) do nothing;
+  -- Drop any other link a previous run left (e.g. the confirmed account, once this one has been
+  -- confirmed too), so the practice invoice always names exactly the one account under test.
+  delete from public.document_bank_accounts
+   where document_id = v_iban_doc_id and supplier_bank_account_id <> v_new_account_id;
+
+  -- 2) The AI-misread invoice. vat_amount and amount_gross already agree with the CORRECT net
+  -- (STOP_CASES_CORRECT_NET_AMOUNT in practice-stop-cases-task.ts), so correcting amount_net is
+  -- the one edit that makes documentUpdatedEventData's amounts_add_up true.
+  select id into v_ai_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-AI-1';
+  if v_ai_doc_id is not null then
+    update public.documents
+       set deleted_at = null, amount_net = 1200.00, amount_gross = 1475.60,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+             'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+             'waehrung', 'EUR'
+           )
+     where id = v_ai_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      extracted, is_demo, demo_owner_user_id
+    )
+    values (
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
+      'Gebäudereinigung Blitz GmbH', 'STOP-AI-1', current_date - 5, current_date + 25,
+      1200.00, 19, 235.60, 1475.60, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+        'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+        'waehrung', 'EUR'
+      ),
+      true, v_user_id
+    )
+    returning id into v_ai_doc_id;
+  end if;
+
+  -- 3) The not-an-invoice document. Reset back to relevant on every (re)start so "set aside" can
+  -- be practiced again.
+  select id into v_flyer_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-FLYER-1';
+  if v_flyer_doc_id is not null then
+    update public.documents
+       set deleted_at = null, not_relevant_at = null, not_relevant_by = null,
+           not_relevant_note = null, workflow_status = 'received',
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'werbung', 'ist_rechnung', false,
+             'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+           )
+     where id = v_flyer_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, invoice_number, document_date,
+      extracted, is_demo, demo_owner_user_id
+    )
+    values (
+      'werbung', false, 'upload', 'manual', 'needs_review', 'received',
+      'Büromöbel Profi Werbung', 'STOP-FLYER-1', current_date - 2,
+      jsonb_build_object(
+        'dokumenttyp', 'werbung', 'ist_rechnung', false,
+        'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+      ),
+      true, v_user_id
+    )
+    returning id into v_flyer_doc_id;
+  end if;
+
+  return jsonb_build_object(
+    'supplier_id', v_supplier_id,
+    'iban_account_id', v_new_account_id,
+    'iban_document_id', v_iban_doc_id,
+    'ai_document_id', v_ai_doc_id,
+    'flyer_document_id', v_flyer_doc_id
+  );
+end $$;
+
+commit;
+
+-- ===================================================================== 0130_stop_cases_validation_detail_for_review_card.sql
+
+-- The "when does it stop" practice walks the learner through the review card (ReviewCard,
+-- InvoiceDetailPage.tsx) on two of its three documents, but the seed never wrote
+-- documents.validation_detail -- the only column checkReasonsDetail() (checks.ts) actually reads
+-- to decide what the card shows. With nothing in it, the card has nothing to list and collapses
+-- to a sliver, which is what the onboarding spotlight was correctly pointing at all along; the
+-- bug was never the target, it was the seed leaving the card with nothing to show.
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.seed_stop_cases_practice_data(p_reset boolean DEFAULT true) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_user_id uuid := public.current_app_user_id();
+  v_supplier_id uuid;
+  v_new_account_id uuid;
+  v_confirmed_account_id uuid;
+  v_iban_doc_id uuid;
+  v_ai_doc_id uuid;
+  v_flyer_doc_id uuid;
+begin
+  if v_user_id is null then
+    raise exception 'seed_stop_cases_practice_data: no signed-in app user';
+  end if;
+
+  select id into v_supplier_id from public.suppliers
+   where is_demo and demo_owner_user_id = v_user_id and name = 'Stadtwerke Nord GmbH';
+  if v_supplier_id is not null then
+    update public.suppliers set deleted_at = null where id = v_supplier_id and deleted_at is not null;
+  else
+    insert into public.suppliers (name, is_demo, demo_owner_user_id)
+    values ('Stadtwerke Nord GmbH', true, v_user_id)
+    returning id into v_supplier_id;
+  end if;
+
+  -- The account already on file. trg_supplier_default_account_sync copies this onto
+  -- suppliers.iban/bic/bank_name, so nothing writes that column directly.
+  select id into v_confirmed_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE89370400440532013000';
+  if v_confirmed_account_id is not null then
+    update public.supplier_bank_accounts
+       set is_active = true, is_default = true, is_payable = true,
+           confirmed_at = coalesce(confirmed_at, now()),
+           deleted_at = null, deleted_by = null, delete_reason = null
+     where id = v_confirmed_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, bank_name, source, is_active, is_default, is_payable,
+      confirmed_at, confirmed_by
+    )
+    values (
+      v_supplier_id, 'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank',
+      'human', true, true, true, now(), 'system'
+    );
+  end if;
+
+  -- The account this one practice invoice names. Left unconfirmed on every (re)start: a previous
+  -- run may have confirmed it, and the practice is meant to offer the same choice again.
+  select id into v_new_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE12500105170648489890';
+  if v_new_account_id is not null then
+    update public.supplier_bank_accounts
+       set is_active = true, is_payable = true, confirmed_at = null, confirmed_by = null,
+           deleted_at = null, deleted_by = null, delete_reason = null
+     where id = v_new_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, bank_name, source, is_active, is_default, is_payable,
+      confirmed_at, confirmed_by, first_seen_at
+    )
+    values (
+      v_supplier_id, 'DE12500105170648489890', 'INGDDEFFXXX', 'ING-DiBa',
+      'pipeline', true, false, true, null, null, now()
+    )
+    returning id into v_new_account_id;
+  end if;
+
+  -- 1) The changed-bank-account invoice. document_bank_accounts is what makes
+  -- useInvoiceBankAccounts say this account came off the document rather than off the supplier.
+  --
+  -- intake_channel is 'upload', same as a real uploaded invoice, so `extracted` is written here
+  -- directly: book-keeping's own reader skips every is_demo row on purpose, so nothing would ever
+  -- fill it in otherwise, and the row would sit on "Beleg wird gelesen" forever (isDocumentBeingRead
+  -- in document-reading.ts).
+  select id into v_iban_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-IBAN-1';
+  if v_iban_doc_id is not null then
+    update public.documents
+       set deleted_at = null,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+             'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+             'waehrung', 'EUR'
+           )
+     where id = v_iban_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, supplier_id, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      extracted, is_demo, demo_owner_user_id
+    )
+    values (
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
+      'Stadtwerke Nord GmbH', v_supplier_id, 'STOP-IBAN-1', current_date - 10, current_date + 20,
+      150.00, 19, 28.50, 178.50, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+        'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+        'waehrung', 'EUR'
+      ),
+      true, v_user_id
+    )
+    returning id into v_iban_doc_id;
+  end if;
+
+  insert into public.document_bank_accounts (document_id, supplier_bank_account_id, position, origin)
+  values (v_iban_doc_id, v_new_account_id, 1, 'invoice')
+  on conflict (document_id, supplier_bank_account_id) do nothing;
+  -- Drop any other link a previous run left (e.g. the confirmed account, once this one has been
+  -- confirmed too), so the practice invoice always names exactly the one account under test.
+  delete from public.document_bank_accounts
+   where document_id = v_iban_doc_id and supplier_bank_account_id <> v_new_account_id;
+
+  -- 2) The AI-misread invoice. vat_amount and amount_gross already agree with the CORRECT net
+  -- (STOP_CASES_CORRECT_NET_AMOUNT in practice-stop-cases-task.ts), so correcting amount_net is
+  -- the one edit that makes documentUpdatedEventData's amounts_add_up true. validation_detail
+  -- carries sum_matches: failed, the one entry checkReasonsDetail() needs to put this document's
+  -- own review card on the right side of empty.
+  select id into v_ai_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-AI-1';
+  if v_ai_doc_id is not null then
+    update public.documents
+       set deleted_at = null, amount_net = 1200.00, amount_gross = 1475.60,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+             'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+             'waehrung', 'EUR'
+           ),
+           validation_detail = jsonb_build_object(
+             'sum_matches', jsonb_build_object(
+               'status', 'failed',
+               'values', jsonb_build_object('net', 1200.00, 'vat', 235.60, 'gross', 1475.60)
+             )
+           )
+     where id = v_ai_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      extracted, validation_detail, is_demo, demo_owner_user_id
+    )
+    values (
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
+      'Gebäudereinigung Blitz GmbH', 'STOP-AI-1', current_date - 5, current_date + 25,
+      1200.00, 19, 235.60, 1475.60, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+        'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+        'waehrung', 'EUR'
+      ),
+      jsonb_build_object(
+        'sum_matches', jsonb_build_object(
+          'status', 'failed',
+          'values', jsonb_build_object('net', 1200.00, 'vat', 235.60, 'gross', 1475.60)
+        )
+      ),
+      true, v_user_id
+    )
+    returning id into v_ai_doc_id;
+  end if;
+
+  -- 3) The not-an-invoice document. Reset back to relevant on every (re)start so "set aside" can
+  -- be practiced again. validation_detail names the two gates it genuinely fails, matching
+  -- flyerWhyInstruction's own "no amount and no invoice number".
+  select id into v_flyer_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-FLYER-1';
+  if v_flyer_doc_id is not null then
+    update public.documents
+       set deleted_at = null, not_relevant_at = null, not_relevant_by = null,
+           not_relevant_note = null, workflow_status = 'received',
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'werbung', 'ist_rechnung', false,
+             'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+           ),
+           validation_detail = jsonb_build_object(
+             'gross_present', jsonb_build_object('status', 'failed'),
+             'invoice_number_present', jsonb_build_object('status', 'failed')
+           )
+     where id = v_flyer_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, invoice_number, document_date,
+      extracted, validation_detail, is_demo, demo_owner_user_id
+    )
+    values (
+      'werbung', false, 'upload', 'manual', 'needs_review', 'received',
+      'Büromöbel Profi Werbung', 'STOP-FLYER-1', current_date - 2,
+      jsonb_build_object(
+        'dokumenttyp', 'werbung', 'ist_rechnung', false,
+        'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+      ),
+      jsonb_build_object(
+        'gross_present', jsonb_build_object('status', 'failed'),
+        'invoice_number_present', jsonb_build_object('status', 'failed')
+      ),
+      true, v_user_id
+    )
+    returning id into v_flyer_doc_id;
+  end if;
+
+  return jsonb_build_object(
+    'supplier_id', v_supplier_id,
+    'iban_account_id', v_new_account_id,
+    'iban_document_id', v_iban_doc_id,
+    'ai_document_id', v_ai_doc_id,
+    'flyer_document_id', v_flyer_doc_id
+  );
+end $$;
+
+commit;
+
+-- ===================================================================== 0131_stop_cases_sum_matches_expected_found_shape.sql
+
+-- 0130 wrote sum_matches.values as {net, vat, gross}, but reviewReasonNumbers() (review.ts) only
+-- reads values.expected/values.found for this field -- the shape the pipeline actually writes --
+-- so the review card's "Expected X, document says Y" line rendered nothing for this practice
+-- invoice. expected is net+vat as read (what the fields currently compute to); found is the gross
+-- printed on the document, same as every other summe_ok gate the pipeline reports.
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.seed_stop_cases_practice_data(p_reset boolean DEFAULT true) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_user_id uuid := public.current_app_user_id();
+  v_supplier_id uuid;
+  v_new_account_id uuid;
+  v_confirmed_account_id uuid;
+  v_iban_doc_id uuid;
+  v_ai_doc_id uuid;
+  v_flyer_doc_id uuid;
+begin
+  if v_user_id is null then
+    raise exception 'seed_stop_cases_practice_data: no signed-in app user';
+  end if;
+
+  select id into v_supplier_id from public.suppliers
+   where is_demo and demo_owner_user_id = v_user_id and name = 'Stadtwerke Nord GmbH';
+  if v_supplier_id is not null then
+    update public.suppliers set deleted_at = null where id = v_supplier_id and deleted_at is not null;
+  else
+    insert into public.suppliers (name, is_demo, demo_owner_user_id)
+    values ('Stadtwerke Nord GmbH', true, v_user_id)
+    returning id into v_supplier_id;
+  end if;
+
+  -- The account already on file. trg_supplier_default_account_sync copies this onto
+  -- suppliers.iban/bic/bank_name, so nothing writes that column directly.
+  select id into v_confirmed_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE89370400440532013000';
+  if v_confirmed_account_id is not null then
+    update public.supplier_bank_accounts
+       set is_active = true, is_default = true, is_payable = true,
+           confirmed_at = coalesce(confirmed_at, now()),
+           deleted_at = null, deleted_by = null, delete_reason = null
+     where id = v_confirmed_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, bank_name, source, is_active, is_default, is_payable,
+      confirmed_at, confirmed_by
+    )
+    values (
+      v_supplier_id, 'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank',
+      'human', true, true, true, now(), 'system'
+    );
+  end if;
+
+  -- The account this one practice invoice names. Left unconfirmed on every (re)start: a previous
+  -- run may have confirmed it, and the practice is meant to offer the same choice again.
+  select id into v_new_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE12500105170648489890';
+  if v_new_account_id is not null then
+    update public.supplier_bank_accounts
+       set is_active = true, is_payable = true, confirmed_at = null, confirmed_by = null,
+           deleted_at = null, deleted_by = null, delete_reason = null
+     where id = v_new_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, bank_name, source, is_active, is_default, is_payable,
+      confirmed_at, confirmed_by, first_seen_at
+    )
+    values (
+      v_supplier_id, 'DE12500105170648489890', 'INGDDEFFXXX', 'ING-DiBa',
+      'pipeline', true, false, true, null, null, now()
+    )
+    returning id into v_new_account_id;
+  end if;
+
+  -- 1) The changed-bank-account invoice. document_bank_accounts is what makes
+  -- useInvoiceBankAccounts say this account came off the document rather than off the supplier.
+  --
+  -- intake_channel is 'upload', same as a real uploaded invoice, so `extracted` is written here
+  -- directly: book-keeping's own reader skips every is_demo row on purpose, so nothing would ever
+  -- fill it in otherwise, and the row would sit on "Beleg wird gelesen" forever (isDocumentBeingRead
+  -- in document-reading.ts).
+  select id into v_iban_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-IBAN-1';
+  if v_iban_doc_id is not null then
+    update public.documents
+       set deleted_at = null,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+             'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+             'waehrung', 'EUR'
+           )
+     where id = v_iban_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, supplier_id, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      extracted, is_demo, demo_owner_user_id
+    )
+    values (
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
+      'Stadtwerke Nord GmbH', v_supplier_id, 'STOP-IBAN-1', current_date - 10, current_date + 20,
+      150.00, 19, 28.50, 178.50, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+        'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+        'waehrung', 'EUR'
+      ),
+      true, v_user_id
+    )
+    returning id into v_iban_doc_id;
+  end if;
+
+  insert into public.document_bank_accounts (document_id, supplier_bank_account_id, position, origin)
+  values (v_iban_doc_id, v_new_account_id, 1, 'invoice')
+  on conflict (document_id, supplier_bank_account_id) do nothing;
+  -- Drop any other link a previous run left (e.g. the confirmed account, once this one has been
+  -- confirmed too), so the practice invoice always names exactly the one account under test.
+  delete from public.document_bank_accounts
+   where document_id = v_iban_doc_id and supplier_bank_account_id <> v_new_account_id;
+
+  -- 2) The AI-misread invoice. vat_amount and amount_gross already agree with the CORRECT net
+  -- (STOP_CASES_CORRECT_NET_AMOUNT in practice-stop-cases-task.ts), so correcting amount_net is
+  -- the one edit that makes documentUpdatedEventData's amounts_add_up true. validation_detail
+  -- carries sum_matches: failed, expected/found the same shape reviewReasonNumbers() (review.ts)
+  -- reads for every other summe_ok gate, so the review card's own "Expected X, document says Y"
+  -- line shows the real numbers instead of nothing.
+  select id into v_ai_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-AI-1';
+  if v_ai_doc_id is not null then
+    update public.documents
+       set deleted_at = null, amount_net = 1200.00, amount_gross = 1475.60,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+             'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+             'waehrung', 'EUR'
+           ),
+           validation_detail = jsonb_build_object(
+             'sum_matches', jsonb_build_object(
+               'status', 'failed',
+               'values', jsonb_build_object('expected', 1435.60, 'found', 1475.60)
+             )
+           )
+     where id = v_ai_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      extracted, validation_detail, is_demo, demo_owner_user_id
+    )
+    values (
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
+      'Gebäudereinigung Blitz GmbH', 'STOP-AI-1', current_date - 5, current_date + 25,
+      1200.00, 19, 235.60, 1475.60, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+        'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+        'waehrung', 'EUR'
+      ),
+      jsonb_build_object(
+        'sum_matches', jsonb_build_object(
+          'status', 'failed',
+          'values', jsonb_build_object('expected', 1435.60, 'found', 1475.60)
+        )
+      ),
+      true, v_user_id
+    )
+    returning id into v_ai_doc_id;
+  end if;
+
+  -- 3) The not-an-invoice document. Reset back to relevant on every (re)start so "set aside" can
+  -- be practiced again. validation_detail names the two gates it genuinely fails, matching
+  -- flyerWhyInstruction's own "no amount and no invoice number".
+  select id into v_flyer_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-FLYER-1';
+  if v_flyer_doc_id is not null then
+    update public.documents
+       set deleted_at = null, not_relevant_at = null, not_relevant_by = null,
+           not_relevant_note = null, workflow_status = 'received',
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'werbung', 'ist_rechnung', false,
+             'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+           ),
+           validation_detail = jsonb_build_object(
+             'gross_present', jsonb_build_object('status', 'failed'),
+             'invoice_number_present', jsonb_build_object('status', 'failed')
+           )
+     where id = v_flyer_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, invoice_number, document_date,
+      extracted, validation_detail, is_demo, demo_owner_user_id
+    )
+    values (
+      'werbung', false, 'upload', 'manual', 'needs_review', 'received',
+      'Büromöbel Profi Werbung', 'STOP-FLYER-1', current_date - 2,
+      jsonb_build_object(
+        'dokumenttyp', 'werbung', 'ist_rechnung', false,
+        'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+      ),
+      jsonb_build_object(
+        'gross_present', jsonb_build_object('status', 'failed'),
+        'invoice_number_present', jsonb_build_object('status', 'failed')
+      ),
+      true, v_user_id
+    )
+    returning id into v_flyer_doc_id;
+  end if;
+
+  return jsonb_build_object(
+    'supplier_id', v_supplier_id,
+    'iban_account_id', v_new_account_id,
+    'iban_document_id', v_iban_doc_id,
+    'ai_document_id', v_ai_doc_id,
+    'flyer_document_id', v_flyer_doc_id
+  );
+end $$;
+
+commit;
+
+-- ===================================================================== 0132_stop_cases_flyer_relevance_ok_not_fake_field_failures.sql
+
+-- 0130 reported the flyer document's review reasons as gross_present/invoice_number_present
+-- failing, to literally match the task's own "no amount and no invoice number" copy. But neither
+-- field has a Fix destination worth visiting (FIELD_JUMPTARGET has no entry for a document that
+-- was never an invoice), so the review card dangled a "Fix ->" link to the Amounts section that
+-- can never be satisfied -- there is nothing to type in, because this document never gets an
+-- amount. relevance_ok is the gate the real pipeline already reports for exactly this case (a
+-- document typed as something other than an invoice, checks.ts's own comment on relevance_ok);
+-- it renders as plain text with no Fix link (FIELD_JUMPTARGET has no entry for it either, by the
+-- same design), and its message is read straight off the pipeline rather than a canned sentence.
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.seed_stop_cases_practice_data(p_reset boolean DEFAULT true) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_user_id uuid := public.current_app_user_id();
+  v_supplier_id uuid;
+  v_new_account_id uuid;
+  v_confirmed_account_id uuid;
+  v_iban_doc_id uuid;
+  v_ai_doc_id uuid;
+  v_flyer_doc_id uuid;
+begin
+  if v_user_id is null then
+    raise exception 'seed_stop_cases_practice_data: no signed-in app user';
+  end if;
+
+  select id into v_supplier_id from public.suppliers
+   where is_demo and demo_owner_user_id = v_user_id and name = 'Stadtwerke Nord GmbH';
+  if v_supplier_id is not null then
+    update public.suppliers set deleted_at = null where id = v_supplier_id and deleted_at is not null;
+  else
+    insert into public.suppliers (name, is_demo, demo_owner_user_id)
+    values ('Stadtwerke Nord GmbH', true, v_user_id)
+    returning id into v_supplier_id;
+  end if;
+
+  -- The account already on file. trg_supplier_default_account_sync copies this onto
+  -- suppliers.iban/bic/bank_name, so nothing writes that column directly.
+  select id into v_confirmed_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE89370400440532013000';
+  if v_confirmed_account_id is not null then
+    update public.supplier_bank_accounts
+       set is_active = true, is_default = true, is_payable = true,
+           confirmed_at = coalesce(confirmed_at, now()),
+           deleted_at = null, deleted_by = null, delete_reason = null
+     where id = v_confirmed_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, bank_name, source, is_active, is_default, is_payable,
+      confirmed_at, confirmed_by
+    )
+    values (
+      v_supplier_id, 'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank',
+      'human', true, true, true, now(), 'system'
+    );
+  end if;
+
+  -- The account this one practice invoice names. Left unconfirmed on every (re)start: a previous
+  -- run may have confirmed it, and the practice is meant to offer the same choice again.
+  select id into v_new_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE12500105170648489890';
+  if v_new_account_id is not null then
+    update public.supplier_bank_accounts
+       set is_active = true, is_payable = true, confirmed_at = null, confirmed_by = null,
+           deleted_at = null, deleted_by = null, delete_reason = null
+     where id = v_new_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, bank_name, source, is_active, is_default, is_payable,
+      confirmed_at, confirmed_by, first_seen_at
+    )
+    values (
+      v_supplier_id, 'DE12500105170648489890', 'INGDDEFFXXX', 'ING-DiBa',
+      'pipeline', true, false, true, null, null, now()
+    )
+    returning id into v_new_account_id;
+  end if;
+
+  -- 1) The changed-bank-account invoice. document_bank_accounts is what makes
+  -- useInvoiceBankAccounts say this account came off the document rather than off the supplier.
+  --
+  -- intake_channel is 'upload', same as a real uploaded invoice, so `extracted` is written here
+  -- directly: book-keeping's own reader skips every is_demo row on purpose, so nothing would ever
+  -- fill it in otherwise, and the row would sit on "Beleg wird gelesen" forever (isDocumentBeingRead
+  -- in document-reading.ts).
+  select id into v_iban_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-IBAN-1';
+  if v_iban_doc_id is not null then
+    update public.documents
+       set deleted_at = null,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+             'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+             'waehrung', 'EUR'
+           )
+     where id = v_iban_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, supplier_id, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      extracted, is_demo, demo_owner_user_id
+    )
+    values (
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
+      'Stadtwerke Nord GmbH', v_supplier_id, 'STOP-IBAN-1', current_date - 10, current_date + 20,
+      150.00, 19, 28.50, 178.50, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+        'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+        'waehrung', 'EUR'
+      ),
+      true, v_user_id
+    )
+    returning id into v_iban_doc_id;
+  end if;
+
+  insert into public.document_bank_accounts (document_id, supplier_bank_account_id, position, origin)
+  values (v_iban_doc_id, v_new_account_id, 1, 'invoice')
+  on conflict (document_id, supplier_bank_account_id) do nothing;
+  -- Drop any other link a previous run left (e.g. the confirmed account, once this one has been
+  -- confirmed too), so the practice invoice always names exactly the one account under test.
+  delete from public.document_bank_accounts
+   where document_id = v_iban_doc_id and supplier_bank_account_id <> v_new_account_id;
+
+  -- 2) The AI-misread invoice. vat_amount and amount_gross already agree with the CORRECT net
+  -- (STOP_CASES_CORRECT_NET_AMOUNT in practice-stop-cases-task.ts), so correcting amount_net is
+  -- the one edit that makes documentUpdatedEventData's amounts_add_up true. validation_detail
+  -- carries sum_matches: failed, expected/found the same shape reviewReasonNumbers() (review.ts)
+  -- reads for every other summe_ok gate, so the review card's own "Expected X, document says Y"
+  -- line shows the real numbers instead of nothing.
+  select id into v_ai_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-AI-1';
+  if v_ai_doc_id is not null then
+    update public.documents
+       set deleted_at = null, amount_net = 1200.00, amount_gross = 1475.60,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+             'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+             'waehrung', 'EUR'
+           ),
+           validation_detail = jsonb_build_object(
+             'sum_matches', jsonb_build_object(
+               'status', 'failed',
+               'values', jsonb_build_object('expected', 1435.60, 'found', 1475.60)
+             )
+           )
+     where id = v_ai_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      extracted, validation_detail, is_demo, demo_owner_user_id
+    )
+    values (
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
+      'Gebäudereinigung Blitz GmbH', 'STOP-AI-1', current_date - 5, current_date + 25,
+      1200.00, 19, 235.60, 1475.60, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+        'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+        'waehrung', 'EUR'
+      ),
+      jsonb_build_object(
+        'sum_matches', jsonb_build_object(
+          'status', 'failed',
+          'values', jsonb_build_object('expected', 1435.60, 'found', 1475.60)
+        )
+      ),
+      true, v_user_id
+    )
+    returning id into v_ai_doc_id;
+  end if;
+
+  -- 3) The not-an-invoice document. Reset back to relevant on every (re)start so "set aside" can
+  -- be practiced again. validation_detail carries relevance_ok failing with the pipeline's own
+  -- German sentence, the same gate and shape a real document typed as something other than an
+  -- invoice gets -- not the fake gross/invoice-number failures 0130 used, which dangled a Fix
+  -- link to an Amounts section this document never gets.
+  select id into v_flyer_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-FLYER-1';
+  if v_flyer_doc_id is not null then
+    update public.documents
+       set deleted_at = null, not_relevant_at = null, not_relevant_by = null,
+           not_relevant_note = null, workflow_status = 'received',
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'werbung', 'ist_rechnung', false,
+             'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+           ),
+           validation_detail = jsonb_build_object(
+             'relevance_ok', jsonb_build_object(
+               'status', 'failed',
+               'message', 'Werbematerial, keine Rechnung.'
+             )
+           )
+     where id = v_flyer_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, invoice_number, document_date,
+      extracted, validation_detail, is_demo, demo_owner_user_id
+    )
+    values (
+      'werbung', false, 'upload', 'manual', 'needs_review', 'received',
+      'Büromöbel Profi Werbung', 'STOP-FLYER-1', current_date - 2,
+      jsonb_build_object(
+        'dokumenttyp', 'werbung', 'ist_rechnung', false,
+        'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+      ),
+      jsonb_build_object(
+        'relevance_ok', jsonb_build_object(
+          'status', 'failed',
+          'message', 'Werbematerial, keine Rechnung.'
+        )
+      ),
+      true, v_user_id
+    )
+    returning id into v_flyer_doc_id;
+  end if;
+
+  return jsonb_build_object(
+    'supplier_id', v_supplier_id,
+    'iban_account_id', v_new_account_id,
+    'iban_document_id', v_iban_doc_id,
+    'ai_document_id', v_ai_doc_id,
+    'flyer_document_id', v_flyer_doc_id
+  );
+end $$;
+
+commit;
+
+-- ===================================================================== 0133_stop_cases_relevance_ok_localized_not_hardcoded.sql
+
+-- 0132 gave relevance_ok a hardcoded German message, which the review card renders verbatim
+-- (checks.ts: "relevance_ok, where the pipeline's own sentence wins") regardless of which
+-- language the Hub's UI is set to, so an English-language screen showed a lone German sentence.
+-- Dropping the message lets the card fall through to the id-translated sentence instead --
+-- documents.validierung.grund.not_relevant / .nicht_relevant, both of which the locale files now
+-- carry (0133's companion frontend change) -- so it reads in whichever language the viewer has
+-- the Hub set to, same as every other gate's text already does.
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.seed_stop_cases_practice_data(p_reset boolean DEFAULT true) RETURNS jsonb
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_user_id uuid := public.current_app_user_id();
+  v_supplier_id uuid;
+  v_new_account_id uuid;
+  v_confirmed_account_id uuid;
+  v_iban_doc_id uuid;
+  v_ai_doc_id uuid;
+  v_flyer_doc_id uuid;
+begin
+  if v_user_id is null then
+    raise exception 'seed_stop_cases_practice_data: no signed-in app user';
+  end if;
+
+  select id into v_supplier_id from public.suppliers
+   where is_demo and demo_owner_user_id = v_user_id and name = 'Stadtwerke Nord GmbH';
+  if v_supplier_id is not null then
+    update public.suppliers set deleted_at = null where id = v_supplier_id and deleted_at is not null;
+  else
+    insert into public.suppliers (name, is_demo, demo_owner_user_id)
+    values ('Stadtwerke Nord GmbH', true, v_user_id)
+    returning id into v_supplier_id;
+  end if;
+
+  select id into v_confirmed_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE89370400440532013000';
+  if v_confirmed_account_id is not null then
+    update public.supplier_bank_accounts
+       set is_active = true, is_default = true, is_payable = true,
+           confirmed_at = coalesce(confirmed_at, now()),
+           deleted_at = null, deleted_by = null, delete_reason = null
+     where id = v_confirmed_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, bank_name, source, is_active, is_default, is_payable,
+      confirmed_at, confirmed_by
+    )
+    values (
+      v_supplier_id, 'DE89370400440532013000', 'COBADEFFXXX', 'Commerzbank',
+      'human', true, true, true, now(), 'system'
+    );
+  end if;
+
+  select id into v_new_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE12500105170648489890';
+  if v_new_account_id is not null then
+    update public.supplier_bank_accounts
+       set is_active = true, is_payable = true, confirmed_at = null, confirmed_by = null,
+           deleted_at = null, deleted_by = null, delete_reason = null
+     where id = v_new_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, bank_name, source, is_active, is_default, is_payable,
+      confirmed_at, confirmed_by, first_seen_at
+    )
+    values (
+      v_supplier_id, 'DE12500105170648489890', 'INGDDEFFXXX', 'ING-DiBa',
+      'pipeline', true, false, true, null, null, now()
+    )
+    returning id into v_new_account_id;
+  end if;
+
+  select id into v_iban_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-IBAN-1';
+  if v_iban_doc_id is not null then
+    update public.documents
+       set deleted_at = null,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+             'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+             'waehrung', 'EUR'
+           )
+     where id = v_iban_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, supplier_id, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      extracted, is_demo, demo_owner_user_id
+    )
+    values (
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
+      'Stadtwerke Nord GmbH', v_supplier_id, 'STOP-IBAN-1', current_date - 10, current_date + 20,
+      150.00, 19, 28.50, 178.50, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Stadtwerke Nord GmbH', 'rechnungsnummer', 'STOP-IBAN-1',
+        'betrag_netto', 150.00, 'ust_satz', 19, 'ust_betrag', 28.50, 'betrag_brutto', 178.50,
+        'waehrung', 'EUR'
+      ),
+      true, v_user_id
+    )
+    returning id into v_iban_doc_id;
+  end if;
+
+  insert into public.document_bank_accounts (document_id, supplier_bank_account_id, position, origin)
+  values (v_iban_doc_id, v_new_account_id, 1, 'invoice')
+  on conflict (document_id, supplier_bank_account_id) do nothing;
+  delete from public.document_bank_accounts
+   where document_id = v_iban_doc_id and supplier_bank_account_id <> v_new_account_id;
+
+  select id into v_ai_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-AI-1';
+  if v_ai_doc_id is not null then
+    update public.documents
+       set deleted_at = null, amount_net = 1200.00, amount_gross = 1475.60,
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+             'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+             'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+             'waehrung', 'EUR'
+           ),
+           validation_detail = jsonb_build_object(
+             'sum_matches', jsonb_build_object(
+               'status', 'failed',
+               'values', jsonb_build_object('expected', 1435.60, 'found', 1475.60)
+             )
+           )
+     where id = v_ai_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      extracted, validation_detail, is_demo, demo_owner_user_id
+    )
+    values (
+      'rechnung', true, 'upload', 'manual', 'needs_review', 'received',
+      'Gebäudereinigung Blitz GmbH', 'STOP-AI-1', current_date - 5, current_date + 25,
+      1200.00, 19, 235.60, 1475.60, 'EUR',
+      jsonb_build_object(
+        'dokumenttyp', 'rechnung', 'ist_rechnung', true,
+        'rechnungssteller', 'Gebäudereinigung Blitz GmbH', 'rechnungsnummer', 'STOP-AI-1',
+        'betrag_netto', 1200.00, 'ust_satz', 19, 'ust_betrag', 235.60, 'betrag_brutto', 1475.60,
+        'waehrung', 'EUR'
+      ),
+      jsonb_build_object(
+        'sum_matches', jsonb_build_object(
+          'status', 'failed',
+          'values', jsonb_build_object('expected', 1435.60, 'found', 1475.60)
+        )
+      ),
+      true, v_user_id
+    )
+    returning id into v_ai_doc_id;
+  end if;
+
+  select id into v_flyer_doc_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id and invoice_number = 'STOP-FLYER-1';
+  if v_flyer_doc_id is not null then
+    update public.documents
+       set deleted_at = null, not_relevant_at = null, not_relevant_by = null,
+           not_relevant_note = null, workflow_status = 'received',
+           extracted = jsonb_build_object(
+             'dokumenttyp', 'werbung', 'ist_rechnung', false,
+             'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+           ),
+           validation_detail = jsonb_build_object(
+             'relevance_ok', jsonb_build_object('status', 'failed')
+           )
+     where id = v_flyer_doc_id;
+  else
+    insert into public.documents (
+      document_type, is_invoice, intake_channel, source, status, workflow_status,
+      issuer, invoice_number, document_date,
+      extracted, validation_detail, is_demo, demo_owner_user_id
+    )
+    values (
+      'werbung', false, 'upload', 'manual', 'needs_review', 'received',
+      'Büromöbel Profi Werbung', 'STOP-FLYER-1', current_date - 2,
+      jsonb_build_object(
+        'dokumenttyp', 'werbung', 'ist_rechnung', false,
+        'nicht_rechnung_grund', 'Werbematerial, keine Rechnung.'
+      ),
+      jsonb_build_object(
+        'relevance_ok', jsonb_build_object('status', 'failed')
+      ),
+      true, v_user_id
+    )
+    returning id into v_flyer_doc_id;
+  end if;
+
+  return jsonb_build_object(
+    'supplier_id', v_supplier_id,
+    'iban_account_id', v_new_account_id,
+    'iban_document_id', v_iban_doc_id,
+    'ai_document_id', v_ai_doc_id,
+    'flyer_document_id', v_flyer_doc_id
+  );
+end $$;
+
+commit;
+
+-- ===================================================================== 0134_payment_file_practice_excludes_other_tasks_payable_leftovers.sql
+
+-- usePayableDocuments() filters purely on company_id + workflow_status + paid_at, with no
+-- is_demo awareness (correctly so -- it is real production code, not a practice-only query).
+-- demoCompanyAndPropertyCodes() hands every practice task the SAME demo company for a given user,
+-- so practice-invoice-task's own document reaching 'approved_final' (its "approve"/"final-approve"
+-- steps) leaves a second row on that company that usePayableDocuments() sees too. Its own last
+-- step only sets paid_at for a user with real pay rights -- everyone else gets an info stand-in
+-- (STAND_IN_STEPS in onboarding-practice-runner.tsx) that never touches the document, so that
+-- leftover payable row is permanent, not just mid-task. Step "payment-select-invoices" requires
+-- selecting exactly PAYMENT_FILE_PRACTICE_INVOICE_COUNT (1) invoice, so a second payable row from
+-- a different exercise makes that step's count check permanently unsatisfiable. Paying off any
+-- such leftover here, once, the same way finishing practice-invoice-task's own last step would
+-- have, is the least invasive fix: it does not touch that task's own workflow_status or company
+-- assignment, so revisiting practice-invoice-task afterward still shows the deal exactly as that
+-- task left it, just now correctly marked settled.
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.seed_payment_file_practice_data() RETURNS uuid[]
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_user_id uuid := public.current_app_user_id();
+  v_tag text;
+  v_company_id uuid;
+  v_supplier_id uuid;
+  v_bank_account_id uuid;
+  v_document_id uuid;
+begin
+  if v_user_id is null then
+    raise exception 'seed_payment_file_practice_data: no signed-in app user';
+  end if;
+
+  v_tag := substr(replace(v_user_id::text, '-', ''), 1, 8);
+
+  select id into v_company_id from public.companies
+   where is_demo and demo_owner_user_id = v_user_id and code = 'DEMO-' || v_tag;
+  if v_company_id is null then
+    raise exception 'seed_payment_file_practice_data: no demo company for user %, seedPracticeData should have run first', v_user_id;
+  end if;
+
+  select id into v_supplier_id from public.suppliers
+   where is_demo and demo_owner_user_id = v_user_id and name = 'Dachdecker Brandt';
+  if v_supplier_id is not null then
+    update public.suppliers set deleted_at = null where id = v_supplier_id and deleted_at is not null;
+  else
+    insert into public.suppliers (name, is_demo, demo_owner_user_id)
+    values ('Dachdecker Brandt', true, v_user_id)
+    returning id into v_supplier_id;
+  end if;
+
+  select id into v_bank_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE89370400440532013000';
+  if v_bank_account_id is not null then
+    update public.supplier_bank_accounts
+       set deleted_at = null, is_active = true, is_payable = true,
+           confirmed_at = coalesce(confirmed_at, now())
+     where id = v_bank_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, source, is_active, is_payable, confirmed_at
+    )
+    values (
+      v_supplier_id, 'DE89370400440532013000', 'COBADEFFXXX', 'human', true, true, now()
+    )
+    returning id into v_bank_account_id;
+  end if;
+
+  select id into v_document_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id
+     and payment_reference = 'BRANDT RE 2026-2201 890,00';
+  if v_document_id is not null then
+    update public.documents
+       set deleted_at = null, company_id = v_company_id, supplier_id = v_supplier_id,
+           workflow_status = 'approved_final', paid_at = null,
+           due_date = current_date + 4
+     where id = v_document_id;
+  else
+    insert into public.documents (
+      issuer, supplier_id, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      payment_reference, payment_method, workflow_status,
+      company_id, is_invoice, is_demo, demo_owner_user_id
+    )
+    values (
+      'Dachdecker Brandt', v_supplier_id, 'RE-2026-2201', current_date - 10, current_date + 4,
+      747.90, 19, 142.10, 890.00, 'EUR',
+      'BRANDT RE 2026-2201 890,00', 'transfer', 'approved_final',
+      v_company_id, true, true, v_user_id
+    )
+    returning id into v_document_id;
+  end if;
+
+  insert into public.document_bank_accounts (document_id, supplier_bank_account_id, position)
+  select v_document_id, v_bank_account_id, 1
+   where not exists (
+     select 1 from public.document_bank_accounts
+      where document_id = v_document_id and supplier_bank_account_id = v_bank_account_id
+   );
+
+  if not exists (select 1 from public.payment_settings where company_id = v_company_id) then
+    insert into public.payment_settings (company_id, label, payer_name, payer_iban, is_default)
+    values (v_company_id, 'Demo-Geschäftskonto', 'Demo Immobilien GmbH', 'DE02500105174917781216', true);
+  end if;
+
+  update public.payment_files f
+     set status = 'discarded'
+    from public.payment_file_items i
+   where i.payment_file_id = f.id
+     and i.document_id = v_document_id
+     and f.status <> 'discarded';
+
+  update public.documents
+     set paid_at = now(), paid_source = 'payment_file'
+   where is_demo and demo_owner_user_id = v_user_id
+     and company_id = v_company_id
+     and workflow_status = 'approved_final'
+     and paid_at is null
+     and id <> v_document_id;
+
+  return array[v_document_id];
+end $$;
+
+revoke execute on function public.seed_payment_file_practice_data() from public, anon;
+grant execute on function public.seed_payment_file_practice_data() to authenticated;
+
+commit;
+
+-- ===================================================================== 0135_app_users_demo_flag_and_broker_stand_ins.sql
+
+-- "Handled by" and "Lead won by" on a commission deal (deals.handled_by/acquired_by, both
+-- foreign keys to app_users, 0008_workspace.sql) are filled from useEmployees(), which lists
+-- every real app_users row. During a practice run that showed real colleagues' names on a fake
+-- sale, which contradicts practice mode's own promise that real data stays hidden.
+--
+-- `is_demo` marks an app_users row as a non-real stand-in, the same name this schema already uses
+-- for demo rows on companies/properties/suppliers (0003_master_data.sql). useEmployees() excludes
+-- is_demo rows by default, so every screen it already feeds (Team management, reports, any other
+-- staff dropdown) keeps seeing only real employees without having to filter it out itself.
+--
+-- Two rows, not one: the practice task's "set 'Lead won by' to someone other than 'Handled by'"
+-- step needs two genuinely different, selectable identities. Neither is a real person's name, and
+-- neither has a Supabase Auth account, so neither can ever sign in.
+begin;
+
+alter table public.app_users
+    add column if not exists is_demo boolean not null default false;
+
+create index if not exists app_users_is_demo_idx on public.app_users (is_demo) where is_demo;
+
+insert into public.app_users (email, name, is_active, is_demo)
+values
+    ('test.broker.a@practice.internal', 'TEST Broker A', true, true),
+    ('test.broker.b@practice.internal', 'TEST Broker B', true, true)
+on conflict ((lower(email))) do nothing;
 
 commit;
