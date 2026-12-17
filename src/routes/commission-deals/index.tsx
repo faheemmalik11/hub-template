@@ -26,6 +26,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useEmitOnboardingEvent } from "@/kit/components/onboarding";
+import { useOnboardingPractice } from "@/kit/onboarding/practice-context";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { AgentReportSection } from "@/components/commission/agent-report-section";
 import { BrokerNumbersCard } from "@/components/commission/broker-numbers-card";
@@ -311,6 +312,22 @@ function NewDealDialog() {
   const createDeal = useCreateDeal();
   const activeDealQ = useActiveDealForProperty(property?.id ?? null);
   const activeDeal = activeDealQ.data ?? null;
+  const { currentStepId } = useOnboardingPractice();
+  const dialogShouldStayOpenForStep =
+    currentStepId === "commission-pick-property" || currentStepId === "commission-create-deal";
+  useEffect(() => {
+    // Going back to the step that opens this dialog never closes it on its own -- a step change
+    // only changes which step is shown -- so re-clicking the spotlighted "New sale" button would
+    // hit this dialog's own backdrop and close it again instead of reopening it.
+    if (currentStepId === "commission-open-new-deal" && open) setOpen(false);
+  }, [currentStepId, open]);
+  useEffect(() => {
+    // The two steps after it need the dialog open the same way, and for the length of the step,
+    // not just on arrival: closing it early (Cancel, Escape, a backdrop click) leaves their
+    // target unreachable, and with no target the practice click guard blocks the entire page,
+    // "New sale" included, with only Back left to recover.
+    if (dialogShouldStayOpenForStep && !open) setOpen(true);
+  }, [dialogShouldStayOpenForStep, open]);
 
   const create = () => {
     if (!property || activeDeal) return;

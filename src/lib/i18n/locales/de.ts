@@ -1578,7 +1578,7 @@ const de = {
       sellerPayerInstruction: "Wählen Sie TEST Seller als zahlende Partei.",
       sellerPayerOutcome:
         "Auch die Verkäuferseite braucht mindestens eine Partei, die sie tatsächlich zahlt.",
-      viewCalculationInstruction: "Öffnen Sie den Tab „Berechnung“.",
+      viewCalculationInstruction: "Klicken Sie auf den Tab „Berechnung“.",
       viewCalculationOutcome:
         "Hier sehen Sie die vollständige Provisionsrechnung: Gebühr je Seite, Steuer und Summe, Zeile für Zeile.",
       viewCalculationHelp: "Das ist dieselbe Aufstellung, die die erstellten Rechnungen verwenden.",

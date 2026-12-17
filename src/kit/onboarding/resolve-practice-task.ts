@@ -94,3 +94,10 @@ export function resolvedStepPath(path: string | null | undefined): string | null
   if (!path || path.includes("{")) return null;
   return path;
 }
+
+// A prefix match ("/incoming-invoices/upload".startsWith("/incoming-invoices")) would wrongly
+// treat a different screen as the step's own page, since every resolved step path here is a
+// route in its own right, never the ancestor of a deeper one a step also targets.
+export function isOnStepPath(pathname: string, stepPath: string | null): boolean {
+  return stepPath !== null && pathname === stepPath;
+}

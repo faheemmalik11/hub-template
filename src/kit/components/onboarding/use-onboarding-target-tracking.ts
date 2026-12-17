@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 
+import { isOnStepPath } from "@/kit/onboarding/resolve-practice-task";
+
 import { findOnboardingTarget, unionOnboardingTargetRect } from "./find-onboarding-target";
 import {
   initialSpotlightVisibleArea,
@@ -27,7 +29,7 @@ export function useOnboardingTargetTracking(
   stepPath: string | null,
   pathname: string,
 ): OnboardingTargetTracking {
-  const onWrongPage = Boolean(target && stepPath && !pathname.startsWith(stepPath));
+  const onWrongPage = Boolean(target && stepPath && !isOnStepPath(pathname, stepPath));
   const [rect, setRect] = useState<SpotlightRect | null>(null);
   const [targetInDialog, setTargetInDialog] = useState(false);
   const [matchedTarget, setMatchedTarget] = useState<string | null>(null);
