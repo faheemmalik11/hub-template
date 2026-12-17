@@ -124,7 +124,9 @@ export function OnboardingPracticeStart({
       await setPracticeMode(true);
       await seedPracticeData();
       await seedAndRememberTaskRecords();
-      void queryClient.invalidateQueries();
+      // Awaited: a step can be reached right after this returns, and it may read the practice
+      // company/property/documents this just seeded -- those queries must already be fresh.
+      await queryClient.invalidateQueries();
       startTask(taskId);
     });
 
@@ -139,11 +141,11 @@ export function OnboardingPracticeStart({
         clearPracticeProgress(taskId, appUserId);
         await setPracticeMode(false);
         onProgressLost();
-        void queryClient.invalidateQueries();
+        await queryClient.invalidateQueries();
         return;
       }
       writePracticeProgress(taskId, appUserId, stillValid);
-      void queryClient.invalidateQueries();
+      await queryClient.invalidateQueries();
       startTask(taskId);
     });
 
@@ -155,14 +157,14 @@ export function OnboardingPracticeStart({
       await discardRecords?.(progress.uploadedIds);
       clearPracticeProgress(taskId, appUserId);
       await seedAndRememberTaskRecords();
-      void queryClient.invalidateQueries();
+      await queryClient.invalidateQueries();
       startTask(taskId);
     });
 
   const endPracticeMode = () =>
     run("end", async () => {
       await setPracticeMode(false);
-      void queryClient.invalidateQueries();
+      await queryClient.invalidateQueries();
     });
 
   return (
