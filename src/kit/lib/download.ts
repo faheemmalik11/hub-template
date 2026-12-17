@@ -1,3 +1,5 @@
+import { asPlainText } from "./csv-safe";
+
 export function downloadTextFile(fileName: string, content: string, mimeType = "text/csv") {
   const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
   const url = URL.createObjectURL(blob);
@@ -10,6 +12,6 @@ export function downloadTextFile(fileName: string, content: string, mimeType = "
 
 export function toCsv(rows: string[][]): string {
   return rows
-    .map((row) => row.map((cell) => `"${cell.replace(/"/g, '""')}"`).join(";"))
+    .map((row) => row.map((cell) => `"${asPlainText(cell).replace(/"/g, '""')}"`).join(";"))
     .join("\r\n");
 }

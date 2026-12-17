@@ -1,8 +1,10 @@
+import { asPlainText } from "@/kit/lib/csv-safe";
+
 const BOM = "﻿";
 
 export function csvCell(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return "";
-  const text = typeof value === "number" ? formatCsvNumber(value) : String(value);
+  const text = typeof value === "number" ? formatCsvNumber(value) : asPlainText(String(value));
   return /[";\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
 
