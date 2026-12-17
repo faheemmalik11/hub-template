@@ -43,6 +43,7 @@ import { PERMISSIONS } from "@/config/permissions";
 import { useTranslation } from "@/lib/i18n";
 
 import { COMMISSION_DEAL_PRACTICE_TASK_ID } from "./commission-deal-practice-task";
+import { PAYMENT_FILE_PRACTICE_TASK_ID } from "./payment-file-practice-task";
 import { discardPracticeDocuments } from "./find-live-practice-documents";
 import { demoCompanyAndPropertyCodes } from "./practice-placeholder-values";
 import {
@@ -54,6 +55,7 @@ import {
 import { findPracticeTask } from "./practice-tasks";
 import { seededRecordValues, taskSeedsItsOwnRecords } from "./practice-seeded-records";
 import { seedCommissionDealPracticeData } from "./seed-commission-deal-practice-data";
+import { seedPaymentFilePracticeData } from "./seed-payment-file-practice-data";
 import { seedStopCasesPracticeData } from "./seed-stop-cases-practice-data";
 import { advancePracticeDocumentAsStandIn } from "./practice-approval.functions";
 
@@ -104,7 +106,8 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     clickBlockedHint: (stepInstruction: string) =>
       t("onboarding.practice.clickBlockedHint", { instruction: stepInstruction }),
   };
-  const { stopTask, setAllowedPath } = useOnboardingPractice();
+  const { stopTask, setAllowedPath, setExpectedChoice, setCurrentStepTab } =
+    useOnboardingPractice();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const dealIdFromPath = pathname.match(/^\/commission-deals\/([^/]+)$/)?.[1] ?? null;
   const navigate = useNavigate();
@@ -292,6 +295,11 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
         await queryClient.invalidateQueries();
         return;
       }
+      if (task.id === PAYMENT_FILE_PRACTICE_TASK_ID) {
+        await seedPaymentFilePracticeData();
+        await queryClient.invalidateQueries();
+        return;
+      }
       if (!taskSeedsItsOwnRecords(task.id)) {
         await discardUploadedDocuments();
         return;
@@ -372,6 +380,25 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     return () => setAllowedPath(null);
   }, [currentStepPath, setAllowedPath]);
 
+  const expectedChoiceLabel = runner.isFinished
+    ? undefined
+    : runner.currentStep.expectedChoiceLabel;
+  const expectedChoiceTarget = runner.isFinished ? undefined : runner.currentStep.clickTarget;
+  useEffect(() => {
+    setExpectedChoice(
+      expectedChoiceLabel && expectedChoiceTarget
+        ? { target: expectedChoiceTarget, label: expectedChoiceLabel }
+        : null,
+    );
+    return () => setExpectedChoice(null);
+  }, [expectedChoiceLabel, expectedChoiceTarget, setExpectedChoice]);
+
+  const currentStepTab = runner.isFinished ? null : (runner.currentStep.tab ?? null);
+  useEffect(() => {
+    setCurrentStepTab(currentStepTab);
+    return () => setCurrentStepTab(null);
+  }, [currentStepTab, setCurrentStepTab]);
+
   const navigatedForStep = useRef<number | null>(null);
   useEffect(() => {
     if (!currentStepPath) return;
@@ -379,6 +406,9 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     const firstArrival = navigatedForStep.current === null;
     navigatedForStep.current = runner.currentStepIndex;
     if (firstArrival && !pathname.startsWith("/onboarding-tour")) return;
+    const alreadyOnStepPage = pathname.startsWith(currentStepPath);
+    // Navigating here with no `search` would strip `?tab=…` and reset the page's active tab.
+    if (alreadyOnStepPage) return;
     void navigate({ to: currentStepPath } as never);
   }, [runner.currentStepIndex, currentStepPath, navigate, pathname]);
 

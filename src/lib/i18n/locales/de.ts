@@ -1560,11 +1560,14 @@ const de = {
       buyerPayerInstruction: "Wählen Sie TEST Buyer als zahlende Partei.",
       buyerPayerOutcome:
         "Eine Provisionsseite braucht außerdem mindestens eine Partei, die sie tatsächlich zahlt.",
-      buyerShareInstruction:
-        "Fügen Sie „TEST Co-Buyer“ als zweite zahlende Partei hinzu und teilen Sie den Anteil zwischen beiden auf, sodass sie zusammen 100 % ergeben.",
-      buyerShareOutcome:
+      buyerCoPayerInstruction: "Fügen Sie „TEST Co-Buyer“ als zweite zahlende Partei hinzu.",
+      buyerCoPayerOutcome: "Eine Provisionsseite kann mehr als eine zahlende Partei haben.",
+      buyerShareSplitInstruction:
+        "Teilen Sie den Anteil zwischen beiden auf, sodass sie zusammen 100 % ergeben.",
+      buyerShareSplitOutcome:
         "Zahlt mehr als eine Partei eine Seite, muss der Anteil jeder Partei an dieser Provision von Hand festgelegt werden.",
-      buyerShareHelp: "Zum Beispiel je 50 %, oder zwei beliebige Zahlen, die zusammen 100 ergeben.",
+      buyerShareSplitHelp:
+        "Zum Beispiel je 50 %, oder zwei beliebige Zahlen, die zusammen 100 ergeben.",
       buyerDiscountInstruction: "Gewähren Sie TEST Buyer einen Rabatt.",
       buyerDiscountOutcome: "Ein Rabatt verringert, was diese eine zahlende Partei schuldet.",
       buyerDiscountReasonInstruction: "Geben Sie einen Grund für den Rabatt an.",
@@ -5568,7 +5571,9 @@ const de = {
       reporting: "Auswertung",
     },
     back: "Provisionen",
+    notFoundTitle: "Verkauf nicht gefunden",
     notFound: "Diesen Verkauf gibt es nicht mehr.",
+    toOverview: "Zu den Provisionen",
     tabs: {
       dealDetails: "Verkaufsdetails",
       ownership: "Status & Beteiligte",
@@ -5813,6 +5818,7 @@ const de = {
       acquiredByDisabledHint: "Wird nicht verwendet, solange Eigener Lead angehakt ist.",
       acquiredByNeedsHandlerHint:
         "Wirkt sich nur aus, wenn Betreut von eine andere Person ist als hier. Ist Betreut von leer, wird diese Angabe ignoriert.",
+      practiceDistinctFromOtherHint: "Für diese Übung bereits im anderen Feld ausgewählt.",
       referrer: "Empfohlen von (Kunde)",
       referrerPlaceholder: "Kein Empfehler",
       referrerCrmMatchFound:
@@ -5888,6 +5894,7 @@ const de = {
       newCustomerPlaceholder: "Name des neuen Kunden",
       createCustomer: "Kunde anlegen",
       customerFailed: "Der Kunde konnte nicht angelegt werden.",
+      practiceExpectedChoiceHint: "Wählen Sie für diese Übung {{name}}.",
     },
     drafts: {
       title: "Rechnungsvorschau",

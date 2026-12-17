@@ -3,6 +3,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/feld";
 import { Label } from "@/components/ui/label";
 import { useEmployees } from "@/data";
+import { COMMISSION_DEAL_PRACTICE_TASK_ID } from "@/features/onboarding-practice/commission-deal-practice-task";
+import { useOnboardingPractice } from "@/kit/onboarding/practice-context";
 import { Trans, useTranslation } from "@/lib/i18n";
 import type { DealForm } from "./deal-form";
 
@@ -109,10 +111,31 @@ function BrokerFields({
   disabled: boolean;
 }) {
   const { t } = useTranslation();
-  const employeesQ = useEmployees();
+  const { activeTaskId } = useOnboardingPractice();
+  const isPracticeDeal = activeTaskId === COMMISSION_DEAL_PRACTICE_TASK_ID;
+  const employeesQ = useEmployees({ includeDemo: isPracticeDeal });
   const options: ComboboxOption[] = (employeesQ.data ?? [])
     .filter((employee) => employee.is_active)
+    .filter((employee) => employee.is_demo === isPracticeDeal)
     .map((employee) => ({ value: employee.id, label: employee.name ?? employee.email }));
+  // Practice only, with just two stand-in identities to choose from: without this, a learner
+  // could pick the same one in both fields and commission_deal_ownership_split would never fire,
+  // with nothing in the UI explaining why. Real deals keep picking the same person for both valid
+  // (acquiredByNeedsHandlerHint below already covers that case), so this never touches them.
+  const excludeFromOptions = (list: ComboboxOption[], excludedId: string | null) =>
+    !isPracticeDeal || !excludedId
+      ? list
+      : list.map((option) =>
+          option.value === excludedId
+            ? {
+                ...option,
+                disabled: true,
+                hint: t("commissionDeals.facts.practiceDistinctFromOtherHint"),
+              }
+            : option,
+        );
+  const handledByOptions = excludeFromOptions(options, form.acquiredBy);
+  const acquiredByOptions = excludeFromOptions(options, form.handledBy);
   const acquiredByHint = form.ownLead
     ? t("commissionDeals.facts.acquiredByDisabledHint")
     : !form.handledBy
@@ -125,7 +148,7 @@ function BrokerFields({
         <Combobox
           value={form.handledBy}
           onValueChange={(handledBy) => onChange({ handledBy })}
-          options={options}
+          options={handledByOptions}
           disabled={disabled}
           clearable
         />
@@ -135,7 +158,7 @@ function BrokerFields({
         <Combobox
           value={form.acquiredBy}
           onValueChange={(acquiredBy) => onChange({ acquiredBy })}
-          options={options}
+          options={acquiredByOptions}
           disabled={disabled || form.ownLead}
           clearable
         />

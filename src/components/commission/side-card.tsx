@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/table";
 import type { FeeKind } from "@/data";
 import type { CommissionSide } from "@/kit/lib/commission";
+import { useOnboardingPractice } from "@/kit/onboarding/practice-context";
 import { errorText } from "@/lib/data/format";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -101,6 +102,7 @@ export function SideCard({
   stepLabelSuffix?: string;
 }) {
   const { t } = useTranslation();
+  const { expectedChoice } = useOnboardingPractice();
   const [creatingIndex, setCreatingIndex] = useState<number | null>(null);
   const set = (patch: Partial<SideForm>) => onChange({ ...value, ...patch });
   const setParty = (index: number, patch: Partial<SideForm["parties"][number]>) =>
@@ -113,7 +115,25 @@ export function SideCard({
         i === index ? [] : party.customerId ? [party.customerId] : [],
       ),
     );
-    return customerOptions.filter((option) => !chosenByOthers.has(option.value));
+    const options = customerOptions.filter((option) => !chosenByOthers.has(option.value));
+    const partyTarget =
+      index === 0
+        ? `commission-${side}-payer-customer`
+        : `commission-${side}-payer-customer-${index + 1}`;
+    const expectedLabel =
+      expectedChoice && expectedChoice.target.split("|").includes(partyTarget)
+        ? expectedChoice.label
+        : null;
+    if (!expectedLabel) return options;
+    return options.map((option) =>
+      option.label === expectedLabel
+        ? option
+        : {
+            ...option,
+            disabled: true,
+            hint: t("commissionDeals.side.practiceExpectedChoiceHint", { name: expectedLabel }),
+          },
+    );
   };
   const lastPartyHasNoCustomer =
     value.parties.length > 0 && !value.parties[value.parties.length - 1].customerId;
@@ -158,7 +178,13 @@ export function SideCard({
   const reasonRow = (party: PartyForm, index: number, colSpan: number) =>
     party.discount.trim() !== "" && (
       <TableRow key={`${index}-reason`} className="border-none">
-        <TableCell colSpan={colSpan} className="pt-0">
+        <TableCell
+          colSpan={colSpan}
+          className="pt-0"
+          data-tour={
+            side === "buyer" && index === 0 ? "commission-buyer-discount-reason" : undefined
+          }
+        >
           <Label className="text-xs text-muted-foreground">
             {t("commissionDeals.side.discountReasonOptional")}
           </Label>
@@ -265,7 +291,11 @@ export function SideCard({
                   <TableRow>
                     <TableCell
                       className="align-top pl-0"
-                      data-tour={index === 0 ? `commission-${side}-payer-customer` : undefined}
+                      data-tour={
+                        index === 0
+                          ? `commission-${side}-payer-customer`
+                          : `commission-${side}-payer-customer-${index + 1}`
+                      }
                     >
                       <Combobox
                         value={party.customerId || null}
@@ -282,7 +312,12 @@ export function SideCard({
                         className="pl-2"
                       />
                     </TableCell>
-                    <TableCell className="align-top pl-0">
+                    <TableCell
+                      className="align-top pl-0"
+                      data-tour={
+                        side === "buyer" && index <= 1 ? "commission-buyer-shares" : undefined
+                      }
+                    >
                       <Input
                         inputMode="decimal"
                         value={party.share}
@@ -366,19 +401,30 @@ export function SideCard({
                   <Trash2 className="size-4" />
                 </Button>
               </div>
-              <Combobox
-                value={party.customerId || null}
-                onValueChange={(customerId) => setParty(index, { customerId: customerId ?? "" })}
-                options={availableCustomerOptions(index)}
-                placeholder={t("commissionDeals.side.payerPlaceholder")}
-                searchPlaceholder={t("commissionDeals.side.payerSearch")}
-                emptyText={t("commissionDeals.side.noCustomers")}
-                onCreateNew={(name) => createPayerCustomer(index, name)}
-                disabled={disabled || creatingIndex === index}
-                clearable
-              />
+              <div
+                data-tour={
+                  index === 0
+                    ? `commission-${side}-payer-customer`
+                    : `commission-${side}-payer-customer-${index + 1}`
+                }
+              >
+                <Combobox
+                  value={party.customerId || null}
+                  onValueChange={(customerId) => setParty(index, { customerId: customerId ?? "" })}
+                  options={availableCustomerOptions(index)}
+                  placeholder={t("commissionDeals.side.payerPlaceholder")}
+                  searchPlaceholder={t("commissionDeals.side.payerSearch")}
+                  emptyText={t("commissionDeals.side.noCustomers")}
+                  onCreateNew={(name) => createPayerCustomer(index, name)}
+                  disabled={disabled || creatingIndex === index}
+                  clearable
+                />
+              </div>
               <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
+                <div
+                  className="space-y-1"
+                  data-tour={side === "buyer" && index <= 1 ? "commission-buyer-shares" : undefined}
+                >
                   <Label className="text-xs text-muted-foreground">
                     {t("commissionDeals.side.share")}
                   </Label>
@@ -397,7 +443,12 @@ export function SideCard({
                     disabled={disabled || value.parties.length <= 1}
                   />
                 </div>
-                <div className="space-y-1">
+                <div
+                  className="space-y-1"
+                  data-tour={
+                    side === "buyer" && index === 0 ? "commission-buyer-discount" : undefined
+                  }
+                >
                   <Label className="text-xs text-muted-foreground">
                     {t("commissionDeals.side.discount")}
                   </Label>
@@ -414,7 +465,12 @@ export function SideCard({
                 </div>
               </div>
               {party.discount.trim() !== "" && (
-                <div className="space-y-1">
+                <div
+                  className="space-y-1"
+                  data-tour={
+                    side === "buyer" && index === 0 ? "commission-buyer-discount-reason" : undefined
+                  }
+                >
                   <Label className="text-xs text-muted-foreground">
                     {t("commissionDeals.side.discountReasonOptional")}
                   </Label>

@@ -1482,11 +1482,12 @@ const en = {
       buyerRateHelp: "Both sides pay a commission on this sale, so set each one separately.",
       buyerPayerInstruction: "Pick TEST Buyer as the paying party.",
       buyerPayerOutcome: "A commission side also needs at least one party who actually pays it.",
-      buyerShareInstruction:
-        'Add "TEST Co-Buyer" as a second payer, then split the share between the two so they add up to 100%.',
-      buyerShareOutcome:
+      buyerCoPayerInstruction: 'Add "TEST Co-Buyer" as a second payer.',
+      buyerCoPayerOutcome: "A commission side can have more than one party who pays it.",
+      buyerShareSplitInstruction: "Split the share between the two so they add up to 100%.",
+      buyerShareSplitOutcome:
         "When more than one party pays a side, each one's share of that side's commission has to be set by hand.",
-      buyerShareHelp: "Try 50% each, or any two numbers that add up to 100.",
+      buyerShareSplitHelp: "Try 50% each, or any two numbers that add up to 100.",
       buyerDiscountInstruction: "Give TEST Buyer a discount.",
       buyerDiscountOutcome: "A discount lowers what this one payer owes.",
       buyerDiscountReasonInstruction: "Give a reason for the discount.",
@@ -5374,7 +5375,9 @@ const en = {
       reporting: "Reporting",
     },
     back: "Commissions",
+    notFoundTitle: "Sale not found",
     notFound: "This sale no longer exists.",
+    toOverview: "Back to commissions",
     tabs: {
       dealDetails: "Deal Details",
       ownership: "Ownership & Status",
@@ -5611,6 +5614,7 @@ const en = {
       acquiredByDisabledHint: "Not used while Own lead is checked.",
       acquiredByNeedsHandlerHint:
         "Only matters if Handled by is a different person than this one. If Handled by is left empty, this field is ignored.",
+      practiceDistinctFromOtherHint: "Already picked in the other field for this exercise.",
       referrer: "Referred by (customer)",
       referrerPlaceholder: "No referrer",
       referrerCrmMatchFound: "PropStack lists {{name}} as the referrer for this property.",
@@ -5683,6 +5687,7 @@ const en = {
       newCustomerPlaceholder: "New customer name",
       createCustomer: "Create customer",
       customerFailed: "The customer could not be created.",
+      practiceExpectedChoiceHint: "Pick {{name}} for this exercise.",
     },
     drafts: {
       title: "Invoice preview",

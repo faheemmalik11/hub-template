@@ -13,7 +13,11 @@ export { createOnboardingEventBus } from "./event-bus";
 export type { OnboardingEventBus } from "./event-bus";
 export { eventMeetsCompletionCondition } from "./completion";
 export { watchForCompletion, type OnboardingCompletionInfo } from "./watch-for-completion";
-export { OnboardingPracticeProvider, useOnboardingPractice } from "./practice-context";
+export {
+  OnboardingPracticeProvider,
+  useOnboardingPractice,
+  type OnboardingExpectedChoice,
+} from "./practice-context";
 export {
   PRACTICE_MODE_HEARTBEAT_MS,
   extendPracticeModeIfActive,
