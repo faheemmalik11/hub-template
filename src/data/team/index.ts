@@ -4,6 +4,7 @@ export {
   useAppUserNameByEmail,
   useBankMatchingCounts,
   useChannelSecretPresent,
+  useCommissionDealAssignees,
   useCreateEmployee,
   useCreateRole,
   useDeleteEmployee,
@@ -47,6 +48,7 @@ export {
 export type {
   AssignableRole,
   BankMatchingCounts,
+  CommissionDealAssignee,
   DispatchRun,
   NotificationChannel,
   NotificationCounts,

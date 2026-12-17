@@ -278,6 +278,32 @@ export function useEmployees(options?: { includeDemo?: boolean }) {
   });
 }
 
+export interface CommissionDealAssignee {
+  id: string;
+  name: string | null;
+  email: string;
+  is_demo: boolean;
+}
+
+// useEmployees() needs users.read (app_users_admin_read's RLS), which most roles that can edit a
+// commission deal (documents.write) don't hold. This goes through commission_deal_assignees()
+// instead, a narrower function that checks documents.write itself and returns only the columns
+// the "Handled by"/"Lead won by" pickers need.
+export function useCommissionDealAssignees(options?: { includeDemo?: boolean }) {
+  const includeDemo = options?.includeDemo ?? false;
+  return useQuery({
+    queryKey: ["commission-deal-assignees", { includeDemo }],
+    staleTime: STALE,
+    queryFn: async (): Promise<CommissionDealAssignee[]> => {
+      const { data, error } = await sb.rpc("commission_deal_assignees", {
+        p_include_demo: includeDemo,
+      });
+      if (error) throw error;
+      return (data ?? []) as CommissionDealAssignee[];
+    },
+  });
+}
+
 export function useTeamLoginStatus() {
   return useQuery({
     queryKey: ["team_login_status"],
