@@ -170,6 +170,21 @@ export interface IntentClassification {
   language: AnswerLanguage;
 }
 
+export type SearchValue = string | number | boolean;
+
+export type SearchFilter =
+  | { and: SearchFilter[] }
+  | { or: SearchFilter[] }
+  | { not: SearchFilter }
+  | { column: string; op: "is_null" | "not_null" }
+  | { column: string; op: "in" | "not_in" | "between"; values: SearchValue[] }
+  | {
+      column: string;
+      part?: "month" | "year";
+      op: "=" | "<>" | ">" | ">=" | "<" | "<=" | "ilike" | "not_ilike";
+      value: SearchValue;
+    };
+
 export interface SqlSearchIntent {
   whereClause: string | null;
   aggregate: "sum" | "count" | null;

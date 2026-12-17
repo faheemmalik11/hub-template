@@ -3,6 +3,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
 
 import {
   OnboardingCompletionModal,
@@ -42,6 +43,7 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/lib/auth";
 import { usePaymentRight } from "@/lib/payment-right";
 import { PERMISSIONS } from "@/config/permissions";
+import { useFeature } from "@/data/use-feature";
 import { useTranslation } from "@/lib/i18n";
 
 import { COMMISSION_DEAL_PRACTICE_TASK_ID } from "./commission-deal-practice-task";
@@ -77,6 +79,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
   const { t } = useTranslation();
   const { appUserId, can, role } = useAuth();
   const { mayPay } = usePaymentRight();
+  const paymentsHandledExternally = useFeature(PERMISSIONS.lexofficeDocumentSync);
   const userRoles = practiceUserRoles({
     mayApprove: can(PERMISSIONS.invoicesApprove),
     mayApproveFinal: can(PERMISSIONS.invoicesApproveFinal),
@@ -196,8 +199,25 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
             "send-for-review": t("onboarding.practice.standInReview"),
             approve: t("onboarding.practice.standInApprove"),
             "final-approve": t("onboarding.practice.standInFinalApprove"),
-            "match-bank-payment": t("onboarding.practice.standInPay"),
+            // This tenant's own Hub already matches the payment automatically once sync is on,
+            // so there is nothing left to click even for a learner who holds the payer role.
+            "match-bank-payment": paymentsHandledExternally
+              ? t("onboarding.practice.standInPaySynced")
+              : t("onboarding.practice.standInPay"),
           },
+          forcedStandInStepIds: paymentsHandledExternally
+            ? new Set(["match-bank-payment"])
+            : undefined,
+          // Still requires opening the tab, so "Next step" can't skip past seeing the result.
+          standInCompletionOverrides: paymentsHandledExternally
+            ? {
+                "match-bank-payment": {
+                  eventType: "document_tab_opened",
+                  recordId: "{lastUploadedId}",
+                  data: { tab: "zahlung" },
+                },
+              }
+            : undefined,
         },
       ),
     [
@@ -208,6 +228,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
       seededRecordIds,
       appUserId,
       userRoles.join(","),
+      paymentsHandledExternally,
       t,
     ],
   );
@@ -257,18 +278,44 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
   }, [events, currentStepId]);
 
   const standInDoneFor = useRef<Set<string>>(new Set());
+  const userRolesKey = userRoles.join(",");
   useEffect(() => {
     if (!lastUploadedId || runner.isFinished) return;
     const standIn = STAND_IN_STEPS[runner.currentStep.id];
-    if (!standIn || userRoles.includes(standIn.role)) return;
+    if (!standIn) return;
+    // Sync being on stands this step in regardless of role, same as lacking the role outright.
+    const standInForced =
+      runner.currentStep.id === "match-bank-payment" && paymentsHandledExternally;
+    if (userRoles.includes(standIn.role) && !standInForced) return;
     const doneKey = `${lastUploadedId}:${standIn.step}`;
     if (standInDoneFor.current.has(doneKey)) return;
     standInDoneFor.current.add(doneKey);
-    void advancePracticeDocumentAsStandIn({
-      data: { documentId: lastUploadedId, step: standIn.step },
-    }).then(() => queryClient.invalidateQueries());
+    const documentId = lastUploadedId;
+    void (async () => {
+      try {
+        // Narrates the real (invisible) Lexoffice round trip instead of jumping straight to "confirmed".
+        if (standInForced) {
+          toast(t("onboarding.practice.lexofficePushToast"));
+          await new Promise((resolve) => setTimeout(resolve, 1500));
+        }
+        await advancePracticeDocumentAsStandIn({ data: { documentId, step: standIn.step } });
+        if (standInForced) toast(t("onboarding.practice.lexofficeConfirmedToast"));
+        queryClient.invalidateQueries();
+      } catch (error) {
+        // Un-marks it so the next render retries, instead of the card claiming this is done forever.
+        standInDoneFor.current.delete(doneKey);
+        console.error("advancePracticeDocumentAsStandIn failed:", error);
+      }
+    })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lastUploadedId, runner.isFinished, runner.currentStep.id, userRoles.join(","), queryClient]);
+  }, [
+    lastUploadedId,
+    runner.isFinished,
+    runner.currentStep.id,
+    userRolesKey,
+    paymentsHandledExternally,
+    queryClient,
+  ]);
 
   useEffect(() => {
     if (uploadedDocumentIds.current.length === 0) return;

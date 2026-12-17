@@ -26,6 +26,8 @@ export type {
   DateColumnSpec,
   QueryScopeSpec,
   SumField,
+  SearchFilter,
+  SearchValue,
   SqlRetrievalResult,
   SqlSearchExecutor,
   SqlSearchIntent,
@@ -44,7 +46,7 @@ export {
   openAiEmbeddingClient,
   openAiModelClient,
 } from "./model";
-export { validateWhereClause, WhereClauseError } from "./where-parser";
+export { parseWhereClause, validateWhereClause, WhereClauseError } from "./where-parser";
 export {
   buildWhereGenerationInstructions,
   composeQuery,

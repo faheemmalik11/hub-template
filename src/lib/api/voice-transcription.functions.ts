@@ -15,6 +15,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAnyPermission } from "./caller-permission";
+import { PERMISSIONS } from "@/config/permissions";
 import { loadGrounding } from "./invoice-nl-grounding";
 import { resolveTranscriptEntities } from "./voice-entity-resolution";
 import { transcribeWithElevenLabs } from "./voice-transcription-elevenlabs";
@@ -34,6 +36,7 @@ export const transcribeVoiceQuery = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(InputSchema)
   .handler(async ({ data, context }): Promise<{ text: string }> => {
+    await requireAnyPermission(context.claims, [PERMISSIONS.documentsVoiceSearch]);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const grounding = await loadGrounding(context.supabase as any);
     const bytes = Buffer.from(data.audioBase64, "base64");

@@ -1299,13 +1299,17 @@ const de = {
       panelFinished: "Geschafft! Sie haben alle Schritte abgeschlossen.",
       panelSampleFile: "Beispieldatei",
       standInReview:
-        "Normalerweise schicken Sie die Rechnung jetzt zur Prüfung. Ihr Konto kann das nicht, deshalb erledigen wir das für Sie.",
+        "Ihr Konto kann Rechnungen nicht zur Prüfung schicken. Wir haben das für Sie erledigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
       standInApprove:
-        "Jetzt würde Ihr Freigeber die Rechnung freigeben. Wir erledigen das für Sie, damit Sie weitermachen können.",
+        "Ihr Konto kann Rechnungen nicht freigeben. Wir haben das für Sie erledigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
       standInFinalApprove:
-        "Jetzt würde Ihr Endfreigeber die Rechnung freigeben. Wir erledigen das für Sie, damit Sie weitermachen können.",
+        "Ihr Konto kann keine Endfreigabe erteilen. Wir haben das für Sie erledigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
       standInPay:
-        "Jetzt würde jemand mit Zahlungsrecht diese Zahlung bestätigen. Wir erledigen das für Sie, damit Sie weitermachen können.",
+        "Ihr Konto kann keine Zahlungen bestätigen. Wir haben das für Sie erledigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
+      standInPaySynced:
+        "Wenn eine Rechnung freigegeben wird, geht sie automatisch an Lexoffice, ohne zusätzlichen Klick. Lexoffice verfolgt die echte Bankzahlung und meldet sie Ihrem Hub, sobald sie eingeht, sodass die Rechnung hier von selbst als bezahlt angezeigt wird. Für diese Übungsrechnung haben wir diese Zahlung bereits für Sie bestätigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
+      lexofficePushToast: "Wird an Lexoffice gesendet …",
+      lexofficeConfirmedToast: "Lexoffice hat die Zahlung bestätigt",
       rolePay: "Zahlungs-Schritt",
       roleApprove: "Freigabe-Schritt",
       roleFinalApprove: "Endfreigabe-Schritt",
@@ -1462,7 +1466,7 @@ const de = {
       flyerWhyOutcome:
         "Der Hub ist sich nicht sicher, ob dieses Dokument in den Rechnungsablauf gehört. Er hält an und wartet, bis eine Person entscheidet.",
       flyerSetAsideInstruction:
-        "Öffnen Sie das ⋯-Menü und wählen Sie „Nicht relevant“. Sie können einen kurzen Grund angeben und dann bestätigen.",
+        "Öffnen Sie das ⋯-Menü und wählen Sie „Nicht für uns, zurück ins Postfach“. Geben Sie einen kurzen Grund an und bestätigen Sie dann mit „Nicht relevant“.",
       flyerSetAsideOutcome:
         "Das Dokument verlässt den normalen Ablauf, und Ihr Grund bleibt gespeichert. Sie können das später rückgängig machen.",
       flyerSetAsideHelp:
@@ -1579,12 +1583,14 @@ const de = {
       sellerPayerOutcome:
         "Auch die Verkäuferseite braucht mindestens eine Partei, die sie tatsächlich zahlt.",
       viewCalculationInstruction: "Klicken Sie auf den Tab „Berechnung“.",
-      viewCalculationOutcome:
+      viewCalculationOutcome: "Der Tab „Berechnung“ öffnet sich.",
+      viewCalculationContentInstruction: "Sehen Sie sich die Karte „Provisionsberechnung“ an.",
+      viewCalculationContentOutcome:
         "Hier sehen Sie die vollständige Provisionsrechnung: Gebühr je Seite, Steuer und Summe, Zeile für Zeile.",
       viewCalculationHelp: "Das ist dieselbe Aufstellung, die die erstellten Rechnungen verwenden.",
       saveDetailsInstruction: "Klicken Sie auf „Speichern“.",
       saveDetailsOutcome: "Der Verkauf ist jetzt vollständig und bereit zur Freigabe.",
-      openOwnershipInstruction: "Öffnen Sie den Reiter „Status & Beteiligte“.",
+      openOwnershipInstruction: "Klicken Sie auf den Reiter „Status & Beteiligte“.",
       openOwnershipOutcome:
         "Hier legen Sie fest, wer den Verkauf betreut hat und wer den Lead gewonnen hat.",
       handledByInstruction:
@@ -2857,6 +2863,28 @@ const de = {
         bezahltManuell: "Bezahlt (manuell)",
         bezahltManuellHint:
           "Normalerweise wird ein Beleg über den bestätigten Bankabgleich automatisch als bezahlt markiert. Diese manuelle Markierung nur für Zahlungen ohne Bankabgleich verwenden.",
+        bezahltStatus: {
+          manual: {
+            title: "Bezahlt (manuell)",
+            hint: "Normalerweise wird ein Beleg über den bestätigten Bankabgleich automatisch als bezahlt markiert. Diese manuelle Markierung nur für Zahlungen ohne Bankabgleich verwenden.",
+          },
+          bank_match: {
+            title: "Bezahlt (Bankabgleich bestätigt)",
+            hint: "Eine passende Banktransaktion wurde bestätigt, daher wurde dies automatisch als bezahlt markiert.",
+          },
+          banksapi_payment: {
+            title: "Bezahlt (per BANKSapi überwiesen)",
+            hint: "Die Zahlung wurde per BANKSapi überwiesen, daher wurde dies automatisch als bezahlt markiert.",
+          },
+          payment_file: {
+            title: "Bezahlt (über Zahlungsdatei bestätigt)",
+            hint: "Eine Zahlungsdatei hat diese Überweisung bestätigt, daher wurde dies automatisch als bezahlt markiert.",
+          },
+          lexware: {
+            title: "Bezahlt (über Lexware)",
+            hint: "Lexware hat diese Zahlung gemeldet, daher wurde dies automatisch als bezahlt markiert.",
+          },
+        },
         actingAs: "Handelnd als {{name}}",
         actingAsChoose: "Handeln als",
         commentRequired: "Bitte einen Kommentar hinzufügen.",

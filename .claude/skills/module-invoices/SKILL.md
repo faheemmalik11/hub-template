@@ -159,7 +159,7 @@ regenerated list alone for this pair.
 acknowledge_notification, apply_assignment_rule_bulk, apply_assignment_rules, approve_deal,
 ask_for_a_run, assignment_rule_preview, assignment_rule_preview_scope, bank_sync_log_facets,
 chain_people, channel_secret_present, clear_transaction_fully_used, invoice_matched_sum,
-invoice_queue_kpis, invoices_facets, invoices_kpis, invoices_search_ids,
+invoice_queue_kpis, invoices_facets, invoices_kpis, invoices_filter_ids,
 learn_assignment_rule_from_match, link_invoice_transaction,
 link_outgoing_invoice_transaction, manual_bookings_expanded, mark_notifications_seen,
 opos_clear_no_receipt, opos_reapply_whitelist, opos_set_category, opos_set_no_receipt,
@@ -192,7 +192,7 @@ as the key itself.
 ## What is worth knowing
 
 The AI search box on the incoming-invoices list has its own skill: **`ai-invoice-search`**. Load it
-before touching the prompt, the where-clause validator or any `invoices_search_*` function — a
+before touching the prompt, the where-clause validator or any `invoices_filter_*` function — a
 column added here is not searchable until that catalogue knows about it.
 
 **Outgoing invoices' search box runs in the database, with no new view.** `useOutgoingInvoices`

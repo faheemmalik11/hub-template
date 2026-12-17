@@ -1,4 +1,7 @@
 import { serviceClient } from "../_shared/supabase.ts";
+import { callerEmailFromAuthHeader, isServiceRoleRequest } from "../_shared/payment-auth.ts";
+import { requirePermission } from "../_shared/permission.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { TABLE } from "../_shared/tables.ts";
 import {
@@ -90,7 +93,8 @@ async function claimDocument(db: Db, id: string): Promise<DocumentRow | null> {
       .is("deleted_at", null)
       // Hard and unconditional, not left to workflow status or UI convention: a privately paid
       // document must never reach Lexware, however it got approved.
-      .eq("private_hold", false),
+      .eq("private_hold", false)
+      .eq("is_demo", false),
   )
     .select(
       "id, invoice_number, document_date, due_date, amount_net, amount_gross, vat_rate, vat_amount, currency, payment_method, payment_reference, note, service_description, issuer, supplier_id, category_id, property_id, workflow_status, accounting_external_id",
@@ -636,6 +640,25 @@ async function buildVoucherPayload(
   };
 }
 
+async function callerMaySend(db: Db, req: Request, documentId: string): Promise<boolean> {
+  if (isServiceRoleRequest(req)) return true;
+  try {
+    await requirePermission(db, callerEmailFromAuthHeader(req), FEATURE);
+  } catch {
+    return false;
+  }
+  const asCaller = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization")! } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data } = await asCaller
+    .from(TABLE.documents)
+    .select("id")
+    .eq("id", documentId)
+    .maybeSingle();
+  return !!data;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return jsonResponse({ error: "method not allowed" }, 405);
@@ -649,6 +672,9 @@ Deno.serve(async (req) => {
     const body = await req.json().catch(() => ({}));
     const documentId = body.document_id as string | undefined;
     if (!documentId) return jsonResponse({ error: "document_id is required" }, 400);
+    if (!(await callerMaySend(db, req, documentId))) {
+      return jsonResponse({ error: "you may not send this document to Lexware" }, 403);
+    }
 
     const doc = await claimDocument(db, documentId);
     if (!doc) {

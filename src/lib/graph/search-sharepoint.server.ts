@@ -1,4 +1,5 @@
 import { getGraphAccessToken, graphPost } from "./sharepoint-client.server";
+import { isPersonalSiteUrl } from "./sharepoint-guards";
 
 export interface SharePointSearchHit {
   id: string;
@@ -57,7 +58,7 @@ export async function searchSharePoint(queryText: string): Promise<SharePointSea
   const out: SharePointSearchHit[] = [];
   for (const hit of hits) {
     const r = hit.resource;
-    if (r?.name && r.webUrl) {
+    if (r?.name && r.webUrl && !isPersonalSiteUrl(r.webUrl)) {
       out.push({ id: hit.hitId, name: r.name, webUrl: r.webUrl });
     }
   }

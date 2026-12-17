@@ -33,23 +33,63 @@ export const advancePracticeDocumentAsStandIn = createServerFn({ method: "POST" 
     const db = supabaseAdmin as Db;
 
     if (data.step === "pay") {
+      // A rejected match is a status, not a soft delete, so it's the one worth excluding here.
       const { data: match, error: matchError } = await db
         .from(TABLE.documentTransactionMatches)
-        .select("id, transaction_id")
+        .select("id")
         .eq("document_id", practiceDocument.id)
-        .is("deleted_at", null)
+        .neq("status", "rejected")
         .maybeSingle();
       if (matchError) throw new AppError(matchError.message, 500, "DB_ERROR");
-      if (!match) throw new AppError("Practice bank match not found", 404, "NOT_FOUND");
-      const { error: confirmError } = await db
-        .from(TABLE.documentTransactionMatches)
-        .update({
-          status: "confirmed",
-          confirmed_by: "onboarding",
-          confirmed_at: new Date().toISOString(),
+
+      if (match) {
+        const { error: confirmError } = await db
+          .from(TABLE.documentTransactionMatches)
+          .update({
+            status: "confirmed",
+            confirmed_by: "onboarding",
+            confirmed_at: new Date().toISOString(),
+          })
+          .eq("id", match.id);
+        if (confirmError) throw new AppError(confirmError.message, 500, "DB_ERROR");
+        return { status: "paid" as const };
+      }
+
+      // Creates the real transaction+match pair so trg_sync_invoice_paid_from_matches does the work, instead of writing paid_at by hand.
+      const { data: fullDoc, error: docError } = await db
+        .from(TABLE.documents)
+        .select("id, amount_gross, company_id")
+        .eq("id", practiceDocument.id)
+        .single();
+      if (docError) throw new AppError(docError.message, 500, "DB_ERROR");
+
+      const { data: transaction, error: transactionError } = await db
+        .from(TABLE.bankTransactions)
+        .insert({
+          company_id: fullDoc.company_id,
+          amount: fullDoc.amount_gross,
+          direction: "outgoing",
+          booking_date: new Date().toISOString().slice(0, 10),
+          booking_text: "Onboarding practice: simulated Lexoffice payment confirmation",
+          matching_status: "matched",
+          is_demo: true,
+          demo_owner_user_id: practiceDocument.demo_owner_user_id,
         })
-        .eq("id", match.id);
-      if (confirmError) throw new AppError(confirmError.message, 500, "DB_ERROR");
+        .select("id")
+        .single();
+      if (transactionError) throw new AppError(transactionError.message, 500, "DB_ERROR");
+
+      const { error: newMatchError } = await db.from(TABLE.documentTransactionMatches).insert({
+        document_id: fullDoc.id,
+        transaction_id: transaction.id,
+        status: "confirmed",
+        amount_matched: fullDoc.amount_gross,
+        matched_by: "onboarding",
+        matched_at: new Date().toISOString(),
+        confirmed_by: "onboarding",
+        confirmed_at: new Date().toISOString(),
+      });
+      if (newMatchError) throw new AppError(newMatchError.message, 500, "DB_ERROR");
       return { status: "paid" as const };
     }
 

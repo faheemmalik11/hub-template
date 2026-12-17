@@ -41,6 +41,10 @@ function fillCondition(
 export interface PracticeRoleOptions {
   userRoles: string[];
   standInInstructions: Record<string, string>;
+  /** Step ids that stand in regardless of role, since the Hub itself already did the real action. */
+  forcedStandInStepIds?: Set<string>;
+  /** Keeps a stand-in step's own type and this condition instead of becoming an unconditional info step. */
+  standInCompletionOverrides?: Record<string, OnboardingCompletionCondition>;
 }
 
 export function resolvePracticeTask(
@@ -51,18 +55,23 @@ export function resolvePracticeTask(
   return {
     ...task,
     steps: task.steps.map((rawStep) => {
-      const step =
-        roleOptions &&
-        rawStep.role &&
+      const missingRole =
+        Boolean(rawStep.role) &&
         rawStep.role !== "preparer" &&
-        !roleOptions.userRoles.includes(rawStep.role) &&
-        roleOptions.standInInstructions[rawStep.id]
+        !roleOptions?.userRoles.includes(rawStep.role as string);
+      const forcedStandIn = roleOptions?.forcedStandInStepIds?.has(rawStep.id) ?? false;
+      const completionOverride = roleOptions?.standInCompletionOverrides?.[rawStep.id];
+      const step =
+        roleOptions && (missingRole || forcedStandIn) && roleOptions.standInInstructions[rawStep.id]
           ? {
               ...rawStep,
-              type: "info" as const,
               instruction: roleOptions.standInInstructions[rawStep.id],
-              completionCondition: null,
               helpText: undefined,
+              // The old "why this matters" describes the real action, which contradicts the stand-in text above it.
+              expectedOutcome: undefined,
+              ...(completionOverride
+                ? { completionCondition: completionOverride, requiresNextClick: true }
+                : { type: "info" as const, completionCondition: null }),
             }
           : rawStep;
       return {
@@ -95,12 +104,7 @@ export function resolvedStepPath(path: string | null | undefined): string | null
   return path;
 }
 
-// stepPath may be a pipe-separated list (same syntax as target/clickTarget) for a step whose
-// interaction legitimately spans more than one route -- e.g. "upload" lists the invoices page AND
-// its own /upload sub-route, since the dropzone the step targets lives on either one depending on
-// how the learner got there. A plain prefix match ("/incoming-invoices/upload".startsWith(
-// "/incoming-invoices")) would instead treat ANY deeper screen as the step's own page, which is
-// what let step 2 stay stuck on /upload instead of being sent back to the list.
+// stepPath may be a pipe-separated list, since a step's target can legitimately span more than one route.
 export function isOnStepPath(pathname: string, stepPath: string | null): boolean {
   return stepPath !== null && stepPath.split("|").includes(pathname);
 }

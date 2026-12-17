@@ -1,4 +1,4 @@
-import type { QueryColumnSpec, QueryColumnType } from "./types";
+import type { QueryColumnSpec, QueryColumnType, SearchFilter, SearchValue } from "./types";
 
 export class WhereClauseError extends Error {
   constructor(message: string) {
@@ -13,6 +13,16 @@ type TokenKind =
 interface Token {
   kind: TokenKind;
   value: string;
+}
+
+interface Parsed {
+  text: string;
+  filter: SearchFilter;
+}
+
+interface Literal {
+  text: string;
+  value: SearchValue;
 }
 
 const KEYWORDS = new Set([
@@ -148,31 +158,38 @@ class Parser {
     return this.position >= this.tokens.length;
   }
 
-  parseExpression(): string {
-    let result = this.parseTerm();
+  parseExpression(): Parsed {
+    let parsed = this.parseTerm();
+    let text = parsed.text;
+    const alternatives: SearchFilter[][] = [[parsed.filter]];
     for (;;) {
       const token = this.peek();
-      if (token?.kind === "keyword" && (token.value === "and" || token.value === "or")) {
-        this.next();
-        result = `${result} ${token.value} ${this.parseTerm()}`;
-        continue;
-      }
-      return result;
+      if (token?.kind !== "keyword" || (token.value !== "and" && token.value !== "or")) break;
+      this.next();
+      parsed = this.parseTerm();
+      text = `${text} ${token.value} ${parsed.text}`;
+      if (token.value === "or") alternatives.push([parsed.filter]);
+      else alternatives[alternatives.length - 1].push(parsed.filter);
     }
+    const groups: SearchFilter[] = alternatives.map((group) =>
+      group.length === 1 ? group[0] : { and: group },
+    );
+    return { text, filter: groups.length === 1 ? groups[0] : { or: groups } };
   }
 
-  private parseTerm(): string {
+  private parseTerm(): Parsed {
     const token = this.peek();
     if (token?.kind === "keyword" && token.value === "not") {
       this.next();
-      return `not ${this.parseTerm()}`;
+      const inner = this.parseTerm();
+      return { text: `not ${inner.text}`, filter: { not: inner.filter } };
     }
     if (token?.kind === "lparen") {
       this.next();
       const inner = this.parseExpression();
       const closing = this.next();
       if (closing.kind !== "rparen") throw new WhereClauseError("Expected closing parenthesis.");
-      return `(${inner})`;
+      return { text: `(${inner.text})`, filter: inner.filter };
     }
     return this.parseComparison();
   }
@@ -187,7 +204,7 @@ class Parser {
     return spec;
   }
 
-  private literal(type: QueryColumnType): string {
+  private literal(type: QueryColumnType): Literal {
     const token = this.next();
     if (type === "number") {
       if (token.kind !== "number") {
@@ -195,13 +212,13 @@ class Parser {
           `Expected a number for a numeric column, found "${token.value}".`,
         );
       }
-      return token.value;
+      return { text: token.value, value: Number(token.value) };
     }
     if (type === "date") {
       if (token.kind !== "string" || !DATE_PATTERN.test(token.value)) {
         throw new WhereClauseError(`Expected a 'YYYY-MM-DD' date literal, found "${token.value}".`);
       }
-      return quoteString(token.value);
+      return { text: quoteString(token.value), value: token.value };
     }
     if (type === "boolean") {
       if (token.kind !== "keyword" || (token.value !== "true" && token.value !== "false")) {
@@ -209,17 +226,17 @@ class Parser {
           `Expected true or false for a boolean column, found "${token.value}".`,
         );
       }
-      return token.value;
+      return { text: token.value, value: token.value === "true" };
     }
     if (token.kind !== "string") {
       throw new WhereClauseError(
         `Expected a quoted string for a text column, found "${token.value}".`,
       );
     }
-    return quoteString(token.value);
+    return { text: quoteString(token.value), value: token.value };
   }
 
-  private parseExtract(): string {
+  private parseExtract(): Parsed {
     this.next();
     const opening = this.next();
     if (opening.kind !== "lparen") throw new WhereClauseError('Expected "(" after extract.');
@@ -243,10 +260,18 @@ class Parser {
     if (value.kind !== "number" || !/^\d+$/.test(value.value)) {
       throw new WhereClauseError("extract() comparisons need a plain whole number.");
     }
-    return `extract(${part.value} from ${spec.name}) ${operatorToken.value} ${value.value}`;
+    return {
+      text: `extract(${part.value} from ${spec.name}) ${operatorToken.value} ${value.value}`,
+      filter: {
+        column: spec.name,
+        part: part.value as "month" | "year",
+        op: operatorToken.value as "=",
+        value: Number(value.value),
+      },
+    };
   }
 
-  private parseComparison(): string {
+  private parseComparison(): Parsed {
     const upcoming = this.peek();
     if (upcoming?.kind === "keyword" && upcoming.value === "extract") {
       return this.parseExtract();
@@ -265,7 +290,10 @@ class Parser {
       if (follower.kind !== "keyword" || follower.value !== "null") {
         throw new WhereClauseError('Expected NULL after "is".');
       }
-      return `${spec.name} is ${negated ? "not " : ""}null`;
+      return {
+        text: `${spec.name} is ${negated ? "not " : ""}null`,
+        filter: { column: spec.name, op: negated ? "not_null" : "is_null" },
+      };
     }
 
     let negated = false;
@@ -278,7 +306,7 @@ class Parser {
     if (operatorToken.kind === "keyword" && operatorToken.value === "in") {
       const opening = this.next();
       if (opening.kind !== "lparen") throw new WhereClauseError('Expected "(" after IN.');
-      const values: string[] = [];
+      const values: Literal[] = [];
       for (;;) {
         values.push(this.literal(spec.type));
         const separator = this.next();
@@ -286,7 +314,14 @@ class Parser {
         if (separator.kind === "rparen") break;
         throw new WhereClauseError("Expected ',' or ')' inside IN list.");
       }
-      return `${spec.name} ${negated ? "not " : ""}in (${values.join(", ")})`;
+      return {
+        text: `${spec.name} ${negated ? "not " : ""}in (${values.map((entry) => entry.text).join(", ")})`,
+        filter: {
+          column: spec.name,
+          op: negated ? "not_in" : "in",
+          values: values.map((entry) => entry.value),
+        },
+      };
     }
 
     if (operatorToken.kind === "keyword" && operatorToken.value === "between") {
@@ -299,7 +334,10 @@ class Parser {
       const lower = this.literal(spec.type);
       this.expectKeyword("and");
       const upper = this.literal(spec.type);
-      return `${spec.name} between ${lower} and ${upper}`;
+      return {
+        text: `${spec.name} between ${lower.text} and ${upper.text}`,
+        filter: { column: spec.name, op: "between", values: [lower.value, upper.value] },
+      };
     }
 
     if (
@@ -313,7 +351,10 @@ class Parser {
       if (pattern.kind !== "string") {
         throw new WhereClauseError("Expected a quoted pattern after ILIKE.");
       }
-      return `${spec.name} ${negated ? "not " : ""}ilike ${quoteString(pattern.value)}`;
+      return {
+        text: `${spec.name} ${negated ? "not " : ""}ilike ${quoteString(pattern.value)}`,
+        filter: { column: spec.name, op: negated ? "not_ilike" : "ilike", value: pattern.value },
+      };
     }
 
     if (negated) throw new WhereClauseError(`Unexpected "not" before "${operatorToken.value}".`);
@@ -329,21 +370,25 @@ class Parser {
         `Only =, <> and ILIKE are allowed on text column "${spec.name}"; ranges need a number or date column.`,
       );
     }
-    return `${spec.name} ${operatorToken.value} ${this.literal(spec.type)}`;
+    const literal = this.literal(spec.type);
+    return {
+      text: `${spec.name} ${operatorToken.value} ${literal.text}`,
+      filter: { column: spec.name, op: operatorToken.value as "=", value: literal.value },
+    };
   }
 }
 
-export function validateWhereClause(
+export function parseWhereClause(
   rawClause: string,
   columns: QueryColumnSpec[],
   maxConditions = 12,
-): string {
+): Parsed {
   const trimmed = rawClause.trim().replace(/;+\s*$/, "");
   if (!trimmed) throw new WhereClauseError("WHERE clause is empty.");
   if (trimmed.length > 2000) throw new WhereClauseError("WHERE clause is too long.");
   const catalog = new Map(columns.map((column) => [column.name.toLowerCase(), column]));
   const parser = new Parser(tokenize(trimmed), catalog);
-  const normalized = parser.parseExpression();
+  const parsed = parser.parseExpression();
   if (!parser.atEnd()) {
     throw new WhereClauseError("Unexpected trailing content after the WHERE clause.");
   }
@@ -353,5 +398,13 @@ export function validateWhereClause(
   if (parser.comparisonCount > maxConditions) {
     throw new WhereClauseError(`WHERE clause has more than ${maxConditions} conditions.`);
   }
-  return normalized;
+  return parsed;
+}
+
+export function validateWhereClause(
+  rawClause: string,
+  columns: QueryColumnSpec[],
+  maxConditions = 12,
+): string {
+  return parseWhereClause(rawClause, columns, maxConditions).text;
 }

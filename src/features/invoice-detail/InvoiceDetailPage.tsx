@@ -511,6 +511,17 @@ const TAB_TOUR_ID: Record<(typeof TAB_ITEMS)[number]["value"], string> = {
  */
 const OVERHEAD = "__overhead";
 
+// Onboarding practice step id -> the workflow stage it represents, for replaying
+// document_status_changed against whichever of these three steps is the current one.
+const WORKFLOW_STATUS_CHANGED_REPLAY: Record<
+  string,
+  { status: (typeof WORKFLOW_ORDER)[number]; actionId: string }
+> = {
+  "send-for-review": { status: "in_review", actionId: "send_for_review" },
+  approve: { status: "approved_first", actionId: "approve" },
+  "final-approve": { status: "approved_final", actionId: "final_approve" },
+};
+
 function diffChanges(
   form: FormState,
   b: Document,
@@ -560,11 +571,8 @@ function DocumentDetail({ doc }: { doc: Document }) {
   const assignsProperties = useFeature(PERMISSIONS.documentsPropertyAssignment);
   const lexofficeDocumentSyncOn = useFeature(PERMISSIONS.lexofficeDocumentSync);
   const filingSuccessQ = useFilingSuccess(doc.id);
-  // Whichever external bookkeeping system owns payment tracking and the tax-firm handover for
-  // this tenant today (only Lexware so far) — add it here with `||`, every check below reads
-  // this, none of them read a specific integration's flag directly.
-  // A demo document never reaches Lexware regardless of the tenant's own sync setting.
-  const paymentsHandledExternally = lexofficeDocumentSyncOn && !doc.is_demo;
+  // A practice document reflects the tenant's real sync setting too; the sync call itself is guarded by doc.is_demo elsewhere.
+  const paymentsHandledExternally = lexofficeDocumentSyncOn;
   const requireCompanyBeforeFinalApprove =
     useApprovalSettings().data?.requireCompanyBeforeFinalApprove ?? false;
   const propertiesQ = useProperties();
@@ -584,7 +592,36 @@ function DocumentDetail({ doc }: { doc: Document }) {
     emitOnboardingEvent({ type: "document_opened", recordId: doc.id });
   });
   useEffect(() => emitDocumentOpenedOnMount.current(), []);
-  const { activeTaskId: activePracticeTaskId } = useOnboardingPractice();
+  // Replays the record's own current fields as a document_updated event, same as document_opened above.
+  const emitDocumentStateOnMount = useRef(() => {
+    emitOnboardingEvent({
+      type: "document_updated",
+      recordId: doc.id,
+      data: documentUpdatedEventData(doc, {
+        amount_net: doc.amount_net,
+        vat_amount: doc.vat_amount,
+        amount_gross: doc.amount_gross,
+        company_code: doc.company_code,
+        property_code: doc.property_code,
+      }),
+    });
+  });
+  useEffect(() => emitDocumentStateOnMount.current(), []);
+  const { activeTaskId: activePracticeTaskId, currentStepId } = useOnboardingPractice();
+  // Keyed off currentStepId so the bus's one remembered event matches whichever step is current, not a fixed burst.
+  useEffect(() => {
+    const stage = currentStepId ? WORKFLOW_STATUS_CHANGED_REPLAY[currentStepId] : undefined;
+    if (!stage) return;
+    const reachedRank = WORKFLOW_ORDER.indexOf(
+      (doc.workflow_status ?? "received") as (typeof WORKFLOW_ORDER)[number],
+    );
+    if (reachedRank < WORKFLOW_ORDER.indexOf(stage.status)) return;
+    emitOnboardingEvent({
+      type: "document_status_changed",
+      recordId: doc.id,
+      data: { actionId: stage.actionId },
+    });
+  }, [currentStepId, doc.id, doc.workflow_status, emitOnboardingEvent]);
   const { appUserId } = useAuth();
   const { demoCompanyCode, demoPropertyCode } = demoCompanyAndPropertyCodes(appUserId);
   const practiceGrossAmountNeedsFix =
@@ -843,8 +880,15 @@ function DocumentDetail({ doc }: { doc: Document }) {
     }
     setActiveTab(v);
     setEditSection(null);
-    emitOnboardingEvent({ type: "document_tab_opened", recordId: doc.id, data: { tab: v } });
   };
+  // Fires on the active tab itself, not inside handleTabChange, so a tab already open from the URL on load also counts.
+  useEffect(() => {
+    emitOnboardingEvent({
+      type: "document_tab_opened",
+      recordId: doc.id,
+      data: { tab: activeTab },
+    });
+  }, [activeTab, doc.id, emitOnboardingEvent]);
 
   // Any section currently in edit disables the other sections' edit buttons (one at a time).
   // Start editing a section from the latest beleg, so edits never build on stale form state.
@@ -4489,92 +4533,104 @@ function DocumentDetail({ doc }: { doc: Document }) {
 
             {/* Tab: Zahlung & Abgleich — manual paid status + BANKSapi reconciliation */}
             <TabsContent value="zahlung" className="mt-4 space-y-6">
-              <Section
-                title={t("documents.detail.section.zahlungsstatus")}
-                editable
-                editDisabled={!canEdit("zahlungsstatus")}
-                isEditing={isEdit("zahlungsstatus")}
-                saving={updateDocument.isPending}
-                onEdit={() => startEdit("zahlungsstatus")}
-                onCancel={cancel}
-                onSave={save}
-              >
-                {/* The three payment axes -- paid, reconciled, handed to DATEV. This used to be a
+              <div data-tour="invoice-detail-payment-status">
+                <Section
+                  title={t("documents.detail.section.zahlungsstatus")}
+                  editable
+                  editDisabled={!canEdit("zahlungsstatus")}
+                  isEditing={isEdit("zahlungsstatus")}
+                  saving={updateDocument.isPending}
+                  onEdit={() => startEdit("zahlungsstatus")}
+                  onCancel={cancel}
+                  onSave={save}
+                >
+                  {/* The three payment axes -- paid, reconciled, handed to DATEV. This used to be a
                     card standing above the tabs, on every tab, saying the same thing the header
                     already says with its Abgleich badge. It belongs where the payment is actually
                     worked on, next to the controls that change it. */}
-                <ul className="mb-3 space-y-1 text-base text-muted-foreground">
-                  {paymentReasonIds.map((g) => (
-                    <li key={g} className="flex items-start gap-2">
-                      <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
-                      {t(`documents.detail.zahlung.grund.${g}`)}
-                    </li>
-                  ))}
-                </ul>
-                {/* Also editable from Details -> Weitere Angaben, but a payment-focused person
+                  <ul className="mb-3 space-y-1 text-base text-muted-foreground">
+                    {paymentReasonIds.map((g) => (
+                      <li key={g} className="flex items-start gap-2">
+                        <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-muted-foreground/50" />
+                        {t(`documents.detail.zahlung.grund.${g}`)}
+                      </li>
+                    ))}
+                  </ul>
+                  {/* Also editable from Details -> Weitere Angaben, but a payment-focused person
                     looks for the payment method here, on the payment tab, not buried in a generic
                     catch-all section. */}
-                <div className="mb-3 max-w-xs">
-                  <Field
-                    edit={isEdit("zahlungsstatus")}
-                    label={t("documents.detail.field.zahlungsart")}
-                    value={doc.payment_method}
-                    formValue={form.payment_method}
-                    onChange={(v) => set("payment_method", v)}
-                  />
-                </div>
-                <div className="rounded-lg bg-muted/40 px-3 py-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-base text-muted-foreground">
-                      {t("documents.detail.workflow.bezahltManuell")}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      {doc.paid_at && (
-                        <span className="text-sm text-muted-foreground">
-                          {formatDateTime(doc.paid_at)}
-                        </span>
-                      )}
-                      {/* Confirmed, not applied on the flip: a manual paid mark is the one
+                  <div className="mb-3 max-w-xs">
+                    <Field
+                      edit={isEdit("zahlungsstatus")}
+                      label={t("documents.detail.field.zahlungsart")}
+                      value={doc.payment_method}
+                      formValue={form.payment_method}
+                      onChange={(v) => set("payment_method", v)}
+                    />
+                  </div>
+                  <div className="rounded-lg bg-muted/40 px-3 py-2">
+                    <div className="flex items-center justify-between">
+                      <span className="text-base text-muted-foreground">
+                        {t(
+                          `documents.detail.workflow.bezahltStatus.${doc.paid_source ?? "manual"}.title`,
+                          { defaultValue: t("documents.detail.workflow.bezahltManuell") },
+                        )}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {doc.paid_at && (
+                          <span className="text-sm text-muted-foreground">
+                            {formatDateTime(doc.paid_at)}
+                          </span>
+                        )}
+                        {/* Confirmed, not applied on the flip: a manual paid mark is the one
                           payment state the bank reconciliation will never correct on its own
                           (updateBeleg writes paid_source: "manual", which migration 0024's trigger
                           deliberately leaves alone), so a mis-click here quietly makes an unpaid
                           invoice look settled. */}
-                      {/* ONLY UNTIL IT IS PAID. Turning this back off used to walk the workflow
+                        {/* ONLY UNTIL IT IS PAID. Turning this back off used to walk the workflow
                           from "Bezahlt" to "In Prüfung" as a side effect of a switch, with nothing
                           asked and nothing recorded beyond a status line. Undoing a payment is a
                           decision that has to say why and that releases the bank transactions
                           linked to the invoice, so it now lives on the workflow bar, where it is
                           confirmed, explained and written into the history. */}
-                      {!doc.paid_at &&
-                        ((
-                          !canAlsPerson(PERMISSIONS.paymentsWrite)
-                            ? t("documents.detail.zahlung.keineZahlBerechtigung")
-                            : null
-                        ) ? (
-                          <Tooltip>
-                            <TooltipTrigger asChild>
-                              {/* A disabled control does not reliably fire hover events, so the
+                        {!doc.paid_at &&
+                          ((
+                            !canAlsPerson(PERMISSIONS.paymentsWrite)
+                              ? t("documents.detail.zahlung.keineZahlBerechtigung")
+                              : null
+                          ) ? (
+                            <Tooltip>
+                              <TooltipTrigger asChild>
+                                {/* A disabled control does not reliably fire hover events, so the
                                   reason needs a focusable host. Same wrapper as "Jetzt bezahlen". */}
-                              <span tabIndex={0} className="inline-block">
-                                <Switch checked={false} disabled className="pointer-events-none" />
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {!canAlsPerson(PERMISSIONS.paymentsWrite)
-                                ? t("documents.detail.zahlung.keineZahlBerechtigung")
-                                : null}
-                            </TooltipContent>
-                          </Tooltip>
-                        ) : (
-                          <Switch checked={false} onCheckedChange={(c) => setPaidDialog(c)} />
-                        ))}
+                                <span tabIndex={0} className="inline-block">
+                                  <Switch
+                                    checked={false}
+                                    disabled
+                                    className="pointer-events-none"
+                                  />
+                                </span>
+                              </TooltipTrigger>
+                              <TooltipContent>
+                                {!canAlsPerson(PERMISSIONS.paymentsWrite)
+                                  ? t("documents.detail.zahlung.keineZahlBerechtigung")
+                                  : null}
+                              </TooltipContent>
+                            </Tooltip>
+                          ) : (
+                            <Switch checked={false} onCheckedChange={(c) => setPaidDialog(c)} />
+                          ))}
+                      </div>
                     </div>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {t(
+                        `documents.detail.workflow.bezahltStatus.${doc.paid_source ?? "manual"}.hint`,
+                        { defaultValue: t("documents.detail.workflow.bezahltManuellHint") },
+                      )}
+                    </p>
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    {t("documents.detail.workflow.bezahltManuellHint")}
-                  </p>
-                </div>
-              </Section>
+                </Section>
+              </div>
 
               {/* Sibling of the switch, controlled: what is being confirmed depends on the
                   direction, so both texts live in one dialog keyed on `bezahltDialog`. */}

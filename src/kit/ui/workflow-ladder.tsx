@@ -249,6 +249,7 @@ function StepCircle({
             disabled={disabled}
             onClick={interaction.onSelect}
             aria-label={`${label}: ${interaction.hint}`}
+            data-tour={`workflow-step-${step.id}`}
             className={cn(
               CIRCLE,
               HIT_AREA,
@@ -275,6 +276,7 @@ function StepCircle({
           <LinkComponent
             to={interaction.to}
             aria-label={`${label}: ${interaction.linkLabel}`}
+            data-tour={`workflow-step-${step.id}`}
             className={cn(
               CIRCLE,
               HIT_AREA,
@@ -303,6 +305,7 @@ function StepCircle({
             tabIndex={0}
             role="note"
             aria-label={`${label}: ${interaction.reason}`}
+            data-tour={`workflow-step-${step.id}`}
             className={cn(
               CIRCLE,
               HIT_AREA,
@@ -321,6 +324,7 @@ function StepCircle({
 
   return (
     <span
+      data-tour={`workflow-step-${step.id}`}
       className={cn(
         CIRCLE,
         "cursor-default",

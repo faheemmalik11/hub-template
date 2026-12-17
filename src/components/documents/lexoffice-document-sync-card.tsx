@@ -83,6 +83,7 @@ export function LexofficeErrorCell({
   doc: { id: string; lexoffice_sync_error?: string | null };
 }) {
   const { t } = useTranslation();
+  const canSync = useFeature(PERMISSIONS.lexofficeDocumentSync);
   const retry = useRetryLexofficeDocumentPush(doc.id);
 
   if (!doc.lexoffice_sync_error) return null;
@@ -97,25 +98,29 @@ export function LexofficeErrorCell({
         <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
           {doc.lexoffice_sync_error}
         </p>
-        <Button
-          variant="outline"
-          size="sm"
-          className="mt-2 h-7 gap-1.5 px-2 text-xs shadow-none"
-          disabled={retry.isPending}
-          onClick={(event) => {
-            event.stopPropagation();
-            retry.mutate(undefined, {
-              onSuccess: () => toast.success(t("documents.detail.lexoffice.retrySuccess")),
-              onError: (error) =>
-                toast.error(t("documents.detail.lexoffice.retryFailed", { error: error.message })),
-            });
-          }}
-        >
-          {retry.isPending && <Loader2 className="size-3 animate-spin" />}
-          {retry.isPending
-            ? t("documents.detail.lexoffice.retrying")
-            : t("documents.detail.lexoffice.retry")}
-        </Button>
+        {canSync && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="mt-2 h-7 gap-1.5 px-2 text-xs shadow-none"
+            disabled={retry.isPending}
+            onClick={(event) => {
+              event.stopPropagation();
+              retry.mutate(undefined, {
+                onSuccess: () => toast.success(t("documents.detail.lexoffice.retrySuccess")),
+                onError: (error) =>
+                  toast.error(
+                    t("documents.detail.lexoffice.retryFailed", { error: error.message }),
+                  ),
+              });
+            }}
+          >
+            {retry.isPending && <Loader2 className="size-3 animate-spin" />}
+            {retry.isPending
+              ? t("documents.detail.lexoffice.retrying")
+              : t("documents.detail.lexoffice.retry")}
+          </Button>
+        )}
       </div>
     </div>
   );

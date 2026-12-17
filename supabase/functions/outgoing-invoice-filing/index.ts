@@ -1,6 +1,6 @@
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
-import { callerEmailFromAuthHeader } from "../_shared/payment-auth.ts";
+import { callerEmailFromAuthHeader, isServiceRoleRequest } from "../_shared/payment-auth.ts";
 import { requirePermission } from "../_shared/permission.ts";
 import { TABLE } from "../_shared/tables.ts";
 import { featureIsLive, staleClaimFilter } from "../_shared/lexoffice-client.ts";
@@ -179,9 +179,8 @@ Deno.serve(async (req) => {
     if (!(await featureIsLive(db, PERMISSION))) {
       return jsonResponse({ skipped: "feature not live" });
     }
-    const callerEmail = callerEmailFromAuthHeader(req);
-    if (callerEmail) {
-      await requirePermission(db, callerEmail, PERMISSION);
+    if (!isServiceRoleRequest(req)) {
+      await requirePermission(db, callerEmailFromAuthHeader(req), PERMISSION);
     }
 
     const body = await req.json().catch(() => ({}));
