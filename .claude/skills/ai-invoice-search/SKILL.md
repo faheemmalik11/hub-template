@@ -1,6 +1,6 @@
 ---
 name: ai-invoice-search
-description: The AI search box on the incoming-invoices screen — a question in German or English becomes a validated WHERE clause, never raw SQL from a model. Load this before touching the prompt, the intent classifier, the where-clause validator, or any invoices_search_* RPC, and before adding a column you expect the search to filter on.
+description: The AI search box on the incoming-invoices screen — a question in German or English becomes a validated filter; no SQL text ever reaches the database. Load this before touching the prompt, the intent classifier, the where-clause validator, or any invoices_filter_* RPC, and before adding a column you expect the search to filter on.
 ---
 
 # AI invoice search
@@ -18,7 +18,7 @@ screen. **No model output ever reaches the database unparsed.**
 | Server function | `src/lib/api/invoice-intent.functions.ts` — `searchInvoicesByQuestion` |
 | Prompt and column catalogue | `src/lib/api/invoice-intent-config.ts` |
 | Classify, generate, validate | `src/kit/lib/ai-search-sql/` |
-| Rows, totals, ranking | `invoices_search_ids`, `invoices_search_totals`, `invoices_search_breakdown` |
+| Rows, totals, ranking | `invoices_filter_ids`, `invoices_filter_totals`, `invoices_filter_breakdown` |
 
 Four intents come back from the classifier: `search_invoices` lists, `total_amount` sums,
 `count_invoices` counts, `rank_breakdown` groups. `off_topic` short-circuits before the model is
@@ -62,8 +62,10 @@ asked for a clause at all.
 
 `validateWhereClause` (`src/kit/lib/ai-search-sql/where-parser.ts`) is the boundary. It rejects an
 unknown column, a second statement, a comment, a subquery, a condition on no column, an empty
-clause, and more than 12 conditions. `invoices_search_ids` refuses `;`, `--` and `/*` again on its
-own side. Both layers stay.
+clause, and more than 12 conditions. It is not the security boundary, because a caller can reach the
+database without it. The functions take the parsed filter as JSON, and `search_filter_sql` builds the
+SQL from real columns of `v_documents_search`, fixed operators and quoted values. Never add a
+function that accepts SQL text.
 
 ## Proving it still works
 

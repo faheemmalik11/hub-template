@@ -7,8 +7,9 @@ import type {
   IntentEntities,
   QueryColumnSpec,
   QueryScopeSpec,
+  SearchFilter,
 } from "./types";
-import { validateWhereClause, WhereClauseError } from "./where-parser.ts";
+import { parseWhereClause, WhereClauseError } from "./where-parser.ts";
 
 export interface SqlGenerationConfig extends IntentClassifierConfig {
   columns: QueryColumnSpec[];
@@ -27,6 +28,7 @@ export interface SqlGenerationConfig extends IntentClassifierConfig {
 export interface SqlPreview {
   classification: IntentClassification;
   whereClause: string | null;
+  filter: SearchFilter | null;
   rejectedWhereClause: string | null;
   unsupportedAspects: string[];
   extraClauseDescription: string | null;
@@ -275,6 +277,7 @@ export async function generateWhereClause(
   query: string,
 ): Promise<{
   whereClause: string | null;
+  filter: SearchFilter | null;
   rejectedWhereClause: string | null;
   unsupportedAspects: string[];
   extraClauseDescription: string | null;
@@ -375,6 +378,7 @@ export async function generateWhereClause(
     if (parts.length === 0) {
       return {
         whereClause: null,
+        filter: null,
         rejectedWhereClause: null,
         unsupportedAspects: finalAspects,
         extraClauseDescription: null,
@@ -382,9 +386,10 @@ export async function generateWhereClause(
     }
     const combined = parts.length === 1 ? parts[0] : parts.map((part) => `(${part})`).join(" and ");
     try {
-      const normalized = validateWhereClause(combined, config.columns, config.maxConditions);
+      const parsed = parseWhereClause(combined, config.columns, config.maxConditions);
       return {
-        whereClause: normalized,
+        whereClause: parsed.text,
+        filter: parsed.filter,
         rejectedWhereClause: null,
         unsupportedAspects: finalAspects,
         extraClauseDescription,
@@ -397,6 +402,7 @@ export async function generateWhereClause(
   }
   return {
     whereClause: null,
+    filter: null,
     rejectedWhereClause: rejected,
     unsupportedAspects: ["the filter condition could not be safely validated"],
     extraClauseDescription: null,
@@ -452,6 +458,7 @@ export async function generateSqlPreview(
     return {
       classification,
       whereClause: null,
+      filter: null,
       rejectedWhereClause: null,
       unsupportedAspects: [],
       extraClauseDescription: null,
@@ -462,6 +469,7 @@ export async function generateSqlPreview(
   return {
     classification,
     whereClause: generated.whereClause,
+    filter: generated.filter,
     rejectedWhereClause: generated.rejectedWhereClause,
     unsupportedAspects: generated.unsupportedAspects,
     extraClauseDescription: generated.extraClauseDescription,

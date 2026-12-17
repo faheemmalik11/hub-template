@@ -2,6 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AppError } from "./errors";
+import { requireAnyPermission } from "./caller-permission";
+import { PERMISSIONS } from "@/config/permissions";
 import {
   resolveSharePointSite,
   listSharePointSites,
@@ -11,6 +13,13 @@ import {
 import { searchSharePoint, type SharePointSearchHit } from "@/lib/graph/search-sharepoint.server";
 import type { FolderOption } from "@/lib/inbox/folder-option";
 import { errorText } from "@/lib/data/format";
+
+const SEARCH_RIGHTS = [PERMISSIONS.sourcesSharepoint];
+const FOLDER_PICKER_RIGHTS = [
+  PERMISSIONS.sourcesSharepoint,
+  PERMISSIONS.sourcesFilingDestination,
+  PERMISSIONS.outgoingInvoicesSharepointFiling,
+];
 
 async function callProvider<T>(fn: () => Promise<T>, code: string): Promise<T> {
   try {
@@ -30,7 +39,8 @@ const SITE_RESOLVE_CODES: Record<string, string> = {
 export const findSharePointSite = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((address: string) => address)
-  .handler(async ({ data: address }): Promise<SharePointSite> => {
+  .handler(async ({ data: address, context }): Promise<SharePointSite> => {
+    await requireAnyPermission(context.claims, FOLDER_PICKER_RIGHTS);
     try {
       return await resolveSharePointSite(address);
     } catch (e) {
@@ -43,20 +53,23 @@ export const findSharePointSite = createServerFn({ method: "GET" })
 
 export const getSharePointSites = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async (): Promise<SharePointSite[]> =>
-    callProvider(listSharePointSites, "GRAPH_API_ERROR"),
-  );
+  .handler(async ({ context }): Promise<SharePointSite[]> => {
+    await requireAnyPermission(context.claims, SEARCH_RIGHTS);
+    return callProvider(listSharePointSites, "GRAPH_API_ERROR");
+  });
 
 export const getSharePointFolders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((siteId: string) => siteId)
-  .handler(async ({ data: siteId }): Promise<FolderOption[]> =>
-    callProvider(() => listSharePointFolders(siteId), "GRAPH_API_ERROR"),
-  );
+  .handler(async ({ data: siteId, context }): Promise<FolderOption[]> => {
+    await requireAnyPermission(context.claims, FOLDER_PICKER_RIGHTS);
+    return callProvider(() => listSharePointFolders(siteId), "GRAPH_API_ERROR");
+  });
 
 export const searchSharePointDocuments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .validator((queryText: string) => queryText)
-  .handler(async ({ data: queryText }): Promise<SharePointSearchHit[]> =>
-    callProvider(() => searchSharePoint(queryText), "GRAPH_API_ERROR"),
-  );
+  .handler(async ({ data: queryText, context }): Promise<SharePointSearchHit[]> => {
+    await requireAnyPermission(context.claims, SEARCH_RIGHTS);
+    return callProvider(() => searchSharePoint(queryText), "GRAPH_API_ERROR");
+  });

@@ -25,3 +25,6 @@ verify_jwt = false
 # this Hub's own, and never trusts the payload for data.
 [functions.lexoffice-webhook]
 verify_jwt = false
+
+[functions.outgoing-invoice-filing]
+verify_jwt = true

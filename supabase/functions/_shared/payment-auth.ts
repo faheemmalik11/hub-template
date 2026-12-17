@@ -13,13 +13,21 @@ type Db = any;
 // endpoints) -- decoding the payload here to read the `email` claim is the same trust boundary
 // Postgres's own auth.jwt()->>'email' relies on inside has_company_access()/current_role_name().
 export function callerEmailFromAuthHeader(req: Request): string | null {
+  return callerClaim(req, "email");
+}
+
+export function isServiceRoleRequest(req: Request): boolean {
+  return callerClaim(req, "role") === "service_role";
+}
+
+function callerClaim(req: Request, claim: string): string | null {
   const header = req.headers.get("Authorization") ?? "";
   const token = header.replace(/^Bearer\s+/i, "").trim();
   const payload = token.split(".")[1];
   if (!payload) return null;
   try {
     const json = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
-    return typeof json.email === "string" ? json.email : null;
+    return typeof json[claim] === "string" ? json[claim] : null;
   } catch {
     return null;
   }

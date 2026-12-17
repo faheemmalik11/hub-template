@@ -1,5 +1,6 @@
 import type { FolderOption } from "@/lib/inbox/folder-option";
 import { getGraphAccessToken, graphGet } from "./sharepoint-client.server";
+import { hasDotSegment, isPersonalSiteUrl, isSharedSiteId } from "./sharepoint-guards";
 
 export interface SharePointSite {
   id: string;
@@ -55,6 +56,7 @@ export async function resolveSharePointSite(address: string): Promise<SharePoint
   if (!trimmed) throw new Error("site-address-empty");
 
   const withoutScheme = trimmed.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
+  if (hasDotSegment(withoutScheme)) throw new Error("site-not-found");
   const slash = withoutScheme.indexOf("/");
   const hostname = slash === -1 ? withoutScheme : withoutScheme.slice(0, slash);
   const serverRelativePath = slash === -1 ? "" : withoutScheme.slice(slash + 1);
@@ -79,6 +81,7 @@ export async function resolveSharePointSite(address: string): Promise<SharePoint
   if (!response.ok) throw new Error("site-resolve-failed");
 
   const site = (await response.json()) as GraphSite;
+  if (isPersonalSiteUrl(site.webUrl ?? "")) throw new Error("site-not-found");
   return {
     id: site.id,
     name: site.displayName || site.name || site.webUrl || site.id,
@@ -101,6 +104,7 @@ async function listDrives(siteId: string, token: string) {
 export async function listSharePointFolders(siteId: string): Promise<FolderOption[]> {
   const site = siteId.trim();
   if (!site) throw new Error("SITE_NOT_CHOSEN");
+  if (!isSharedSiteId(site)) throw new Error("SITE_NOT_FOUND");
   const token = await getGraphAccessToken();
   const drives = await listDrives(site, token);
 

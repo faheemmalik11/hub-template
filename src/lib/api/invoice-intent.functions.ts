@@ -108,8 +108,8 @@ export const searchInvoicesByQuestion = createServerFn({ method: "POST" })
       await record(null);
       return { preview, ids: null, totals: null, breakdown: null };
     }
-    const { data: idRows, error } = await db.rpc("invoices_search_ids", {
-      p_where: preview.whereClause,
+    const { data: idRows, error } = await db.rpc("invoices_filter_ids", {
+      p_filter: preview.filter,
       p_archived: preview.classification.entities.archived,
     });
     if (error) throw new AppError(String(error.message ?? error), 500, "DB_ERROR");
@@ -121,8 +121,8 @@ export const searchInvoicesByQuestion = createServerFn({ method: "POST" })
       preview.classification.intent === "count_invoices";
     let totals: InvoiceSearchTotals | null = null;
     if (questionAsksForATotal) {
-      const { data: totalRows, error: totalsError } = await db.rpc("invoices_search_totals", {
-        p_where: preview.whereClause,
+      const { data: totalRows, error: totalsError } = await db.rpc("invoices_filter_totals", {
+        p_filter: preview.filter,
         p_archived: preview.classification.entities.archived,
       });
       if (totalsError)
@@ -139,8 +139,8 @@ export const searchInvoicesByQuestion = createServerFn({ method: "POST" })
     }
     let breakdown: InvoiceSearchGroup[] | null = null;
     if (preview.classification.intent === "rank_breakdown") {
-      const { data: groupRows, error: groupError } = await db.rpc("invoices_search_breakdown", {
-        p_where: preview.whereClause,
+      const { data: groupRows, error: groupError } = await db.rpc("invoices_filter_breakdown", {
+        p_filter: preview.filter,
         p_archived: preview.classification.entities.archived,
         p_group_by: preview.classification.entities.groupBy ?? "issuer",
       });

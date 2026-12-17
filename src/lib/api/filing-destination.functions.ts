@@ -4,6 +4,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireAnyPermission } from "./caller-permission";
+import { PERMISSIONS } from "@/config/permissions";
 import { AppError } from "./errors";
 import { TABLE } from "@/config/tables";
 import { channelCredential, TENANT_KEY_ENV } from "@/lib/inbox/channel-credentials.server";
@@ -41,6 +43,7 @@ export const copyGraphCredentialsForFiling = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(InputSchema)
   .handler(async ({ data, context }) => {
+    await requireAnyPermission(context.claims, [PERMISSIONS.sourcesFilingDestination]);
     if (await hasOwnGraphCredentials(data.targetChannelKey)) return { copied: false };
 
     const tenantKey = process.env[TENANT_KEY_ENV];
