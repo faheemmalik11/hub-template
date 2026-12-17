@@ -95,9 +95,17 @@ export function resolvedStepPath(path: string | null | undefined): string | null
   return path;
 }
 
-// A prefix match ("/incoming-invoices/upload".startsWith("/incoming-invoices")) would wrongly
-// treat a different screen as the step's own page, since every resolved step path here is a
-// route in its own right, never the ancestor of a deeper one a step also targets.
+// stepPath may be a pipe-separated list (same syntax as target/clickTarget) for a step whose
+// interaction legitimately spans more than one route -- e.g. "upload" lists the invoices page AND
+// its own /upload sub-route, since the dropzone the step targets lives on either one depending on
+// how the learner got there. A plain prefix match ("/incoming-invoices/upload".startsWith(
+// "/incoming-invoices")) would instead treat ANY deeper screen as the step's own page, which is
+// what let step 2 stay stuck on /upload instead of being sent back to the list.
 export function isOnStepPath(pathname: string, stepPath: string | null): boolean {
-  return stepPath !== null && pathname === stepPath;
+  return stepPath !== null && stepPath.split("|").includes(pathname);
+}
+
+// The first listed alternative is the one navigated to when the learner isn't on any of them.
+export function primaryStepPath(stepPath: string | null): string | null {
+  return stepPath === null ? null : stepPath.split("|")[0];
 }

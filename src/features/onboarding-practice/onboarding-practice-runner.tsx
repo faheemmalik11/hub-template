@@ -30,6 +30,7 @@ import {
 import {
   isOnStepPath,
   practiceUserRoles,
+  primaryStepPath,
   resolvePracticeTask,
   resolvedStepPath,
 } from "@/kit/onboarding/resolve-practice-task";
@@ -415,7 +416,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     if (firstArrival && !pathname.startsWith("/onboarding-tour")) return;
     // Navigating here with no `search` would strip `?tab=…` and reset the page's active tab.
     if (isOnStepPath(pathname, currentStepPath)) return;
-    void navigate({ to: currentStepPath } as never);
+    void navigate({ to: primaryStepPath(currentStepPath) } as never);
   }, [runner.currentStepIndex, currentStepPath, navigate, pathname]);
 
   useEffect(() => {
