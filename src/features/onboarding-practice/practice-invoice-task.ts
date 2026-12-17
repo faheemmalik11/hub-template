@@ -158,7 +158,7 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         instruction: t("onboarding.practice.approveInstruction"),
         expectedOutcome: t("onboarding.practice.approveOutcome"),
         target: "invoice-detail-header",
-        clickTarget: "workflow-step-approved_final",
+        clickTarget: "workflow-step-approved_first",
         path: INVOICE_DETAIL_PATH,
         pageLabel: pageInvoice,
         completionCondition: {

@@ -2,7 +2,7 @@ import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Field } from "@/components/ui/feld";
 import { Label } from "@/components/ui/label";
-import { useEmployees } from "@/data";
+import { useCommissionDealAssignees } from "@/data";
 import { COMMISSION_DEAL_PRACTICE_TASK_ID } from "@/features/onboarding-practice/commission-deal-practice-task";
 import { useOnboardingPractice } from "@/kit/onboarding/practice-context";
 import { Trans, useTranslation } from "@/lib/i18n";
@@ -113,11 +113,11 @@ function BrokerFields({
   const { t } = useTranslation();
   const { activeTaskId } = useOnboardingPractice();
   const isPracticeDeal = activeTaskId === COMMISSION_DEAL_PRACTICE_TASK_ID;
-  const employeesQ = useEmployees({ includeDemo: isPracticeDeal });
-  const options: ComboboxOption[] = (employeesQ.data ?? [])
-    .filter((employee) => employee.is_active)
-    .filter((employee) => employee.is_demo === isPracticeDeal)
-    .map((employee) => ({ value: employee.id, label: employee.name ?? employee.email }));
+  const assigneesQ = useCommissionDealAssignees({ includeDemo: isPracticeDeal });
+  const options: ComboboxOption[] = (assigneesQ.data ?? []).map((assignee) => ({
+    value: assignee.id,
+    label: assignee.name ?? assignee.email,
+  }));
   // Practice only, with just two stand-in identities to choose from: without this, a learner
   // could pick the same one in both fields and commission_deal_ownership_split would never fire,
   // with nothing in the UI explaining why. Real deals keep picking the same person for both valid
