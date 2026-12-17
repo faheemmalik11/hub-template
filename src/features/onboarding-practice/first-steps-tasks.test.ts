@@ -9,6 +9,7 @@ import {
 
 const canPaymentFile = () => true;
 const cannotPaymentFile = () => false;
+const canPaymentFileButNotWrite = (permission: string) => permission !== "payments.write";
 
 describe("first steps card", () => {
   it("offers the invoice practice task first, then stop cases, then the payment file", () => {
@@ -21,6 +22,13 @@ describe("first steps card", () => {
   it("offers the commission deal practice task instead when payment files are switched off", () => {
     assert.deepEqual(
       firstStepsTasks(cannotPaymentFile).map((task) => task.id),
+      ["process-an-invoice", "when-does-it-stop", "commission-deal"],
+    );
+  });
+
+  it("offers the commission deal practice task instead for a role that can see the payment file page but cannot build one", () => {
+    assert.deepEqual(
+      firstStepsTasks(canPaymentFileButNotWrite).map((task) => task.id),
       ["process-an-invoice", "when-does-it-stop", "commission-deal"],
     );
   });

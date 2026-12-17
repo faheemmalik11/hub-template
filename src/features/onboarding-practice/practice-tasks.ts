@@ -20,7 +20,11 @@ export function buildPracticeTasks(
     buildStopCasesPracticeTask(t),
     buildPaymentFilePracticeTask(t),
     buildCommissionDealPracticeTask(t),
-  ].filter((task) => task.id !== PAYMENT_FILE_PRACTICE_TASK_ID || can(PERMISSIONS.pagePaymentFile));
+  ].filter(
+    (task) =>
+      task.id !== PAYMENT_FILE_PRACTICE_TASK_ID ||
+      (can(PERMISSIONS.pagePaymentFile) && can(PERMISSIONS.paymentsWrite)),
+  );
 }
 
 export function findPracticeTask(
