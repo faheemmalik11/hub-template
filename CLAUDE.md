@@ -177,7 +177,6 @@ locale, never a rendered string typed into a component.
   (`github.com/fabiantscheu-ship-it/book-keeping`; the sibling folder `../book-keeping` locally),
   in which every client is one tenant: shared code, and behaviour picked by that client's row,
   edited in that project's admin panel. Change the pipeline there, never here.
-- Package manager: **npm**. Lint: `npm run lint`. Build: `npm run build`.
 
 ## Key references
 
@@ -260,20 +259,8 @@ which no longer exists on disk — its content was read in full and migrated int
   while you're actively working it, or marked done with the tracking files still stale, is the
   exact drift this whole convention exists to prevent.
 
-See `.dev/plans/README.md` for the full shape of each kind.
-
-## Documentation triggers
-
-A change to a code area with a settled plan and a change to that plan happen in the same pass,
-never one now and the other "later", this is the rule above made concrete so it can't be missed:
-
-- Touching `supabase/functions/bank-*` or anything under the bank sync/reconciliation path →
-  update `.dev/plans/features/banksapi-implementation-spec.md`.
-- Touching `supabase/functions/lexoffice-*` → update `.dev/plans/features/lexoffice-sync.md`.
-
-As this template (or a client branch) grows more distinct subsystems, add their trigger here too.
-A change without a matching plan update is incomplete, the same discipline as the rule above,
-just made concrete per area instead of left general.
+See `.dev/plans/README.md` for the full shape of each kind. `.claude/rules/doc-triggers.md` lists
+which code area maps to which plan file, and loads automatically when you touch those paths.
 
 ## End of session
 
