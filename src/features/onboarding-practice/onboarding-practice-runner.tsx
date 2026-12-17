@@ -28,6 +28,7 @@ import {
   writePracticeProgress,
 } from "@/kit/onboarding/practice-progress";
 import {
+  isOnStepPath,
   practiceUserRoles,
   resolvePracticeTask,
   resolvedStepPath,
@@ -106,7 +107,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     clickBlockedHint: (stepInstruction: string) =>
       t("onboarding.practice.clickBlockedHint", { instruction: stepInstruction }),
   };
-  const { stopTask, setAllowedPath, setExpectedChoice, setCurrentStepTab } =
+  const { stopTask, setAllowedPath, setExpectedChoice, setCurrentStepTab, setCurrentStepId } =
     useOnboardingPractice();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const dealIdFromPath = pathname.match(/^\/commission-deals\/([^/]+)$/)?.[1] ?? null;
@@ -399,6 +400,12 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     return () => setCurrentStepTab(null);
   }, [currentStepTab, setCurrentStepTab]);
 
+  const activeStepId = runner.isFinished ? null : currentStepId;
+  useEffect(() => {
+    setCurrentStepId(activeStepId);
+    return () => setCurrentStepId(null);
+  }, [activeStepId, setCurrentStepId]);
+
   const navigatedForStep = useRef<number | null>(null);
   useEffect(() => {
     if (!currentStepPath) return;
@@ -406,9 +413,8 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     const firstArrival = navigatedForStep.current === null;
     navigatedForStep.current = runner.currentStepIndex;
     if (firstArrival && !pathname.startsWith("/onboarding-tour")) return;
-    const alreadyOnStepPage = pathname.startsWith(currentStepPath);
     // Navigating here with no `search` would strip `?tab=…` and reset the page's active tab.
-    if (alreadyOnStepPage) return;
+    if (isOnStepPath(pathname, currentStepPath)) return;
     void navigate({ to: currentStepPath } as never);
   }, [runner.currentStepIndex, currentStepPath, navigate, pathname]);
 
@@ -419,7 +425,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     }
   }, [runner.currentStepIndex, task.steps]);
 
-  const onStepPath = currentStepPath !== null && pathname.startsWith(currentStepPath);
+  const onStepPath = isOnStepPath(pathname, currentStepPath);
   useEffect(() => {
     if (!onStepPath) return;
     let cancelled = false;

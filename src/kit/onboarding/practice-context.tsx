@@ -19,6 +19,11 @@ interface OnboardingPracticeContextValue {
    *  leave whichever tab is already active alone. */
   currentStepTab: string | null;
   setCurrentStepTab: (tab: string | null) => void;
+  /** The current step's `id`. A page reads this to close a dialog a past step opened once the
+   *  active step moves back to (or past) the step that is meant to open it, since going back
+   *  never undoes the dialog's own open state on its own. */
+  currentStepId: string | null;
+  setCurrentStepId: (stepId: string | null) => void;
 }
 
 const OnboardingPracticeContext = createContext<OnboardingPracticeContextValue | null>(null);
@@ -35,6 +40,7 @@ export function OnboardingPracticeProvider({ children }: { children: ReactNode }
   const [allowedPath, setAllowedPath] = useState<string | null>(null);
   const [expectedChoice, setExpectedChoice] = useState<OnboardingExpectedChoice | null>(null);
   const [currentStepTab, setCurrentStepTab] = useState<string | null>(null);
+  const [currentStepId, setCurrentStepId] = useState<string | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -55,6 +61,7 @@ export function OnboardingPracticeProvider({ children }: { children: ReactNode }
           setAllowedPath(null);
           setExpectedChoice(null);
           setCurrentStepTab(null);
+          setCurrentStepId(null);
         },
         allowedPath,
         setAllowedPath,
@@ -62,6 +69,8 @@ export function OnboardingPracticeProvider({ children }: { children: ReactNode }
         setExpectedChoice,
         currentStepTab,
         setCurrentStepTab,
+        currentStepId,
+        setCurrentStepId,
       }}
     >
       {children}
