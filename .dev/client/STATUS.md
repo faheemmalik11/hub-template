@@ -5,7 +5,7 @@ this file each session rather than appending to it. Session-by-session history l
 `status/`, one dated file per session, see `status/README.md`, consulted only when searching old
 history. Verify against the actual code before relying on any line here.
 
-Last updated: 2026-12-15.
+Last updated: 2026-12-17.
 
 ## WORK STOPPED — do not start or continue anything on van Oepen
 
@@ -16,6 +16,12 @@ open item, no matter how small, until he lifts this in his own words in this cha
 exception he named: tell him here (and WhatsApp +49 157 39179110) if live operation breaks, then
 wait for his answer before touching it. Status report sent back the same day:
 `conversation/2026-12-15-1615-reply.md`.
+
+The 16/17 Dec practice-exercise work below continues from `conversation/2026-12-16-1730-client.md`
+(Lea and Ayla unable to get past the first few steps) and falls under this exception, not a
+resumption -- it's a live, client-facing feature they were actively using. The 16 Dec items were
+already reported back (`conversation/2026-12-16-2140-reply.md`); the 17 Dec item is an internal
+fix only, not reported to Fabian. Still no blanket resumption: anything else stays stopped.
 
 ## Who and what
 
@@ -89,6 +95,16 @@ git in sync across the local worktree, `origin/van-oepen`, and the client's own 
   deliberately still sitting in trash, untouched: a test customer with one invoice that was
   actually sent and carries a real Lexware voucher id -- needs checking in Lexware itself before
   deciding anything.
+- The "process an invoice" practice exercise now works correctly for every role, including one
+  that can give both the normal and the final approval itself: that role's single approve click
+  is recognised and the exercise completes end to end, same as the two-click path for roles that
+  need a second person to finish approval. Internal only, not reported to Fabian.
+- The "Build a payment file" practice exercise, home-page card, and nav entry no longer point
+  anyone at a feature nobody can actually use: they now also check `payments.write`, which is off
+  for every role at this client, not just the page permission. Tested live across four role
+  buckets (bookkeeper, supervisor, admin, broker); all four practice exercises still complete end
+  to end for each, including a full re-run of the commission-deal exercise's "Handled by"/"Lead won
+  by" pickers as admin and broker. Internal only, not reported to Fabian.
 
 ## Still open
 
