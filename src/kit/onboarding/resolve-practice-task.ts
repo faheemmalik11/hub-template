@@ -45,6 +45,8 @@ export interface PracticeRoleOptions {
   forcedStandInStepIds?: Set<string>;
   /** Keeps a stand-in step's own type and this condition instead of becoming an unconditional info step. */
   standInCompletionOverrides?: Record<string, OnboardingCompletionCondition>;
+  /** Replaces a real (non-stand-in) step's clickTarget, for when the Hub itself sends this learner's own click to a different circle than the default. */
+  clickTargetOverrides?: Record<string, string>;
 }
 
 export function resolvePracticeTask(
@@ -74,12 +76,15 @@ export function resolvePracticeTask(
                 : { type: "info" as const, completionCondition: null }),
             }
           : rawStep;
+      const clickTargetOverride = roleOptions?.clickTargetOverrides?.[rawStep.id];
       return {
         ...step,
         target: fillPlaceholders(step.target, placeholders),
-        ...(step.clickTarget
-          ? { clickTarget: fillPlaceholders(step.clickTarget, placeholders) }
-          : {}),
+        ...(clickTargetOverride
+          ? { clickTarget: fillPlaceholders(clickTargetOverride, placeholders) }
+          : step.clickTarget
+            ? { clickTarget: fillPlaceholders(step.clickTarget, placeholders) }
+            : {}),
         ...(step.path ? { path: fillPlaceholders(step.path, placeholders) } : {}),
         completionCondition: fillCondition(step.completionCondition, placeholders),
       };

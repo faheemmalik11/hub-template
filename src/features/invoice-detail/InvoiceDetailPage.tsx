@@ -619,7 +619,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
     emitOnboardingEvent({
       type: "document_status_changed",
       recordId: doc.id,
-      data: { actionId: stage.actionId },
+      data: { actionId: stage.actionId, nextStatus: stage.status },
     });
   }, [currentStepId, doc.id, doc.workflow_status, emitOnboardingEvent]);
   const { appUserId } = useAuth();
