@@ -10,6 +10,8 @@ import type {
   MatchTransaction,
 } from "@/lib/matching/score";
 import { TABLE } from "@/config/tables";
+import { requireAnyPermission } from "./caller-permission";
+import { PERMISSIONS } from "@/config/permissions";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
@@ -211,6 +213,7 @@ export const runTransactionMatching = createServerFn({ method: "POST" })
   .validator(RunMatchingSchema)
   .handler(async ({ data, context }): Promise<{ results: MatchingDirectionResult[] }> => {
     const { direction, companyId } = data;
+    await requireAnyPermission(context.claims, [PERMISSIONS.documentsWrite, PERMISSIONS.bankWrite]);
 
     if (companyId) {
       const { data: mayAccess, error } = await (context.supabase as Db).rpc("has_company_access", {

@@ -18,7 +18,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { AppError } from "./errors";
+import { AppError, ForbiddenError } from "./errors";
+import { requirePermission } from "./require-permission";
+import { PERMISSIONS } from "@/config/permissions";
 import { describeSendFailure, sendErrorText } from "@/lib/datev/send-errors";
 import { sendGraphMimeMessage } from "@/lib/graph/send-mail.server";
 import { wrapEinvoiceXmlAsPdf } from "@/lib/datev/zugferd.server";
@@ -278,15 +280,9 @@ export const triggerDatevHandover = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { companyId, direction, invoiceIds } = data;
 
-    // Company scope. requireSupabaseAuth only proves WHO is calling — everything below runs through
-    // supabaseAdmin, which bypasses RLS, so without this check any authenticated user could hand
-    // over any company's invoices by passing its id. Checked through `context.supabase` (the
-    // caller's own token) so has_company_access() sees the real user, not the service role.
-    // `as Db` for the same reason as the supabaseAdmin cast below: the generated Database type is
-    // empty, so every .rpc() name resolves to `never` without it.
     const { data: mayAccess, error: accessError } = await (context.supabase as Db).rpc(
       "has_company_access",
-      { p_company: companyId },
+      { p_company_id: companyId },
     );
     if (accessError) {
       throw new AppError(accessError.message, 500, "ACCESS_CHECK_FAILED");
@@ -305,6 +301,12 @@ export const triggerDatevHandover = createServerFn({ method: "POST" })
     // .handler() body is tree-shaken out).
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as Db;
+    const email = (context.claims as { email?: string } | undefined)?.email;
+    const denied = "This account may not send to DATEV.";
+    if (!email) throw new ForbiddenError(denied);
+    await requirePermission(db, email, PERMISSIONS.pageHandover, denied);
+    // Documents are read as the caller, so row level security hides what they may not see.
+    const callerDb = context.supabase as Db;
 
     const refuse = async (
       code: Parameters<typeof sendErrorText>[0],
@@ -347,7 +349,7 @@ export const triggerDatevHandover = createServerFn({ method: "POST" })
     // Both directions map into one ReadyInvoice shape here, so everything below is one path.
     let eligible: ReadyInvoice[];
     if (direction === "outgoing") {
-      const { data, error } = await db
+      const { data, error } = await callerDb
         .from(TABLE.outgoingInvoices)
         .select(
           `id, invoice_number, invoice_date, amount_net, amount_gross, currency, ${TABLE.customers}(name)`,
@@ -382,13 +384,14 @@ export const triggerDatevHandover = createServerFn({ method: "POST" })
         }),
       );
     } else {
-      const { data, error } = await db
+      const { data, error } = await callerDb
         .from(TABLE.documents)
         .select(
           "id, issuer, invoice_number, document_date, amount_net, vat_amount, amount_gross, currency, intake_channel",
         )
         .eq("company_id", companyId)
         .eq("workflow_status", "paid")
+        .eq("is_demo", false)
         .is("handed_over_at", null)
         .is("deleted_at", null)
         .order("document_date", { ascending: true });
@@ -414,7 +417,7 @@ export const triggerDatevHandover = createServerFn({ method: "POST" })
       // One invoice's bad file row or an encoding error must not abort the whole run and drop
       // every other invoice — block just that one and keep going.
       try {
-        const { attachment, blockedReason } = await buildAttachment(db, invoice, direction);
+        const { attachment, blockedReason } = await buildAttachment(callerDb, invoice, direction);
         if (!attachment) {
           blocked.push({ invoiceId: invoice.id, reason: blockedReason ?? "unknown" });
         } else if (attachment.bytes.byteLength > MAX_RAW_BYTES_PER_BATCH) {

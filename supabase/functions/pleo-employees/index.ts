@@ -11,15 +11,25 @@
 // employee row is the closest thing to "who has a card", and it carries no card number, status or
 // limit.
 //
-// Read-only, no body. Any signed-in user may call it: it exposes names, work emails and job titles
-// of colleagues, which is the same directory Team & Rollen already shows.
+// Read-only, no body. Only people who may open Bank accounts may call it.
 import { fetchEmployees, pleoConfig, PleoError } from "../_shared/adapters/pleo/client.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { serviceClient } from "../_shared/supabase.ts";
+import { callerEmailFromAuthHeader } from "../_shared/payment-auth.ts";
+import { requirePermission } from "../_shared/permission.ts";
+
+const PERMISSION = "page.bank_accounts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST" && req.method !== "GET") {
     return jsonResponse({ error: "method not allowed" }, 405);
+  }
+
+  try {
+    await requirePermission(serviceClient(), callerEmailFromAuthHeader(req), PERMISSION);
+  } catch {
+    return jsonResponse({ error: "forbidden" }, 403);
   }
 
   try {

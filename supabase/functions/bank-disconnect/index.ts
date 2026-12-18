@@ -38,7 +38,7 @@ type Db = any;
 // the switch for turning a single account off, so the two ends of the same connection were guarded
 // by different rights and the Team screen's own wording did not match what the server enforced.
 // Switching one account off stays on bank_accounts.remove; this is the whole bank.
-const PERMISSION = "page.bankverbindungen";
+const PERMISSION = "page.bank_connections";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
