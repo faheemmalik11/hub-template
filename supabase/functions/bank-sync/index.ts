@@ -15,7 +15,7 @@ import { TABLE } from "../_shared/tables.ts";
 // deno-lint-ignore no-explicit-any
 type Db = any;
 
-const BANK_PERMISSION = "page.bankverbindungen";
+const BANK_PERMISSION = "page.bank_connections";
 
 function authorizedBySecret(req: Request): boolean {
   const secret = Deno.env.get("SYNC_SECRET");

@@ -23,7 +23,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { AppError } from "./errors";
+import { AppError, ForbiddenError } from "./errors";
+import { requirePermission } from "./require-permission";
+import { PERMISSIONS } from "@/config/permissions";
 import { TABLE } from "@/config/tables";
 import { asPlainText } from "@/kit/lib/csv-safe";
 
@@ -114,12 +116,9 @@ export const buildMonthlyBundle = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { companyId, year, month } = data;
 
-    // Company scope. `requireSupabaseAuth` proves WHO is asking, not which companies they may see,
-    // and everything below runs through supabaseAdmin, which bypasses RLS. Checked through the
-    // caller's own token so has_company_access() sees the real user.
     const { data: mayAccess, error: accessError } = await (context.supabase as Db).rpc(
       "has_company_access",
-      { p_company: companyId },
+      { p_company_id: companyId },
     );
     if (accessError) throw new AppError(accessError.message, 500, "ACCESS_CHECK_FAILED");
     if (mayAccess !== true)
@@ -127,6 +126,12 @@ export const buildMonthlyBundle = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as Db;
+    const email = (context.claims as { email?: string } | undefined)?.email;
+    const denied = "Keine Berechtigung für die DATEV-Übergabe.";
+    if (!email) throw new ForbiddenError(denied);
+    await requirePermission(db, email, PERMISSIONS.pageHandover, denied);
+    // Documents are read as the caller, so row level security hides what they may not see.
+    const callerDb = context.supabase as Db;
 
     // Half-open range on the first of the month, so December and leap years need no special case.
     const from = `${year}-${String(month).padStart(2, "0")}-01`;
@@ -145,7 +150,7 @@ export const buildMonthlyBundle = createServerFn({ method: "POST" })
     // everything of that month, and silently omitting a receipt because it sits in an unexpected
     // state is how one goes missing for a month with nobody noticing. The status travels in the
     // manifest instead.
-    const { data: invoices, error: invErr } = await db
+    const { data: invoices, error: invErr } = await callerDb
       .from(TABLE.documents)
       .select(
         "id, issuer, invoice_number, document_date, amount_gross, currency, workflow_status, payment_reference",
@@ -153,6 +158,7 @@ export const buildMonthlyBundle = createServerFn({ method: "POST" })
       .eq("company_id", companyId)
       .gte("document_date", from)
       .lt("document_date", to)
+      .eq("is_demo", false)
       .is("deleted_at", null)
       .order("document_date", { ascending: true });
     if (invErr) throw new AppError(errorMessage(invErr), 500, "DB_ERROR");
@@ -202,7 +208,7 @@ export const buildMonthlyBundle = createServerFn({ method: "POST" })
       let note = "";
       let fileName = "";
       try {
-        const { data: fileRow } = await db
+        const { data: fileRow } = await callerDb
           .from(TABLE.documentFiles)
           // NO `content` COLUMN IN THIS HUB. It completed the storage cutover and dropped the inline
           // bytea, unlike Immonetz where pre-cutover rows still carry it. Selecting it here fails the

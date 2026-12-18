@@ -13,6 +13,8 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AppError } from "./errors";
+import { requireAnyPermission } from "./caller-permission";
+import { PERMISSIONS } from "@/config/permissions";
 import { TABLE } from "@/config/tables";
 import {
   PRACTICE_INVOICE,
@@ -62,6 +64,7 @@ export const createUploadedInvoices = createServerFn({ method: "POST" })
       (context.claims as { email?: string } | undefined)?.email ??
       (context.userId as string) ??
       "hub";
+    await requireAnyPermission(context.claims, [PERMISSIONS.documentsWrite]);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const db = supabaseAdmin as Db;
 

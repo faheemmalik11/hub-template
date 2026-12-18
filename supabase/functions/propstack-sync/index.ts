@@ -1,6 +1,7 @@
 import { serviceClient } from "../_shared/supabase.ts";
 import { jsonResponse } from "../_shared/cors.ts";
 import { TABLE } from "../_shared/tables.ts";
+import { isServiceRoleRequest } from "../_shared/payment-auth.ts";
 import { PROPSTACK_PAGE_SIZE, PROPSTACK_SOURCE, type PropstackUnit } from "../_shared/propstack.ts";
 import { fetchUnitPage, propstackKey, syncUnits } from "../_shared/propstack-client.ts";
 
@@ -154,6 +155,7 @@ async function syncAndRecord(db: Db, full: boolean) {
 
 // The cron waits at most 5 seconds, so it gets an answer at once; the Hub's button asks to wait.
 Deno.serve(async (request) => {
+  if (!isServiceRoleRequest(request)) return jsonResponse({ error: "forbidden" }, 403);
   const db = serviceClient();
   const body = await request.json().catch(() => ({}));
   const full = body?.full === true;

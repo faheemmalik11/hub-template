@@ -1,6 +1,7 @@
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { TABLE } from "../_shared/tables.ts";
+import { isServiceRoleRequest } from "../_shared/payment-auth.ts";
 import {
   applyLexwarePayment,
   lexofficeKey,
@@ -140,6 +141,7 @@ async function syncAndRecord(db: Db) {
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (!isServiceRoleRequest(request)) return jsonResponse({ error: "forbidden" }, 403);
   const db = serviceClient();
   const outcome = await syncAndRecord(db);
   return outcome.ok ? jsonResponse(outcome.result) : jsonResponse({ error: outcome.message }, 500);

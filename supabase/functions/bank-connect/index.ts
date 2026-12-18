@@ -16,7 +16,7 @@ type Db = any;
 // "Manage bank connections" on Team & Rollen. The Connect button on /bankkonten is already gated on
 // it; this is the same rule where it actually counts. Hiding a button stops nobody who calls the
 // function directly, and until now any signed-in account could start a bank consent session.
-const PERMISSION = "page.bankverbindungen";
+const PERMISSION = "page.bank_connections";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
