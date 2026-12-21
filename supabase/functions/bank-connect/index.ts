@@ -6,6 +6,7 @@ import { isPublicIpv4, isSandboxConnection } from "../_shared/adapters/banksapi/
 import { resolveBankingAdapter } from "../_shared/tenant-config.ts";
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { asHttpsUrl, readJsonObject } from "../_shared/request-body.ts";
 import { callerEmailFromAuthHeader } from "../_shared/payment-auth.ts";
 import { requirePermission } from "../_shared/permission.ts";
 import { TABLE } from "../_shared/tables.ts";
@@ -29,16 +30,18 @@ Deno.serve(async (req) => {
     // behind, since an open session blocks the next legitimate one until it is cleared.
     const caller = await requirePermission(db, callerEmailFromAuthHeader(req), PERMISSION);
 
-    const body = await req.json().catch(() => ({}));
+    const body = await readJsonObject(req);
     const callbackUrl =
-      body.callbackUrl ??
+      asHttpsUrl(body.callbackUrl) ??
       Deno.env.get("BANKSAPI_CALLBACK_URL") ??
       "https://example.invalid/callback";
     // Customer-IP-Address must be a public IPv4. x-forwarded-for often holds an IPv6
     // client address, which BANKSapi rejects with a 400, so take the first usable IPv4
     // hop and let the wrapper fall back when the whole chain is unusable.
     const forwarded = (req.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim());
-    const customerIp = body.customerIp ?? forwarded.find(isPublicIpv4) ?? "";
+    const suppliedIp =
+      typeof body.customerIp === "string" && isPublicIpv4(body.customerIp) ? body.customerIp : null;
+    const customerIp = suppliedIp ?? forwarded.find(isPublicIpv4) ?? "";
 
     const adapter = await resolveBankingAdapter();
     const session = await adapter.createAccessSession(callbackUrl, customerIp);

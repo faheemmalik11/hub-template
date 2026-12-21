@@ -26,7 +26,11 @@ export function companySchema(t: (key: string) => string) {
       .min(1, t("companies.validation.code"))
       .max(16, t("companies.validation.codeLength"))
       .regex(/^[A-Za-z0-9]+$/, t("companies.validation.codeFormat")),
-    name: z.string().trim().min(1, t("companies.validation.name")),
+    name: z
+      .string()
+      .trim()
+      .min(1, t("companies.validation.name"))
+      .max(200, t("companies.validation.nameLength")),
   });
 }
 

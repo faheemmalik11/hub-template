@@ -7,11 +7,11 @@ function findSingleOnboardingTarget(target: string): HTMLElement | null {
 }
 
 export function findOnboardingTarget(target: string): HTMLElement | null {
-  for (const alternative of target.split("|")) {
-    const found = findSingleOnboardingTarget(alternative);
-    if (found) return found;
-  }
-  return null;
+  const found = target
+    .split("|")
+    .map((alternative) => findSingleOnboardingTarget(alternative))
+    .filter((element): element is HTMLElement => element !== null);
+  return found.find((element) => element.getClientRects().length > 0) ?? found[0] ?? null;
 }
 
 /**

@@ -431,7 +431,7 @@ const DATEV_HANDOVER: TourSpec = {
 
 // Team keeps its tab in ?tab= (personen | rollen) and Radix unmounts the inactive panel, so the
 // panel step follows the tab the reader is on.
-function teamSpec(activeTab: string | undefined, permissionCategories: string[]): TourSpec {
+function teamSpec(activeTab: string | undefined, hasPermissions: boolean): TourSpec {
   const roles = activeTab === "rollen";
   return {
     id: "team",
@@ -441,15 +441,15 @@ function teamSpec(activeTab: string | undefined, permissionCategories: string[])
       ? [
           { target: "team-tabs", key: "tabs", placement: "bottom" },
           { target: "team-roles", key: "roles", placement: "top" },
-          ...(permissionCategories.length
+          ...(hasPermissions
             ? [
                 { target: "permission-row", key: "permissionRow", placement: "right" } as StepSpec,
-                ...permissionCategories.map((category): StepSpec => ({
-                  target: `permission-group-${category}`,
+                {
+                  target: "permission-group-rights",
                   key: "permissionGroup",
-                  titleKey: `team.permissions.category.${category}`,
+                  titleKey: "team.permissions.category.rights",
                   placement: "right",
-                })),
+                } as StepSpec,
               ]
             : []),
         ]
@@ -555,13 +555,7 @@ export function useTours(): TourMap {
   });
 
   const catalogueQ = usePermissionCatalogue();
-  const permissionCategories = useMemo(() => {
-    const seen: string[] = [];
-    for (const p of catalogueQ.data ?? []) {
-      if (p.category && !seen.includes(p.category)) seen.push(p.category);
-    }
-    return seen;
-  }, [catalogueQ.data]);
+  const hasPermissions = (catalogueQ.data?.length ?? 0) > 0;
 
   const queueQ = useInvoiceQueueKpis();
   const hasQueueCards = (queueQ.data ?? []).length > 0;
@@ -619,7 +613,7 @@ export function useTours(): TourMap {
       map["/reports"] = build(COST_ANALYSIS);
     }
     if (canTeam) {
-      map["/team"] = build(teamSpec(tab, permissionCategories));
+      map["/team"] = build(teamSpec(tab, hasPermissions));
     }
     if (canLog) {
       map["/activity-log"] = build(LOG);
@@ -648,6 +642,6 @@ export function useTours(): TourMap {
     canTrash,
     canNotificationSettings,
     hasSlackChannel,
-    permissionCategories,
+    hasPermissions,
   ]);
 }

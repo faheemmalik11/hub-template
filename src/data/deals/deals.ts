@@ -205,6 +205,7 @@ export function usePeriodCommissionTotal(
 export interface DealsListFilter {
   search?: string;
   status?: DealStatus | "";
+  ids?: string[];
 }
 
 const DEAL_LIST_SELECT =
@@ -268,7 +269,7 @@ function applyDealsFilter<T extends { or: any; eq: any; neq: any }>(
 }
 
 export function useDealsList(filter: DealsListFilter & { page: number; pageSize: number }) {
-  const { search, status, page, pageSize } = filter;
+  const { search, status, ids, page, pageSize } = filter;
   const tokens = searchTokens(search ?? "");
   const searchMatchesNothing = searchWasDropped(search ?? "");
   return useQuery({
@@ -276,6 +277,7 @@ export function useDealsList(filter: DealsListFilter & { page: number; pageSize:
       tokens,
       searchMatchesNothing,
       status: status ?? "",
+      ids: ids ?? [],
       page,
       pageSize,
     }),
@@ -286,10 +288,13 @@ export function useDealsList(filter: DealsListFilter & { page: number; pageSize:
       const from = (page - 1) * pageSize;
       const to = from + pageSize - 1;
       const idsByToken = await Promise.all(tokens.map(propertyIdsMatchingToken));
-      const query = applyDealsFilter(
-        sb.from(TABLE.deals).select(DEAL_LIST_SELECT, { count: "exact" }).is("deleted_at", null),
-        { status, tokens, idsByToken },
-      );
+      const listed = sb
+        .from(TABLE.deals)
+        .select(DEAL_LIST_SELECT, { count: "exact" })
+        .is("deleted_at", null);
+      const query = ids
+        ? listed.in("id", ids)
+        : applyDealsFilter(listed, { status, tokens, idsByToken });
       const { data, error, count } = await query
         .order("notarised_on", { ascending: false, nullsFirst: true })
         .order("created_at", { ascending: false })

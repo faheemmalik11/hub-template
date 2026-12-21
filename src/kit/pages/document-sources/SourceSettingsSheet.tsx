@@ -161,6 +161,7 @@ function SheetBody({
       onChange={(value) => setValue(field.key, value)}
       onRefresh={onRefreshOptions ? () => onRefreshOptions(source.id, field.key) : undefined}
       labels={labels}
+      disabled={!canEdit}
       stepNumber={index === undefined ? undefined : index + 1}
       isLastStep={index === plainFields.length - 1}
     />
@@ -299,6 +300,7 @@ function FieldRow({
   onChange,
   onRefresh,
   labels,
+  disabled = false,
   stepNumber,
   isLastStep,
 }: {
@@ -307,6 +309,7 @@ function FieldRow({
   onChange: (value: SourceFieldValue) => void;
   onRefresh?: () => void;
   labels: DocumentSourcesLabels;
+  disabled?: boolean;
   stepNumber?: number;
   isLastStep?: boolean;
 }) {
@@ -325,7 +328,7 @@ function FieldRow({
               <p className="mt-0.5 text-sm text-muted-foreground">{field.description}</p>
             )}
           </div>
-          <Switch checked={value === true} onCheckedChange={onChange} />
+          <Switch checked={value === true} onCheckedChange={onChange} disabled={disabled} />
         </div>
       </StepShell>
     );
@@ -354,7 +357,13 @@ function FieldRow({
         <p className="mt-0.5 text-sm text-muted-foreground">{field.description}</p>
       )}
       <div className="mt-2">
-        <FieldControl field={field} value={value} onChange={onChange} labels={labels} />
+        <FieldControl
+          field={field}
+          value={value}
+          onChange={onChange}
+          labels={labels}
+          disabled={disabled}
+        />
       </div>
       {/* Under the control it describes, as a line of text rather than a panel. A bordered box
           above the field reads as a banner about the whole step, when what failed is only the list
@@ -380,13 +389,15 @@ function FieldRow({
               <span className="max-w-44 truncate" title={chipLabel(field.options, id, labels)}>
                 {chipLabel(field.options, id, labels)}
               </span>
-              <button
-                type="button"
-                onClick={() => onChange(selectedIds.filter((other) => other !== id))}
-                className="cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-3" />
-              </button>
+              {!disabled && (
+                <button
+                  type="button"
+                  onClick={() => onChange(selectedIds.filter((other) => other !== id))}
+                  className="cursor-pointer rounded-sm text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3" />
+                </button>
+              )}
             </span>
           ))}
         </div>
@@ -428,11 +439,13 @@ export function FieldControl({
   value,
   onChange,
   labels,
+  disabled = false,
 }: {
   field: SourceField;
   value: SourceFieldValue;
   onChange: (value: SourceFieldValue) => void;
   labels: DocumentSourcesLabels;
+  disabled?: boolean;
 }) {
   const noneLabel = labels.sheet.none;
   const loadingLabel = labels.sheet.optionsLoading;
@@ -455,7 +468,7 @@ export function FieldControl({
         <Select
           value={typeof value === "string" && value !== "" ? value : NONE_VALUE}
           onValueChange={(next) => onChange(next === NONE_VALUE ? null : next)}
-          disabled={field.optionsLoading}
+          disabled={field.optionsLoading || disabled}
         >
           <SelectTrigger>
             <SelectValue placeholder={placeholder} />
@@ -479,7 +492,7 @@ export function FieldControl({
             onChange={onChange}
             multi
             placeholder={placeholder}
-            disabled={field.optionsLoading}
+            disabled={field.optionsLoading || disabled}
             {...pickerText}
           />
         );
@@ -490,7 +503,7 @@ export function FieldControl({
           onValuesChange={onChange}
           options={options}
           placeholder={placeholder}
-          disabled={field.optionsLoading}
+          disabled={field.optionsLoading || disabled}
           {...pickerText}
         />
       );
@@ -502,18 +515,20 @@ export function FieldControl({
           onChange={(next) => onChange(next[0] ?? null)}
           multi={false}
           placeholder={placeholder}
-          disabled={field.optionsLoading}
+          disabled={field.optionsLoading || disabled}
           {...pickerText}
         />
       );
     case "toggle":
-      return <Switch checked={value === true} onCheckedChange={onChange} />;
+      return <Switch checked={value === true} onCheckedChange={onChange} disabled={disabled} />;
     case "text":
       return (
         <Input
           value={typeof value === "string" ? value : ""}
           onChange={(event) => onChange(event.target.value)}
           placeholder={field.placeholder}
+          maxLength={1000}
+          disabled={disabled}
         />
       );
   }

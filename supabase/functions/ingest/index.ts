@@ -134,7 +134,7 @@ Deno.serve(async (req) => {
   const requested = (url.searchParams.get("source") ?? "all").toLowerCase();
   const withReceipts = url.searchParams.get("receipts") === "1";
 
-  if (requested !== "all" && !(requested in SOURCES)) {
+  if (requested !== "all" && !Object.hasOwn(SOURCES, requested)) {
     return jsonResponse(
       {
         error: `unknown source "${requested}". Use one of: ${Object.keys(SOURCES).join(", ")}, or omit for all.`,

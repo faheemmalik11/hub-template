@@ -38,6 +38,7 @@ export function MultiCombobox({
   disabled,
   className,
   contentClassName,
+  summaryValue,
 }: {
   values: string[];
   onValuesChange: (values: string[]) => void;
@@ -48,6 +49,7 @@ export function MultiCombobox({
   disabled?: boolean;
   className?: string;
   contentClassName?: string;
+  summaryValue?: string;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = React.useState(false);
@@ -76,8 +78,10 @@ export function MultiCombobox({
 
   // Capped so the trigger can't push the dialog's other fields below the fold.
   const PILL_LIMIT = 4;
-  const visible = selected.slice(0, PILL_LIMIT);
-  const rest = selected.length - visible.length;
+  const summary = selected.filter((o) => o.value === summaryValue);
+  const pills = summary.length > 0 ? summary : selected;
+  const visible = pills.slice(0, PILL_LIMIT);
+  const rest = pills.length - visible.length;
 
   return (
     <Popover

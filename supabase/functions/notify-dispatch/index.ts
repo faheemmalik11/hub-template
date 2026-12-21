@@ -20,6 +20,7 @@
 // Adding a channel is one adapter plus one notification_channels row; nothing upstream changes.
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { asUuid } from "../_shared/request-body.ts";
 import { TABLE } from "../_shared/tables.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -693,7 +694,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return jsonResponse({ error: "POST only" }, 405);
 
   const db = serviceClient();
-  let body: { mode?: string; channel?: string; id?: number | string } = {};
+  let body: { mode?: string; channel?: string; id?: unknown } = {};
   try {
     body = await req.json();
   } catch {
@@ -739,9 +740,9 @@ Deno.serve(async (req) => {
     // is returned to the caller and the event simply stays unstamped for the cron to retry, which
     // is the same safety net it always had.
     if (body.mode === "event") {
-      const id = body.id;
-      if (id === undefined || id === null || id === "") {
-        return jsonResponse({ error: "id is required" }, 400);
+      const id = asUuid(body.id);
+      if (id === null) {
+        return jsonResponse({ error: "id must be a valid id" }, 400);
       }
       const { data: row, error: rowError } = await db
         .from(TABLE.notificationEvents)

@@ -31,6 +31,7 @@ export function RuleTableRow({
   isStranded,
   isSaving,
   isEditing,
+  readOnly,
   onEdit,
   onDelete,
   onToggleActive,
@@ -48,6 +49,7 @@ export function RuleTableRow({
   isStranded: boolean;
   isSaving?: boolean;
   isEditing: boolean;
+  readOnly?: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onToggleActive: (next: boolean) => void;
@@ -119,29 +121,33 @@ export function RuleTableRow({
             <Switch
               checked={rule.isActive}
               onCheckedChange={onToggleActive}
-              disabled={isSaving}
+              disabled={isSaving || readOnly}
               aria-label={rule.isActive ? labels.row.active : labels.row.inactive}
             />
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onEdit}
-              aria-label={labels.row.edit}
-              aria-haspopup="dialog"
-              className={cn("size-8", isEditing && "text-brand")}
-            >
-              <Pencil className="size-4" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={onDelete}
-              aria-label={labels.editor.delete}
-              aria-haspopup="dialog"
-              className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-            >
-              <Trash2 className="size-4" />
-            </Button>
+            {!readOnly && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onEdit}
+                  aria-label={labels.row.edit}
+                  aria-haspopup="dialog"
+                  className={cn("size-8", isEditing && "text-brand")}
+                >
+                  <Pencil className="size-4" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={onDelete}
+                  aria-label={labels.editor.delete}
+                  aria-haspopup="dialog"
+                  className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                >
+                  <Trash2 className="size-4" />
+                </Button>
+              </>
+            )}
           </div>
         </TableCell>
       </TableRow>

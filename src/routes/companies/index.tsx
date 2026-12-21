@@ -1,5 +1,4 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useFocus } from "@/lib/use-focus";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -40,6 +39,8 @@ import { InvoiceSummaryCell } from "@/components/records/invoice-summary-cell";
 import { ListToolbar } from "@/components/records/list-toolbar";
 import { useTableView } from "@/lib/use-table-view";
 import { useTranslation } from "@/lib/i18n";
+import { PERMISSIONS } from "@/config/permissions";
+import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 import { pageTitle } from "@/config/brand";
 
@@ -66,7 +67,8 @@ const AREA_ALL = "__alle";
 const AREA_WITHOUT = "__ohne";
 
 function CompaniesPage() {
-  useFocus();
+  const { can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
@@ -231,7 +233,7 @@ function CompaniesPage() {
                 }}
                 mobileExtra={mobileSortField}
               />
-              <NewCompanyDialog />
+              {canWriteMasterData && <NewCompanyDialog />}
             </>
           }
         />

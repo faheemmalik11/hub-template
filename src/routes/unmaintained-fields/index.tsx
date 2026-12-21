@@ -175,7 +175,7 @@ function UnmaintainedFieldsPage() {
               </TableHeader>
               <TableBody>
                 {q.data.rows.map((row) => (
-                  <TableRow key={row.deal_id}>
+                  <TableRow key={row.deal_id} data-focus-row>
                     <TableCell>
                       <Link
                         className="font-medium text-foreground underline underline-offset-2"

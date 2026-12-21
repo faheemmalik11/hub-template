@@ -163,6 +163,7 @@ function CompanyDetailPage() {
   const { locale } = useLocale();
   const countryOpts = useMemo(() => countryOptions(locale), [locale]);
   const { user, can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   // Every tab's own data hook runs unconditionally below, same as before this screen had tabs --
   // switching tabs never (re-)triggers a fetch, it only changes which already-loading section is
   // visible, so Overview never waits on Invoices/Aliases/Private to finish.
@@ -542,9 +543,11 @@ function CompanyDetailPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={startEdit} className="gap-2">
-            <Pencil className="size-4" /> {t("companies.detail.action.edit")}
-          </Button>
+          {canWriteMasterData && (
+            <Button onClick={startEdit} className="gap-2">
+              <Pencil className="size-4" /> {t("companies.detail.action.edit")}
+            </Button>
+          )}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="outline" size="icon" aria-label={t("companies.detail.action.more")}>
@@ -567,9 +570,9 @@ function CompanyDetailPage() {
                   <Archive className="size-4" /> {t("companies.detail.action.properties")}
                 </Link>
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
+              {canWriteMasterData && <DropdownMenuSeparator />}
               {/* An archived company offers the opposite action rather than a second archive. */}
-              {g.deleted_at ? (
+              {!canWriteMasterData ? null : g.deleted_at ? (
                 <DropdownMenuItem
                   className="cursor-pointer"
                   disabled={restoreG.isPending}
@@ -765,15 +768,17 @@ function CompanyDetailPage() {
                   </span>
                 )}
               </h2>
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-7 gap-1.5 text-xs"
-                disabled={!propertiesReady}
-                onClick={() => setAssignmentDialog({ link: null })}
-              >
-                <Plus className="size-3.5" /> {t("companies.detail.propertyAdd")}
-              </Button>
+              {canWriteMasterData && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 gap-1.5 text-xs"
+                  disabled={!propertiesReady}
+                  onClick={() => setAssignmentDialog({ link: null })}
+                >
+                  <Plus className="size-3.5" /> {t("companies.detail.propertyAdd")}
+                </Button>
+              )}
             </div>
             {!propertiesReady ? (
               <SectionSkeleton className="h-16" />
@@ -816,7 +821,7 @@ function CompanyDetailPage() {
                             : t("properties.detail.costCentreMissing")}
                         </span>
                       )}
-                      {link && (
+                      {link && canWriteMasterData && (
                         <div className="flex shrink-0 items-center gap-0.5 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
                           <Button
                             size="icon"

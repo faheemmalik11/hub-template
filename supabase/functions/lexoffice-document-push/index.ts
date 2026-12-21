@@ -3,6 +3,7 @@ import { callerEmailFromAuthHeader, isServiceRoleRequest } from "../_shared/paym
 import { requirePermission } from "../_shared/permission.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { asUuid, readJsonObject } from "../_shared/request-body.ts";
 import { TABLE } from "../_shared/tables.ts";
 import {
   attachVoucherFile,
@@ -669,9 +670,9 @@ Deno.serve(async (req) => {
   try {
     if (!(await featureIsLive(db, FEATURE))) return jsonResponse({ skipped: "feature not live" });
 
-    const body = await req.json().catch(() => ({}));
-    const documentId = body.document_id as string | undefined;
-    if (!documentId) return jsonResponse({ error: "document_id is required" }, 400);
+    const body = await readJsonObject(req);
+    const documentId = asUuid(body.document_id);
+    if (!documentId) return jsonResponse({ error: "document_id must be a valid id" }, 400);
     if (!(await callerMaySend(db, req, documentId))) {
       return jsonResponse({ error: "you may not send this document to Lexware" }, 403);
     }

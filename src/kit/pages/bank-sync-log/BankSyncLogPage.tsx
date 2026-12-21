@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { RefreshCw } from "lucide-react";
 
 import { Button } from "../../ui/button";
-import { Input } from "../../ui/input";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Combobox } from "../../ui/combobox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { ErrorState, TableSkeleton } from "../../components/feedback/query-states";
@@ -158,21 +158,19 @@ export function BankSyncLogPage({
           options={connectionOptions}
           className="h-9 w-full sm:w-[220px]"
         />
-        <Input
-          type="date"
+        <DatePicker
           value={from}
           max={to || undefined}
-          onChange={(e) => setFrom(e.target.value)}
-          aria-label={labels.fromLabel}
-          className="h-9 w-full sm:w-[150px]"
+          onChange={setFrom}
+          ariaLabel={labels.fromLabel}
+          className="h-9 w-full sm:w-[170px]"
         />
-        <Input
-          type="date"
+        <DatePicker
           value={to}
           min={from || undefined}
-          onChange={(e) => setTo(e.target.value)}
-          aria-label={labels.toLabel}
-          className="h-9 w-full sm:w-[150px]"
+          onChange={setTo}
+          ariaLabel={labels.toLabel}
+          className="h-9 w-full sm:w-[170px]"
         />
         {hasActiveFilter && (
           <Button

@@ -8,6 +8,8 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/lib/auth";
+import { PERMISSIONS } from "@/config/permissions";
 import { TableCell, TableRow } from "@/components/ui/table";
 import {
   AlertDialog,
@@ -169,6 +171,8 @@ function RuleActions({
   const bulkApply = useApplyAssignmentRuleBulk();
   const [reason, setReason] = useState("");
   const buttonClass = layout === "card" ? "flex-1 justify-center gap-1.5" : "gap-1.5";
+  const { can } = useAuth();
+  if (!can(PERMISSIONS.rulesWrite)) return null;
 
   return (
     <div className={cn(layout === "card" ? "flex gap-2" : "inline-flex items-center gap-1")}>
@@ -303,6 +307,7 @@ function RuleActions({
 
 export function RuleRow({ rule }: { rule: AssignmentRule }) {
   const chips = useScopeChips(rule);
+  const { can } = useAuth();
   const update = useUpdateAssignmentRule();
   const previewQ = useRulePreview(rule.id);
   const categoriesQ = useCostAnalysisCategories();
@@ -323,7 +328,7 @@ export function RuleRow({ rule }: { rule: AssignmentRule }) {
       <TableCell>
         <Switch
           checked={rule.is_active}
-          disabled={update.isPending}
+          disabled={update.isPending || !can(PERMISSIONS.rulesWrite)}
           onCheckedChange={(v) =>
             update.mutate(
               { id: rule.id, changes: { is_active: v } },
@@ -357,6 +362,7 @@ export function RuleRow({ rule }: { rule: AssignmentRule }) {
 export function RuleCard({ rule }: { rule: AssignmentRule }) {
   const { t } = useTranslation();
   const chips = useScopeChips(rule);
+  const { can } = useAuth();
   const update = useUpdateAssignmentRule();
   const previewQ = useRulePreview(rule.id);
   const categoriesQ = useCostAnalysisCategories();
@@ -376,7 +382,7 @@ export function RuleCard({ rule }: { rule: AssignmentRule }) {
         </div>
         <Switch
           checked={rule.is_active}
-          disabled={update.isPending}
+          disabled={update.isPending || !can(PERMISSIONS.rulesWrite)}
           onCheckedChange={(v) =>
             update.mutate(
               { id: rule.id, changes: { is_active: v } },

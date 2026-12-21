@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { useFocus } from "@/lib/use-focus";
 import { Download, Search, Send } from "lucide-react";
 
 import {
@@ -42,7 +41,6 @@ import {
 
 // One page, one table. Both the header's and a row's send go through the same review drawer -- DATEV has no recall.
 export function DatevHandoverPage({ config }: { config: DatevHandoverConfig }) {
-  useFocus();
   const { t } = useTranslation();
   const companiesQ = useCompanies();
   const routesQ = useDatevRoutes();

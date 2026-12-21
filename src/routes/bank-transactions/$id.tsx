@@ -130,6 +130,7 @@ function TransactionDetailPage() {
 
       <div data-tour="bank-txn-detail-header" className="mt-2 flex flex-wrap items-center gap-3">
         <h1
+          data-focus="record"
           className={cn(
             "text-2xl font-semibold tracking-tight tabular-nums",
             txn.amount < 0 ? "text-foreground" : "text-emerald-700",

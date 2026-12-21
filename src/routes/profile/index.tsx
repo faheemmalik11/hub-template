@@ -1,6 +1,9 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 
 import { ProfilePage } from "@/kit/pages";
+import { Button } from "@/components/ui/button";
+import { PERMISSIONS } from "@/config/permissions";
+import { useTranslation } from "@/lib/i18n";
 
 import { useProfileAdapter } from "@/hub/adapters/profile";
 import { useProfileLabels } from "@/hub/adapters/profile-labels";
@@ -18,19 +21,24 @@ export const Route = createFileRoute("/profile/")({
 // No permission gate: this screen only ever shows and changes the signed-in person's own account,
 // so everyone who can sign in may open it.
 function ProfileRoute() {
-  const { ready } = useAuth();
+  const { ready, can } = useAuth();
+  const { t } = useTranslation();
   const adapter = useProfileAdapter();
   const labels = useProfileLabels();
   const mfaRequirement = useMfaRequirement(ready);
   if (!ready) return null;
   return (
-    <>
-      <ProfilePage adapter={adapter} labels={labels} />
-      {mfaRequirement.required && (
-        <div className="mx-auto mt-6 max-w-2xl">
-          <TwoFactorPanel />
-        </div>
-      )}
-    </>
+    <ProfilePage
+      adapter={adapter}
+      labels={labels}
+      accessAction={
+        can(PERMISSIONS.pageTeam) ? (
+          <Button asChild variant="outline" size="sm">
+            <Link to="/team">{t("profile.access.openTeam")}</Link>
+          </Button>
+        ) : undefined
+      }
+      security={mfaRequirement.required ? <TwoFactorPanel /> : undefined}
+    />
   );
 }

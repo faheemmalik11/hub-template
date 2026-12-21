@@ -98,9 +98,13 @@ async function knownExternalIds(db: Db, ids: string[]): Promise<Set<string>> {
 async function sync(db: Db, full: boolean) {
   const apiKey = await propstackKey(db);
   const cursor = full ? null : await changeCursor(db);
-  const units = cursor === null ? await fetchAllUnits(apiKey) : await fetchUnitsChangedSince(apiKey, cursor);
+  const units =
+    cursor === null ? await fetchAllUnits(apiKey) : await fetchUnitsChangedSince(apiKey, cursor);
 
-  const alreadyKnown = await knownExternalIds(db, units.map((unit) => String(unit.id)));
+  const alreadyKnown = await knownExternalIds(
+    db,
+    units.map((unit) => String(unit.id)),
+  );
   const result = await syncUnits(db, units);
 
   const created = units.filter((unit) => !alreadyKnown.has(String(unit.id))).length;
@@ -126,8 +130,7 @@ async function syncAndRecord(db: Db, full: boolean) {
       .update({
         ...finished,
         last_status: "ok",
-        last_message:
-          `${result.mode} sync: ${result.fetched} properties, ${result.linkedBrokers} brokers linked, ${result.dealsOpened} deals opened`,
+        last_message: `${result.mode} sync: ${result.fetched} properties, ${result.linkedBrokers} brokers linked, ${result.dealsOpened} deals opened`,
       })
       .eq("key", "propstack_sync");
     return { ok: true as const, result };
@@ -144,8 +147,9 @@ async function syncAndRecord(db: Db, full: boolean) {
       .eq("key", "propstack_sync");
     if (before?.last_status !== "failed") {
       await db.rpc("notify_administrators", {
-        p_note_key: "crmSyncFailed",
-        p_path: "/properties",
+        p_note_key: "crmSyncFailedWithReason",
+        p_note_params: { error: message.slice(0, 200) },
+        p_path: "/notifications?tab=meldungen",
         p_source: "sync",
       });
     }

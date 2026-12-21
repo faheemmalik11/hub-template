@@ -101,6 +101,10 @@ import { brandVars, pageTitle } from "@/config/brand";
 export const Route = createFileRoute("/outgoing-invoices/")({
   head: () => ({ meta: [{ title: pageTitle("Ausgangsrechnungen") }] }),
   staticData: { titleKey: "outgoingInvoices" },
+  validateSearch: (input: Record<string, unknown>): { status?: string; focus?: string } => ({
+    status: typeof input.status === "string" ? input.status : undefined,
+    focus: typeof input.focus === "string" ? input.focus : undefined,
+  }),
   component: OutgoingInvoicesPage,
 });
 
@@ -135,7 +139,12 @@ function OutgoingInvoicesPage() {
   const { t } = useTranslation();
   const canUpload = useFeature(PERMISSIONS.outgoingInvoicesUpload);
   const [companyId, setCompanyId] = useState(ALL);
-  const [status, setStatus] = useState<StatusFilter | typeof ALL>(ALL);
+  const requested = Route.useSearch().status;
+  const requestedStatus = STATUS_VALUES.find((value) => value === requested);
+  const [status, setStatus] = useState<StatusFilter | typeof ALL>(requestedStatus ?? ALL);
+  useEffect(() => {
+    if (requestedStatus) setStatus(requestedStatus);
+  }, [requestedStatus]);
   const [search, setSearch] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkSending, setBulkSending] = useState(false);
@@ -467,7 +476,7 @@ function OutgoingInvoicesPage() {
             </TableHeader>
             <TableBody>
               {view.pageRows.map((inv) => (
-                <TableRow key={inv.id}>
+                <TableRow key={inv.id} data-focus-row>
                   <TableCell>
                     <Checkbox
                       checked={selectedIds.has(inv.id)}

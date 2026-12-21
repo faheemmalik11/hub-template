@@ -1,4 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { NoticeFilterBar } from "@/components/layout/notice-filter-bar";
+import { idsFromParam } from "@/lib/focus-targets";
 import { useMemo, useState } from "react";
 import { Download, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -63,6 +66,8 @@ export const Route = createFileRoute("/broker-bonuses/")({
   staticData: { titleKey: "brokerBonuses" },
   validateSearch: (input: Record<string, unknown>) => ({
     rules: typeof input.rules === "string" ? input.rules : undefined,
+    only: typeof input.only === "string" ? input.only : undefined,
+    focus: typeof input.focus === "string" ? input.focus : undefined,
   }),
   component: BrokerBonusesPage,
 });
@@ -100,7 +105,10 @@ function BrokerBonusesPage() {
   const seesAllBrokers = canReview || can(PERMISSIONS.bonusesRead);
   const bonusesQ = useBrokerBonuses();
   const bonuses = useMemo(() => bonusesQ.data ?? [], [bonusesQ.data]);
-  const view = useTableView(bonuses, {
+  const onlyIds = idsFromParam(Route.useSearch().only);
+  const navigate = Route.useNavigate();
+  const listed = onlyIds ? bonuses.filter((bonus) => onlyIds.includes(bonus.id)) : bonuses;
+  const view = useTableView(listed, {
     sortValue: (bonus) => bonus.earned_on,
     initialSort: "earned",
     initialDir: "desc",
@@ -161,6 +169,15 @@ function BrokerBonusesPage() {
         </div>
       </div>
 
+      {onlyIds && (
+        <NoticeFilterBar
+          text={t("noticeFocus.bonuses")}
+          onShowAll={() =>
+            void navigate({ search: { rules: undefined, only: undefined, focus: undefined } })
+          }
+        />
+      )}
+
       <div className="mt-6 grid gap-3 sm:grid-cols-3">
         {(canReview
           ? (["submitted", "approved", "paid"] as const)
@@ -204,7 +221,7 @@ function BrokerBonusesPage() {
                 </TableHeader>
                 <TableBody>
                   {view.pageRows.map((bonus) => (
-                    <TableRow key={bonus.id}>
+                    <TableRow key={bonus.id} data-focus-row>
                       <TableCell className="align-top text-sm whitespace-nowrap">
                         {formatDate(bonus.earned_on)}
                       </TableCell>
@@ -377,11 +394,11 @@ function NewBonusDialog() {
           <div className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="bonus-date">{t("brokerBonuses.newDialog.date")}</Label>
-              <Input
+              <DatePicker
                 id="bonus-date"
-                type="date"
                 value={earnedOn}
-                onChange={(event) => setEarnedOn(event.target.value)}
+                onChange={setEarnedOn}
+                clearable={false}
               />
             </div>
             <div className="space-y-2">

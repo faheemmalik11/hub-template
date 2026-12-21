@@ -3,6 +3,7 @@ import { ArrowLeft, Archive, ArchiveRestore, MoreVertical, Trash2 } from "lucide
 import { toast } from "sonner";
 
 import { Button } from "../../ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 import { Textarea } from "../../ui/textarea";
@@ -699,7 +700,11 @@ function TextField({
   return (
     <div className="space-y-1">
       <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Input type={type} value={value} onChange={(event) => onChange(event.target.value)} />
+      {type === "date" ? (
+        <DatePicker value={value} onChange={onChange} />
+      ) : (
+        <Input type={type} value={value} onChange={(event) => onChange(event.target.value)} />
+      )}
     </div>
   );
 }

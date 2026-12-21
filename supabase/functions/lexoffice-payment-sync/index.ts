@@ -34,14 +34,14 @@ async function pendingDocuments(db: Db): Promise<PendingRow[]> {
     .is("paid_at", null)
     .is("deleted_at", null);
   if (error) throw error;
-  return (data as { id: string; accounting_external_id: string; amount_gross: number | null }[]).map(
-    (row) => ({
-      table: "documents",
-      id: row.id,
-      accountingExternalId: row.accounting_external_id,
-      amountGross: row.amount_gross,
-    }),
-  );
+  return (
+    data as { id: string; accounting_external_id: string; amount_gross: number | null }[]
+  ).map((row) => ({
+    table: "documents",
+    id: row.id,
+    accountingExternalId: row.accounting_external_id,
+    amountGross: row.amount_gross,
+  }));
 }
 
 async function pendingCommissionInvoices(db: Db): Promise<PendingRow[]> {
@@ -53,14 +53,14 @@ async function pendingCommissionInvoices(db: Db): Promise<PendingRow[]> {
     .neq("status", "paid")
     .is("deleted_at", null);
   if (error) throw error;
-  return (data as { id: string; accounting_external_id: string; amount_gross: number | null }[]).map(
-    (row) => ({
-      table: "outgoing_invoices",
-      id: row.id,
-      accountingExternalId: row.accounting_external_id,
-      amountGross: row.amount_gross,
-    }),
-  );
+  return (
+    data as { id: string; accounting_external_id: string; amount_gross: number | null }[]
+  ).map((row) => ({
+    table: "outgoing_invoices",
+    id: row.id,
+    accountingExternalId: row.accounting_external_id,
+    amountGross: row.amount_gross,
+  }));
 }
 
 // Isolated per row: one voucher's error used to abort every row after it for that run, so a single
@@ -130,8 +130,9 @@ async function syncAndRecord(db: Db) {
       .eq("key", JOB_KEY);
     if (before?.last_status !== "failed") {
       await db.rpc("notify_administrators", {
-        p_note_key: "lexwareSyncFailed",
-        p_path: "/incoming-invoices",
+        p_note_key: "lexwareSyncFailedWithReason",
+        p_note_params: { error: message.slice(0, 200) },
+        p_path: "/notifications?tab=meldungen",
         p_source: "sync",
       });
     }

@@ -1,5 +1,4 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useFocus } from "@/lib/use-focus";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -123,7 +122,6 @@ function isCardProgram(a: BankAccount): boolean {
  * be read would produce headers with nothing behind them.
  */
 function BankAccountsPage() {
-  useFocus();
   const { t } = useTranslation();
   const { bank } = Route.useSearch();
   const navigate = useNavigate();

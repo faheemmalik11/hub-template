@@ -2,19 +2,21 @@ import { useCallback, useMemo } from "react";
 import { BUCKET } from "@/config/buckets";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
-import type { AccessPermission } from "@/kit/components/access";
-import type { ProfileAdapter, ProfileUser } from "@/kit/adapters";
+import { WrongPasswordError, type ProfileAdapter, type ProfileUser } from "@/kit/adapters";
 
 import { sb } from "@/data/client";
-import { useAuth } from "@/lib/auth";
-import { usePermissionCatalogue, type PermissionRow } from "@/data";
+import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, useAuth } from "@/lib/auth";
+import { usePermissionCatalogue } from "@/data";
+import { usePermissionRows } from "@/hub/adapters/permission-rows";
 import { useTranslation } from "@/lib/i18n";
 
 const PICTURE_BUCKET = BUCKET.profilePictures;
 const MAX_PICTURE_BYTES = 2 * 1024 * 1024;
 const PICTURE_TYPES = ["image/png", "image/jpeg", "image/webp"];
 // The same floor completePasswordChange enforces, so the form never offers a password it rejects.
-const MIN_PASSWORD_LENGTH = 8;
+const MIN_PASSWORD_LENGTH = PASSWORD_MIN_LENGTH;
+const MAX_PASSWORD_LENGTH = PASSWORD_MAX_LENGTH;
+const MAX_NAME_LENGTH = 120;
 
 interface MyProfileRow {
   id: string;
@@ -32,6 +34,30 @@ function picturePathFromUrl(url: string | null): string | null {
   return url.slice(at + marker.length);
 }
 
+function useMyAccessRows(held: string[]) {
+  const { t } = useTranslation();
+  const catalogueQuery = usePermissionCatalogue();
+  const { rows, fullRows, partialRows } = usePermissionRows(catalogueQuery.data);
+  const full = new Set(fullRows(held));
+  const partial = new Set(partialRows(held));
+  return {
+    data: catalogueQuery.data
+      ? rows
+          .filter((row) => full.has(row.key) || partial.has(row.key))
+          .map((row) =>
+            partial.has(row.key)
+              ? { key: row.key, label: t(`team.permissions.group.${row.key}.topic`) }
+              : { key: row.key, label: row.label, description: row.description ?? undefined },
+          )
+      : undefined,
+    isLoading: catalogueQuery.isLoading,
+    isError: catalogueQuery.isError,
+    error: catalogueQuery.error,
+    isRefreshing: catalogueQuery.isRefetching,
+    refetch: () => void catalogueQuery.refetch(),
+  };
+}
+
 /**
  * Mein Profil, backed by the three self-service RPCs from migration 20260911160000.
  *
@@ -40,8 +66,7 @@ function picturePathFromUrl(url: string | null): string | null {
  * `updateEmail` is left out and the kit page shows the field locked.
  */
 export function useProfileAdapter(): ProfileAdapter {
-  const { t, i18n } = useTranslation();
-  const german = i18n.language.startsWith("de");
+  const { t } = useTranslation();
   const { user, role, permissions, refreshProfile, completePasswordChange } = useAuth();
   const queryClient = useQueryClient();
 
@@ -56,26 +81,6 @@ export function useProfileAdapter(): ProfileAdapter {
       return row;
     },
   });
-
-  const catalogueQuery = usePermissionCatalogue();
-
-  const catalogue = useMemo<AccessPermission[]>(
-    () =>
-      (catalogueQuery.data ?? []).map((permission: PermissionRow) => ({
-        key: permission.key,
-        category: permission.category,
-        label: t(`permissions.${permission.key}.label`, {
-          defaultValue: (german ? permission.label_de : permission.label_en) ?? permission.key,
-        }),
-        description: t(`permissions.${permission.key}.desc`, {
-          defaultValue:
-            (german ? permission.description_de : permission.description_en) ??
-            permission.description_de ??
-            "",
-        }),
-      })),
-    [catalogueQuery.data, german, t],
-  );
 
   const profile = useMemo<ProfileUser | undefined>(() => {
     const row = profileQuery.data;
@@ -112,14 +117,7 @@ export function useProfileAdapter(): ProfileAdapter {
       isRefreshing: profileQuery.isRefetching,
       refetch: () => void profileQuery.refetch(),
     }),
-    usePermissionCatalogue: () => ({
-      data: catalogueQuery.data ? catalogue : undefined,
-      isLoading: catalogueQuery.isLoading,
-      isError: catalogueQuery.isError,
-      error: catalogueQuery.error,
-      isRefreshing: catalogueQuery.isRefetching,
-      refetch: () => void catalogueQuery.refetch(),
-    }),
+    useAccessRows: useMyAccessRows,
 
     updateName: async ({ name }) => {
       const { error } = await sb.rpc("set_my_name", { p_name: name });
@@ -137,7 +135,7 @@ export function useProfileAdapter(): ProfileAdapter {
         email,
         password: currentPassword,
       });
-      if (signInError) throw new Error(t("profile.error.passwordWrong"));
+      if (signInError) throw new WrongPasswordError(t("profile.error.passwordWrong"));
 
       const result = await completePasswordChange(newPassword);
       if (!result.ok) throw new Error(result.raw ?? t("profile.error.passwordChangeFailed"));
@@ -176,6 +174,8 @@ export function useProfileAdapter(): ProfileAdapter {
     },
 
     passwordMinLength: MIN_PASSWORD_LENGTH,
+    passwordMaxLength: MAX_PASSWORD_LENGTH,
+    nameMaxLength: MAX_NAME_LENGTH,
     maxPictureSizeBytes: MAX_PICTURE_BYTES,
     acceptedPictureTypes: PICTURE_TYPES,
   };

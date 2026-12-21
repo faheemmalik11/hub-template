@@ -139,7 +139,12 @@ export function NewEmployeeSheet({
               <Label className="text-xs text-muted-foreground">
                 {newLabels.name} <span className="text-destructive">*</span>
               </Label>
-              <Input value={name} onChange={(event) => setName(event.target.value)} aria-required />
+              <Input
+                value={name}
+                maxLength={200}
+                onChange={(event) => setName(event.target.value)}
+                aria-required
+              />
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
@@ -147,6 +152,7 @@ export function NewEmployeeSheet({
               </Label>
               <Input
                 type="email"
+                maxLength={254}
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder={`name@${adapter.emailDomain}`}

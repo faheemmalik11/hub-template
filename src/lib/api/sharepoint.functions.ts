@@ -13,6 +13,11 @@ import {
 import { searchSharePoint, type SharePointSearchHit } from "@/lib/graph/search-sharepoint.server";
 import type { FolderOption } from "@/lib/inbox/folder-option";
 import { errorText } from "@/lib/data/format";
+import {
+  sharePointAddressInput,
+  sharePointSearchInput,
+  sharePointSiteIdInput,
+} from "@/lib/api/sharepoint-input";
 
 const SEARCH_RIGHTS = [PERMISSIONS.sourcesSharepoint];
 const FOLDER_PICKER_RIGHTS = [
@@ -38,7 +43,7 @@ const SITE_RESOLVE_CODES: Record<string, string> = {
 
 export const findSharePointSite = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((address: string) => address)
+  .validator((address: unknown) => sharePointAddressInput.parse(address))
   .handler(async ({ data: address, context }): Promise<SharePointSite> => {
     await requireAnyPermission(context.claims, FOLDER_PICKER_RIGHTS);
     try {
@@ -60,7 +65,7 @@ export const getSharePointSites = createServerFn({ method: "GET" })
 
 export const getSharePointFolders = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((siteId: string) => siteId)
+  .validator((siteId: unknown) => sharePointSiteIdInput.parse(siteId))
   .handler(async ({ data: siteId, context }): Promise<FolderOption[]> => {
     await requireAnyPermission(context.claims, FOLDER_PICKER_RIGHTS);
     return callProvider(() => listSharePointFolders(siteId), "GRAPH_API_ERROR");
@@ -68,7 +73,7 @@ export const getSharePointFolders = createServerFn({ method: "GET" })
 
 export const searchSharePointDocuments = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .validator((queryText: string) => queryText)
+  .validator((queryText: unknown) => sharePointSearchInput.parse(queryText))
   .handler(async ({ data: queryText, context }): Promise<SharePointSearchHit[]> => {
     await requireAnyPermission(context.claims, SEARCH_RIGHTS);
     return callProvider(() => searchSharePoint(queryText), "GRAPH_API_ERROR");

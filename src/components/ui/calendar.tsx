@@ -15,7 +15,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
-function CalendarMonthYearDropdown({ options, value, onChange, disabled, ...props }: DropdownProps) {
+function CalendarMonthYearDropdown({
+  options,
+  value,
+  onChange,
+  disabled,
+  ...props
+}: DropdownProps) {
   const selected = options?.find((option) => option.value === value);
   return (
     <Select

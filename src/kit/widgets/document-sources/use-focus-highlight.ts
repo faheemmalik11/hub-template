@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-const HIGHLIGHT = ["ring-2", "ring-amber-500", "ring-offset-4", "rounded-md", "bg-amber-50"];
+const HIGHLIGHT = ["bg-warning-soft", "shadow-md", "transition-shadow", "duration-700"];
 
 /**
  * Scrolls to the field a deep link points at and flashes it.

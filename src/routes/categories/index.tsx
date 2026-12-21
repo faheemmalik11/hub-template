@@ -45,6 +45,7 @@ import {
 } from "@/data";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { useTranslation } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
 import type { CostAnalysisCategory } from "@/lib/data/types";
 import { LEER } from "@/components/assignment/rule-row";
 import { NewCategoryDialog } from "@/components/categories/new-category-dialog";
@@ -81,6 +82,8 @@ function CategoriesTab() {
   const { t } = useTranslation();
   const categoriesQ = useCostAnalysisCategories();
   const categories = useMemo(() => categoriesQ.data ?? [], [categoriesQ.data]);
+  const { can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const lexofficeDocumentSyncOn = useFeature(PERMISSIONS.lexofficeDocumentSync);
   const lexofficeCategoriesQ = useLexofficeCategories(lexofficeDocumentSyncOn);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -171,7 +174,7 @@ function CategoriesTab() {
               {t("categories.field.lexwareCategoryRefresh")}
             </Button>
           )}
-          <NewCategoryDialog categories={categories} />
+          {canWriteMasterData && <NewCategoryDialog categories={categories} />}
         </div>
       </div>
 
@@ -237,14 +240,19 @@ function CategoriesTab() {
                         </TableCell>
                         {lexofficeDocumentSyncOn && (
                           <TableCell>
-                            <LexwareCategoryCell category={group} />
+                            <LexwareCategoryCell category={group} readOnly={!canWriteMasterData} />
                           </TableCell>
                         )}
                         <TableCell className="text-right">
                           <div className="flex items-center justify-end gap-1">
                             {/* The spec's "+ on a parent adds a subcategory beneath it". */}
-                            <NewCategoryDialog categories={categories} presetParentId={group.id} />
-                            <CategoryActions category={group} />
+                            {canWriteMasterData && (
+                              <NewCategoryDialog
+                                categories={categories}
+                                presetParentId={group.id}
+                              />
+                            )}
+                            {canWriteMasterData && <CategoryActions category={group} />}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -264,11 +272,14 @@ function CategoriesTab() {
                               </TableCell>
                               {lexofficeDocumentSyncOn && (
                                 <TableCell>
-                                  <LexwareCategoryCell category={k} />
+                                  <LexwareCategoryCell
+                                    category={k}
+                                    readOnly={!canWriteMasterData}
+                                  />
                                 </TableCell>
                               )}
                               <TableCell className="text-right">
-                                <CategoryActions category={k} />
+                                {canWriteMasterData && <CategoryActions category={k} />}
                               </TableCell>
                             </TableRow>
                           ))
@@ -320,12 +331,14 @@ function CategoriesTab() {
                   {group.note && <p className="mt-1 text-xs text-muted-foreground">{group.note}</p>}
                   {lexofficeDocumentSyncOn && (
                     <div className="mt-2">
-                      <LexwareCategoryCell category={group} />
+                      <LexwareCategoryCell category={group} readOnly={!canWriteMasterData} />
                     </div>
                   )}
                   <div className="mt-2 flex items-center gap-1">
-                    <NewCategoryDialog categories={categories} presetParentId={group.id} />
-                    <CategoryActions category={group} />
+                    {canWriteMasterData && (
+                      <NewCategoryDialog categories={categories} presetParentId={group.id} />
+                    )}
+                    {canWriteMasterData && <CategoryActions category={group} />}
                   </div>
                   {isOpen && kids.length > 0 && (
                     <div className="mt-3 space-y-3 border-t border-border pt-3">
@@ -342,11 +355,11 @@ function CategoriesTab() {
                           )}
                           {lexofficeDocumentSyncOn && (
                             <div className="mt-1.5">
-                              <LexwareCategoryCell category={k} />
+                              <LexwareCategoryCell category={k} readOnly={!canWriteMasterData} />
                             </div>
                           )}
                           <div className="mt-1.5">
-                            <CategoryActions category={k} />
+                            {canWriteMasterData && <CategoryActions category={k} />}
                           </div>
                         </div>
                       ))}
@@ -506,7 +519,13 @@ function CategoryActions({ category }: { category: CostAnalysisCategory }) {
   );
 }
 
-function LexwareCategoryCell({ category }: { category: CostAnalysisCategory }) {
+function LexwareCategoryCell({
+  category,
+  readOnly,
+}: {
+  category: CostAnalysisCategory;
+  readOnly: boolean;
+}) {
   const { t } = useTranslation();
   const lexofficeCategories = useLexofficeCategories(true);
   const update = useUpdateCostAnalysisCategory();
@@ -530,7 +549,7 @@ function LexwareCategoryCell({ category }: { category: CostAnalysisCategory }) {
           },
         )
       }
-      disabled={update.isPending}
+      disabled={update.isPending || readOnly}
       className="w-full max-w-[16rem] min-w-[12rem]"
       options={[
         { value: LEER, label: t("categories.field.lexwareCategoryNone") },

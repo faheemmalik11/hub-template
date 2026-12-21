@@ -151,7 +151,7 @@ function FileNamingPage() {
         ) : q.isLoading || !q.data ? (
           <Skeleton className="h-96 w-full" />
         ) : (
-          <SettingsForm settings={q.data} canEdit={can(PERMISSIONS.pageFileNaming)} />
+          <SettingsForm settings={q.data} canEdit={can(PERMISSIONS.settingsManage)} />
         )}
       </div>
     </div>

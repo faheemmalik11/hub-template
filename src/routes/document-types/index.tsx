@@ -33,6 +33,8 @@ import { useDocumentTypes, useSaveDocumentType } from "@/data/document-types";
 import type { DocumentType } from "@/data/document-types";
 import { errorText } from "@/lib/data/format";
 import { useTranslation } from "@/lib/i18n";
+import { PERMISSIONS } from "@/config/permissions";
+import { useAuth } from "@/lib/auth";
 import { pageTitle } from "@/config/brand";
 
 function documentTypeKey(value: string): string {
@@ -53,6 +55,8 @@ export const Route = createFileRoute("/document-types/")({
 });
 
 function DocumentTypesPage() {
+  const { can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const { t } = useTranslation();
   const q = useDocumentTypes();
   const [search, setSearch] = useState("");
@@ -100,7 +104,7 @@ function DocumentTypesPage() {
                   reset: t("documentTypes.filter.reset"),
                 }}
               />
-              <TypeDialog all={all} />
+              {canWriteMasterData && <TypeDialog all={all} />}
             </>
           }
         />
@@ -166,7 +170,7 @@ function DocumentTypesPage() {
                   </TableCell>
                   <TableCell>
                     <div className="flex justify-end">
-                      <TypeDialog row={row} all={all} />
+                      {canWriteMasterData && <TypeDialog row={row} all={all} />}
                     </div>
                   </TableCell>
                 </TableRow>

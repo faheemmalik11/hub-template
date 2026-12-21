@@ -39,6 +39,7 @@ export {
   useNotMatchableDocuments,
   usePropertyDocumentAggregate,
   usePropertyDocumentTotals,
+  useLexwareLinkedIds,
   useOpenDocuments,
   useOpenDocumentsInfinite,
   useRetryLexofficeDocumentPush,

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useFocus } from "@/lib/use-focus";
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { toast } from "sonner";
 
@@ -73,7 +72,6 @@ export function PropertiesList({
   config: PropertiesConfig;
   search: PropertiesSearch;
 }) {
-  useFocus();
   const { t } = useTranslation();
   const propertiesQ = useProperties();
   const totalsQ = usePropertyDocumentTotals();
@@ -335,7 +333,9 @@ export function PropertiesList({
                 }}
                 mobileExtra={mobileSortField}
               />
-              <NewPropertyDialog config={config} initialCode={search.new} />
+              {config.creating !== false && (
+                <NewPropertyDialog config={config} initialCode={search.new} />
+              )}
             </>
           }
         />

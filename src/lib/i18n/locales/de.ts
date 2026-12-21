@@ -177,7 +177,7 @@ const de = {
       },
       permissionRow: {
         title: "So lesen Sie eine Zeile",
-        text: "Jede Zeile ist ein Recht, jede Spalte eine Rolle. Ein Haken bedeutet, dass die Rolle dieses Recht hat. Ein Klick auf das Kästchen schaltet es sofort ein oder aus.",
+        text: "Jede Zeile ist eine Gruppe von Rechten, jede Spalte eine Rolle. Ein Haken bedeutet, dass die Rolle alle hat. Ein Strich bedeutet, dass sie nur einen Teil hat. Speichern Sie, damit die Änderung gilt.",
         hint: "Eine Änderung gilt sofort für alle mit dieser Rolle, außer für Personen mit einer eigenen Ausnahme unter „Personen“.",
       },
       permissionGroup: {
@@ -187,7 +187,7 @@ const de = {
       },
       roles: {
         title: "Was jede Rolle darf",
-        text: "Jede Zeile ist eine einzelne Berechtigung, jede Spalte eine Rolle. Ein Häkchen erlaubt dieser Rolle die Berechtigung, ein Klick auf das Kästchen schaltet sie um.",
+        text: "Jede Zeile ist eine Gruppe von Rechten, jede Spalte eine Rolle. Ein Häkchen gibt der Rolle die ganze Gruppe, ein Klick auf das Kästchen ändert das.",
         hint: 'Eine Änderung gilt sofort für alle Personen mit dieser Rolle, außer für Personen, denen unter "Personen" eine eigene Ausnahme gesetzt wurde.',
       },
     },
@@ -849,6 +849,7 @@ const de = {
       account_deactivated:
         "Dieses Konto ist deaktiviert. Bitte wenden Sie sich an einen Administrator.",
       password_too_short: "Das Passwort muss mindestens 8 Zeichen lang sein.",
+      password_too_long: "Das Passwort darf höchstens 72 Zeichen lang sein.",
     },
     login: {
       heading: "Anmelden",
@@ -872,7 +873,7 @@ const de = {
       hint: "{{email}}. Das Einmal-Passwort muss vor der ersten Nutzung durch ein eigenes ersetzt werden.",
       newPassword: "Neues Passwort",
       confirmPassword: "Passwort bestätigen",
-      minLengthNote: "Mindestens 8 Zeichen.",
+      minLengthNote: "Zwischen 8 und 72 Zeichen.",
       submit: "Passwort speichern",
       submitting: "Speichert …",
       mismatch: "Die Passwörter stimmen nicht überein.",
@@ -1178,7 +1179,10 @@ const de = {
       unmaintainedCrmFields_other: "Bei {{count}} Verkäufen fehlen Felder aus PropStack",
       demoCleanupFailed: "Die nächtliche Bereinigung der Testdaten ist fehlgeschlagen: {{error}}",
       lexwareSyncFailed: "Der Lexware-Zahlungsabgleich ist fehlgeschlagen.",
+      lexwareSyncFailedWithReason:
+        "Der Abgleich der Zahlungen mit Lexware ist fehlgeschlagen: {{error}}",
       crmSyncFailed: "Der CRM-Abgleich ist fehlgeschlagen.",
+      crmSyncFailedWithReason: "Der CRM-Abgleich ist fehlgeschlagen: {{error}}",
       unknownReferrer: "Tippgeber",
     },
     dateRange: {
@@ -1307,9 +1311,9 @@ const de = {
       standInPay:
         "Ihr Konto kann keine Zahlungen bestätigen. Wir haben das für Sie erledigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
       standInPaySynced:
-        "Wenn eine Rechnung freigegeben wird, geht sie automatisch an Lexoffice, ohne zusätzlichen Klick. Lexoffice verfolgt die echte Bankzahlung und meldet sie Ihrem Hub, sobald sie eingeht, sodass die Rechnung hier von selbst als bezahlt angezeigt wird. Für diese Übungsrechnung haben wir diese Zahlung bereits für Sie bestätigt. Klicken Sie auf den Tab „Zahlung & Abgleich“, um sie zu sehen, und dann auf „Nächster Schritt“, um fortzufahren.",
-      lexofficePushToast: "Wird an Lexoffice gesendet …",
-      lexofficeConfirmedToast: "Lexoffice hat die Zahlung bestätigt",
+        "Wenn eine Rechnung freigegeben und an Lexware gesendet ist, verfolgt Lexware die echte Bankzahlung und meldet sie Ihrem Hub, sobald sie eingeht, sodass die Rechnung hier von selbst als bezahlt angezeigt wird. Für diese Übungsrechnung haben wir diese Zahlung bereits für Sie bestätigt. Klicken Sie auf den Tab „Zahlung & Abgleich“, um sie zu sehen, und dann auf „Nächster Schritt“, um fortzufahren.",
+      lexofficePushToast: "Wird an Lexware gesendet …",
+      lexofficeConfirmedToast: "Lexware hat die Zahlung bestätigt",
       standInViewCalculation:
         "Ihr Konto kann keine Provisionsbeträge sehen. Das ist bei Ihrer Rolle normal. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
       rolePay: "Zahlungs-Schritt",
@@ -1382,6 +1386,8 @@ const de = {
       reviewOutcome:
         "Mit diesem Klick sagen Sie: Die Daten stimmen. Jetzt prüft eine zweite Person, bevor Geld fließt.",
       reviewDeviation: "Ab welchem Betrag muss eine Rechnung bei Ihnen freigegeben werden?",
+      approveBothLevelsInstruction:
+        'Ihr Konto kann beide Freigaben mit einem Klick geben. Klicken Sie auf "Freigegeben (Vorgesetzter)". Damit geben Sie die Rechnung frei und erteilen zugleich die endgültige Freigabe.',
       approveInstruction: "Prüfen Sie die Rechnung und geben Sie sie frei.",
       approveOutcome:
         "Geld ist im Spiel, also entscheidet ein Mensch. Ohne Freigabe kann die Rechnung nicht bezahlt werden.",
@@ -3139,6 +3145,10 @@ const de = {
         prozent: "KI-Konfidenz: {{percent}} %",
         hint: "Wie sicher die KI ist, dass sie die Felder richtig gelesen hat. Das ist unabhängig von den Prüfungen. Ein Beleg kann sicher gelesen sein und trotzdem eine Prüfung brauchen.",
       },
+      paymentStatus: {
+        paidByLexware:
+          "Lexware meldet dem Hub, wenn diese Rechnung bezahlt ist. Der Status ändert sich, sobald Lexware die Zahlung meldet.",
+      },
       zahlung: {
         keineZahlBerechtigung:
           "Dafür fehlt Ihnen die Berechtigung. Zahlungen darf nur auslösen, wer dafür freigeschaltet ist.",
@@ -3465,6 +3475,12 @@ const de = {
 
   // Suppliers (Lieferanten) — list + detail pages.
   suppliers: {
+    validation: {
+      name: "Bitte einen Namen eingeben, z. B. Muster GmbH.",
+      phone: "Bitte eine gültige Telefonnummer eingeben, z. B. +49 40 123456.",
+      email: "Bitte eine gültige E-Mail-Adresse eingeben, z. B. name@firma.de.",
+      tooLong: "Diese Eingabe ist zu lang. Bitte kürzen.",
+    },
     list: {
       title: "Lieferanten",
       subtitle: "Kreditorenstamm aus der Pipeline: Basis für Überweisungen und Auswertungen.",
@@ -3647,6 +3663,8 @@ const de = {
         },
       },
       bankAccounts: {
+        bicInvalid:
+          "Bitte eine gültige BIC eingeben, z. B. COBADEFFXXX, oder das Feld leer lassen.",
         new: {
           badge: "Neu",
           header: "Neue IBAN",
@@ -3748,6 +3766,9 @@ const de = {
       zip: "Bitte eine gültige PLZ eingeben, z. B. 20095.",
       city: "Bitte einen Ort eingeben, z. B. Hamburg.",
       email: "Bitte eine gültige E-Mail-Adresse eingeben, z. B. name@firma.de.",
+      phone: "Bitte eine gültige Telefonnummer eingeben, z. B. +49 40 123456.",
+      taxNumber: "Bitte eine gültige Steuernummer eingeben, z. B. 12/345/67890.",
+      tooLong: "Diese Eingabe ist zu lang. Bitte kürzen.",
     },
     list: {
       // Das Filter-Popover der Kundenliste.
@@ -3882,6 +3903,7 @@ const de = {
     validation: {
       code: "Bitte einen Code eingeben, z. B. IMKO.",
       codeFormat: "Nur Buchstaben und Ziffern, ohne Leer- und Sonderzeichen.",
+      nameLength: "Der Name darf höchstens 200 Zeichen lang sein.",
       codeLength: "Der Code darf höchstens 16 Zeichen lang sein.",
       name: "Bitte einen Namen eingeben, z. B. Muster GmbH.",
     },
@@ -4418,7 +4440,7 @@ const de = {
       deleteDesc:
         'Die Regel „{{value}}" greift danach nicht mehr. Sie bleibt revisionssicher gespeichert, weil sie bestehende Zuordnungen geprägt hat. Bereits gesetzte Werte auf Belegen bleiben unverändert.',
       deleteConfirm: "Regel löschen",
-      reasonPlaceholder: "Grund (optional)",
+      reasonPlaceholder: "Grund",
       apply: "Jetzt anwenden",
       applyTitle: "Regel auf bestehende Belege anwenden?",
       applyDesc:
@@ -4767,6 +4789,7 @@ const de = {
     title: "Mein Profil",
     subtitle: "Ihr Name, Ihre Anmeldedaten und was Ihr Konto darf.",
     picture: {
+      unreadable: "Diese Datei ist kein Bild, das geöffnet werden kann.",
       title: "Profilbild",
       desc: "Wird überall neben Ihrem Namen angezeigt.",
       choose: "Bild hochladen",
@@ -4786,6 +4809,8 @@ const de = {
       cancel: "Abbrechen",
     },
     details: {
+      discard: "Verwerfen",
+      nameTooLong: "Höchstens {{max}} Zeichen.",
       title: "Name und E-Mail",
       desc: "Wie Sie für Ihre Kolleginnen und Kollegen erscheinen und womit Sie sich anmelden.",
       name: "Name",
@@ -4802,6 +4827,9 @@ const de = {
       error: "Speichern fehlgeschlagen: {{error}}",
     },
     password: {
+      discard: "Verwerfen",
+      currentRequired: "Geben Sie Ihr jetziges Passwort ein.",
+      repeatRequired: "Geben Sie das neue Passwort noch einmal ein.",
       title: "Passwort",
       desc: "Wählen Sie ein Passwort, das Sie nirgendwo sonst verwenden.",
       current: "Aktuelles Passwort",
@@ -4819,13 +4847,14 @@ const de = {
       locked: "Ihr Passwort wird außerhalb dieser Anwendung verwaltet.",
     },
     access: {
-      title: "Rolle und Rechte",
-      desc: "Was Ihr Konto darf.",
+      title: "Was Sie tun dürfen",
+      desc: "Ihre Rechte im Hub.",
       role: "Rolle",
       permissions: "Rechte",
       readOnly:
         "Diese Liste zeigt, was Sie haben. Für eine Änderung wenden Sie sich an eine Administratorin oder einen Administrator.",
-      readOnlyOwner: "Das Eigentümerkonto hält immer alle Rechte.",
+      openTeam: "Team & Rollen öffnen",
+      readOnlyOwner: "Die Rechte des Inhaberkontos können hier nicht geändert werden.",
       readOnlyAdmin: "Diese Liste zeigt, was Sie haben. Ändern können Sie das unter Team & Rollen.",
       empty: "Für Ihr Konto sind keine Rechte hinterlegt.",
     },
@@ -5636,6 +5665,24 @@ const de = {
       yes: "Ja",
       no: "Nein",
     },
+    validation: {
+      notANumber: "Geben Sie eine Zahl ein, zum Beispiel 1250,50.",
+      moneyDecimals: "Verwenden Sie höchstens zwei Nachkommastellen, zum Beispiel 1250,50.",
+      percentDecimals: "Verwenden Sie höchstens drei Nachkommastellen, zum Beispiel 3,57.",
+      dateInvalid: "Geben Sie ein gültiges Datum zwischen 2000 und 2100 ein.",
+      dueBeforeNotary: "Das Fälligkeitsdatum darf nicht vor dem Notartermin liegen.",
+      priceRange: "Der Kaufpreis muss größer als 0 und höchstens 1.000.000.000 sein.",
+      vatRange: "Der Umsatzsteuersatz muss zwischen 0 und 100 liegen.",
+      rateRange: "Der Provisionssatz muss größer als 0 und höchstens 100 sein.",
+      feeAmountRange: "Die feste Provision muss größer als 0 und höchstens 1.000.000.000 sein.",
+      shareRange: "Der Anteil muss größer als 0 und höchstens 100 sein.",
+      discountRange: "Der Nachlass muss 0 oder mehr und höchstens 1.000.000.000 sein.",
+      discountReasonTooLong: "Halten Sie den Grund unter 500 Zeichen.",
+      noteTooLong: "Halten Sie die Notiz unter 2.000 Zeichen.",
+      costAmountRange: "Die Kosten müssen größer als 0 und höchstens 1.000.000.000 sein.",
+      costDescriptionTooLong: "Halten Sie die Beschreibung unter 200 Zeichen.",
+      fixBeforeSaving: "Korrigieren Sie die markierten Felder, bevor Sie speichern.",
+    },
     sale: {
       title: "Verkauf",
       property: "Objekt",
@@ -6014,6 +6061,12 @@ const de = {
       createInvoicesConfirmTitle: "Rechnungen erstellen?",
       createInvoicesConfirmDesc:
         "Dies erstellt die Rechnungen und sendet sie sofort an Lexware, ohne weiteren Schritt. Sobald eine Rechnung in Lexware existiert, kann sie nicht mehr gelöscht werden. Sie kann nur noch storniert werden, und das bleibt dort für immer sichtbar. Prüfen Sie die Zahlen, bevor Sie fortfahren.",
+      createInvoicesConfirmDescChecked:
+        "Die Rechnungen werden im Hub erstellt. Sie werden noch nicht an Lexware gesendet. Zuerst muss jemand sie auf der Seite Ausgangsrechnungen als geprüft markieren. Prüfen Sie die Zahlen, bevor Sie fortfahren.",
+      createInvoicesConfirmDescDraft:
+        "Die Rechnungen werden erstellt und als Entwurf an Lexware gesendet. Jemand muss sie in Lexware freigeben. Prüfen Sie die Zahlen, bevor Sie fortfahren.",
+      invoicedCheckNote:
+        "Die Rechnungen wurden erstellt. Sie gehen an Lexware, sobald jemand sie als geprüft markiert hat auf der Seite",
       createInvoicesConfirmCancel: "Noch nicht",
       createInvoicesConfirmAction: "Rechnungen erstellen",
       discardConfirmBody:
@@ -6421,6 +6474,12 @@ const de = {
   },
 
   // Open items (Offene Posten) — invoices without a confirmed bank match + unmatched debits.
+  noticeFocus: {
+    showAll: "Alle anzeigen",
+    sales:
+      "Bei diesen Verkäufen fehlt das Zahlungsdatum. Öffnen Sie einen Verkauf und tragen Sie es ein.",
+    bonuses: "Sie sehen den Bonus aus Ihrer Benachrichtigung.",
+  },
   openItems: {
     due: {
       // Short forms for the list's Fällig column, where the row already carries the date.
@@ -6450,8 +6509,7 @@ const de = {
     title: "Bankabgleich",
     subtitle: "Rechnungen mit Bankzahlungen abgleichen.",
     titleExternal: "Offene Posten",
-    subtitleExternal:
-      "Was noch offen ist. Der Zahlungsstatus wird automatisch aus Lexware übernommen.",
+    subtitleExternal: "Rechnungen, die noch nicht bezahlt sind.",
     subtitleMissing: "Banktransaktionen den passenden Rechnungen zuordnen.",
     noCompany: "Ohne Gesellschaft",
     filterReset: "Filter zurücksetzen",
@@ -6469,7 +6527,18 @@ const de = {
     emptyTitle: "Keine offenen Posten",
     emptyHint:
       "Alle Rechnungen sind vollständig per Bankabgleich gedeckt, oder es sind noch keine vorhanden.",
+    notInLexware: "Nicht in Lexware",
+    updatesFromLexware: "Kommt aus Lexware",
+    markPaid: {
+      button: "Als bezahlt markieren",
+      title: "Als bezahlt markieren?",
+      text: "Die Rechnung {{name}} wird aus dieser Liste entfernt. Nur bestätigen, wenn sie wirklich bezahlt ist.",
+      cancel: "Abbrechen",
+      done: "Als bezahlt markiert",
+      failed: "Konnte nicht als bezahlt markiert werden: {{error}}",
+    },
     tab: {
+      unpaidBills: "Unbezahlte Rechnungen",
       invoices: "Rechnungen zuordnen",
       missing: "Zahlungen zuordnen",
     },
@@ -7163,8 +7232,8 @@ const de = {
       delete: {
         button: "Löschen",
         title: "Ausgangsrechnung löschen?",
-        desc: "Die Rechnung wird ausgeblendet, bleibt aber revisionssicher gespeichert (im Papierkorb wiederherstellbar). Optional ein Grund:",
-        reasonPlaceholder: "Grund (optional), z. B. versehentlich doppelt angelegt",
+        desc: "Die Rechnung wird ausgeblendet, bleibt aber revisionssicher gespeichert (im Papierkorb wiederherstellbar). Bitte gib einen Grund an:",
+        reasonPlaceholder: "Grund, z. B. versehentlich doppelt angelegt",
         cancel: "Abbrechen",
         confirm: "Löschen",
         toastOk: "Ausgangsrechnung gelöscht (im Papierkorb wiederherstellbar).",
@@ -7269,7 +7338,7 @@ const de = {
     recurring: "wiederkehrend",
     empty: "Keine manuellen Buchungen in diesem Zeitraum.",
     field: {
-      reason: "Grund (optional)",
+      reason: "Grund",
       company: "Gesellschaft",
       year: "Jahr",
       category: "BWA-Linie / Kategorie",
@@ -8642,7 +8711,6 @@ const de = {
       superAdminCannotBeDeactivated: "Der Super-Admin kann nicht deaktiviert werden.",
     },
     list: {
-      rightsCount: "{{n}} von {{total}}",
       rightsAll: "alle",
       search: "Name, E-Mail oder Rolle suchen …",
       inactiveOnly: "Nur inaktive",
@@ -8727,7 +8795,74 @@ const de = {
     permissions: {
       title: "Was diese Person darf",
       hint: "Standardmäßig gilt, was die Rolle erlaubt. Hier setzen Sie Ausnahmen für diese eine Person — an- oder abwählen.",
+      partly: "nur teilweise",
+      without: "Nicht erlaubt: {{list}}",
+      partlyHint:
+        "Ein Strich bedeutet: Nur ein Teil davon ist erlaubt. Die Zeile darunter sagt, was nicht erlaubt ist.",
+      group: {
+        basics: {
+          topic: "Grundseiten",
+          label: "Übersicht, Mein Profil und Benachrichtigungen sehen",
+          desc: "Übersicht, eigenes Profil, erste Schritte und Benachrichtigungen.",
+        },
+        invoicesView: {
+          topic: "Rechnungen ansehen",
+          label: "Rechnungen ansehen",
+          desc: "Eingangs- und Ausgangsrechnungen und ihre Quellen sehen.",
+        },
+        invoicesEdit: {
+          topic: "Rechnungen ändern",
+          label: "Rechnungen hinzufügen und ändern",
+          desc: "Rechnungen ändern und hochladen, ablegen und an die Buchhaltung senden.",
+        },
+        invoicesApprove: {
+          topic: "Rechnungen freigeben",
+          label: "Rechnungen freigeben",
+          desc: "Rechnungen prüfen, endgültig freigeben und den Status von Hand setzen.",
+        },
+        commissionsOwn: {
+          topic: "Ihre eigenen Provisionen",
+          label: "Eigene Provisionen eintragen und sehen",
+          desc: "Eigene Provisionen und Boni eintragen und sehen.",
+        },
+        commissionsAll: {
+          topic: "Nacharbeit bei Provisionen",
+          label: "Provisionen von allen sehen und prüfen",
+          desc: "Alle sehen, ihre Boni prüfen und Beträge an die Makler-Software zurücksenden.",
+        },
+        masterData: {
+          topic: "Lieferanten, Kunden und Objekte",
+          label: "Lieferanten, Kunden und Objekte verwalten",
+          desc: "Lieferanten, Kunden, Gesellschaften, Objekte und Kategorien.",
+        },
+        banking: {
+          topic: "Bankkonten und Umsätze",
+          label: "Bankumsätze sehen und Rechnungen zuordnen",
+          desc: "Bankkonten, Umsätze und offene Posten.",
+        },
+        payments: {
+          topic: "Zahlungen",
+          label: "Zahlungen auslösen",
+          desc: "Eine Zahlung auslösen.",
+        },
+        reports: {
+          topic: "Berichte und Steuerzahlen",
+          label: "Berichte und Steuerzahlen ansehen",
+          desc: "Berichte, Datenexport, Steuerrücklage und Übergabe an die Kanzlei.",
+        },
+        settings: {
+          topic: "Einstellungen und Regeln",
+          label: "Einstellungen und Regeln ändern",
+          desc: "Regeln, Umsatzsteuer, Dateinamen und die Einrichtung des Hubs.",
+        },
+        team: {
+          topic: "Teammitglieder und Änderungen",
+          label: "Teammitglieder verwalten und Änderungen sehen",
+          desc: "Personen verwalten, Aktivitätsprotokoll und Papierkorb sehen.",
+        },
+      },
       category: {
+        rights: "Rechte",
         access: "Zugriff",
         approval: "Freigabe",
         bank: "Bank",
@@ -8839,6 +8974,7 @@ const de = {
         companies: "Gesellschaften",
         companiesAll: "Alle Gesellschaften",
         companiesChoose: "Gesellschaften wählen …",
+        companiesRequired: "Wählen Sie mindestens eine Gesellschaft oder „Alle Gesellschaften“.",
         companiesEmptyHint: "Keine Auswahl = uneingeschränkter Zugriff auf alle Gesellschaften.",
       },
       cancel: "Abbrechen",
@@ -9229,6 +9365,8 @@ const de = {
   errors: {
     serviceNotConfigured:
       "Diese Funktion ist gerade nicht verfügbar. Bitte versuchen Sie es später erneut.",
+    valueRefused:
+      "Einer der Werte ist zu lang oder nicht erlaubt. Bitte kürzen oder korrigieren Sie ihn und versuchen Sie es erneut.",
     noPermission: "Dafür fehlt Ihnen die Berechtigung.",
     dealLocked:
       "Dieser Verkauf kann nicht mehr bearbeitet werden. Es wurden bereits Rechnungen dafür erstellt.",

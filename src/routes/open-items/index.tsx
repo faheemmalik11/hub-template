@@ -37,6 +37,8 @@ import {
   useCompanies,
   useSuppliers,
   useNotMatchableDocuments,
+  useActingCapabilities,
+  useLexwareLinkedIds,
   useOpenDocuments,
   useOutgoingInvoice,
   useOutgoingInvoices,
@@ -61,7 +63,6 @@ import {
   type DueBucket,
 } from "@/lib/data/format";
 import { PeriodPicker, type PeriodValue } from "@/components/home/period-picker";
-import { useFocus } from "@/lib/use-focus";
 import { EmptyState, ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { TablePagination } from "@/components/data-table/table-pagination";
 import { MatchPanel, type MatchPanelTarget } from "@/components/bank/match-panel/match-panel";
@@ -74,6 +75,7 @@ import type { BankTransactionSort } from "@/data";
 import { pageTitle } from "@/config/brand";
 import { PERMISSIONS } from "@/config/permissions";
 import { useFeature } from "@/data/use-feature";
+import { MarkPaidButton } from "@/components/documents/mark-paid-button";
 
 const ALL_COMPANIES = "__alle";
 // "Ohne Gesellschaft" is the most common value in that column (20 of 28 rows on Immonetz, 225 of
@@ -271,7 +273,6 @@ function OpenItemPage() {
     sortMissing: sortMissingParam,
     dirMissing: dirMissingParam,
   } = Route.useSearch();
-  useFocus();
   useEffect(() => {
     const rememberedFocusRowKey = sessionStorage.getItem(OPEN_ITEMS_RETURN_KEY);
     if (!rememberedFocusRowKey) return;
@@ -323,6 +324,18 @@ function OpenItemPage() {
   const [dirMissing, setDirMissing] = useState<SortDir>(dirMissingParam ?? "desc");
 
   const openQ = useOpenDocuments();
+  const lexwareLinked = useLexwareLinkedIds(paymentsHandledExternally).data;
+  const mayMarkPaid = useActingCapabilities().canAlsPerson(PERMISSIONS.paymentsWrite);
+  const paidAction = (row: { id: string; type: string; nr?: string | null }) => {
+    if (!paymentsHandledExternally || !lexwareLinked) return null;
+    if (lexwareLinked.has(row.id))
+      return (
+        <span className="text-xs text-muted-foreground">{t("openItems.updatesFromLexware")}</span>
+      );
+    if (row.type !== "incoming" || !mayMarkPaid)
+      return <span className="text-xs text-muted-foreground">{t("openItems.notInLexware")}</span>;
+    return <MarkPaidButton documentId={row.id} name={row.nr ?? "—"} />;
+  };
   const blockedQ = useNotMatchableDocuments();
   const allocationsQ = useConfirmedAllocations();
   const outgoingInvoicesQ = useOutgoingInvoices();
@@ -829,7 +842,11 @@ function OpenItemPage() {
               data-tour="reconcile-tabs"
             >
               <TabButton active count={openItemRows.length} onClick={() => setTab("invoices")}>
-                {t("openItems.tab.invoices")}
+                {t(
+                  paymentsHandledExternally
+                    ? "openItems.tab.unpaidBills"
+                    : "openItems.tab.invoices",
+                )}
               </TabButton>
               {!paymentsHandledExternally && (
                 <TabButton
@@ -1034,7 +1051,11 @@ function OpenItemPage() {
                 count={openItemRows.length}
                 onClick={() => setTab("invoices")}
               >
-                {t("openItems.tab.invoices")}
+                {t(
+                  paymentsHandledExternally
+                    ? "openItems.tab.unpaidBills"
+                    : "openItems.tab.invoices",
+                )}
               </TabButton>
               <TabButton
                 active
@@ -1314,7 +1335,7 @@ function OpenItemPage() {
                       >
                         {t("openItems.invoices.col.dueAge")}
                       </SortHeader>
-                      <TableHead className="w-[120px]" />
+                      <TableHead className="w-[170px]" />
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -1322,6 +1343,7 @@ function OpenItemPage() {
                       <TableRow
                         key={`${row.type}-${row.id}`}
                         data-focus={`${row.type}-${row.id}`}
+                        data-focus-row
                         className="cursor-pointer"
                         onClick={(e) => openDocument(row, e)}
                       >
@@ -1356,6 +1378,7 @@ function OpenItemPage() {
                           <DueCell row={row} today={today} />
                         </TableCell>
                         <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                          {paidAction(row)}
                           {!row.blocker && !paymentsHandledExternally && (
                             <Button
                               size="sm"
@@ -1380,6 +1403,7 @@ function OpenItemPage() {
                   <div
                     key={`${row.type}-${row.id}`}
                     data-focus={`${row.type}-${row.id}`}
+                    data-focus-row
                     className="cursor-pointer rounded-xl border border-border bg-card p-4"
                     onClick={(e) => openDocument(row, e)}
                   >
@@ -1416,6 +1440,9 @@ function OpenItemPage() {
                         {formatDate(row.invoiceDate)}
                       </span>
                       <DueCell row={row} today={today} />
+                    </div>
+                    <div className="mt-3 flex justify-end" onClick={(e) => e.stopPropagation()}>
+                      {paidAction(row)}
                     </div>
 
                     {!row.blocker && !paymentsHandledExternally && (

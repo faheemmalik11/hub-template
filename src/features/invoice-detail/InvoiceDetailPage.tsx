@@ -570,6 +570,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
   const companiesQ = useCompanies();
   const assignsProperties = useFeature(PERMISSIONS.documentsPropertyAssignment);
   const lexofficeDocumentSyncOn = useFeature(PERMISSIONS.lexofficeDocumentSync);
+  const paymentsOn = useFeature(PERMISSIONS.paymentsWrite);
   const filingSuccessQ = useFilingSuccess(doc.id);
   // A practice document reflects the tenant's real sync setting too; the sync call itself is guarded by doc.is_demo elsewhere.
   const paymentsHandledExternally = lexofficeDocumentSyncOn;
@@ -712,6 +713,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
   // migration 20260828270000), so an enabled button here could only ever open a form that fails on
   // save with a raw Postgres error -- the same defect the paid switch had.
   const canBook = canAlsPerson(PERMISSIONS.documentsWrite);
+  const canCreateRule = canAlsPerson(PERMISSIONS.rulesWrite);
   const canEdit = (section: string) => canBook && (editSection === null || editSection === section);
 
   // The Lieferant section is edited through its own combobox instead of `form`, so diffChanges
@@ -3115,7 +3117,10 @@ function DocumentDetail({ doc }: { doc: Document }) {
               changed, and no fixed margin can chase that. */}
           <div className="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
             <div className="min-w-0">
-              <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight text-foreground sm:max-w-[40ch]">
+              <h1
+                data-focus="record"
+                className="min-w-0 break-words text-2xl font-semibold tracking-tight text-foreground sm:max-w-[40ch]"
+              >
                 {/* Two different things wear this heading: a supplier the invoice is LINKED to, or
                     the issuer name the extraction read off the letterhead and never matched to one.
                     They look identical and behave differently -- only the first is clickable, and
@@ -3377,7 +3382,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
               filled disc, and the ones this person may actually move the invoice to are the only
               ones that can be clicked. The separate workflow menu is gone -- it offered the same
               transitions a second time, in words that never said where the invoice would land. */}
-          <div className="mt-1">
+          <div className="mt-1" data-focus="status">
             {asideTheChain ? (
               <div className="inline-flex items-center gap-2 rounded-md bg-muted px-3 py-1.5 text-base text-muted-foreground">
                 <WorkflowBadge status={wf} />
@@ -3697,7 +3702,10 @@ function DocumentDetail({ doc }: { doc: Document }) {
             <div data-tour="invoice-detail-tabs">
               <div className="sm:hidden">
                 <Select value={activeTab} onValueChange={handleTabChange}>
-                  <SelectTrigger className="w-full bg-card font-medium text-foreground">
+                  <SelectTrigger
+                    data-tour="invoice-detail-tabs-select"
+                    className="w-full bg-card font-medium text-foreground"
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -3731,6 +3739,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
               )}
               <div id={CONFIRMATION_ANCHOR} className="scroll-mt-24">
                 <ConfirmationCard
+                  readOnly={!canBook}
                   document={confirmationCardDocument}
                   companies={companies}
                   properties={properties}
@@ -3762,6 +3771,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                 gates={frontChecklistGates}
                 document={frontChecklistDocument}
                 history={historyQ.data ?? []}
+                readOnly={!canBook}
                 lastAllChecked={lastAllChecked}
                 smallAmount={!!doc.is_small_amount}
                 onTick={writeFrontChecklistHistoryEntry}
@@ -3962,7 +3972,10 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     ) : (
                       <span />
                     )}
-                    {!isEdit("betraege") && doc.vat_rate != null && !rulesQ.data?.vat_rate ? (
+                    {canCreateRule &&
+                    !isEdit("betraege") &&
+                    doc.vat_rate != null &&
+                    !rulesQ.data?.vat_rate ? (
                       <NewRuleDialog
                         fixedTarget="vat_rate"
                         defaultVatRate={doc.vat_rate}
@@ -4298,7 +4311,8 @@ function DocumentDetail({ doc }: { doc: Document }) {
                         this receipt has one) is the suggested scope — both adjustable in the
                         dialog, with the same retroactive preview as the rules screen
                         (Briefing Screen 4: "this would change N receipts"). */}
-                    {!isEdit("booking") &&
+                    {canCreateRule &&
+                    !isEdit("booking") &&
                     doc.category_id &&
                     doc.supplier_id &&
                     !rulesQ.data?.cost_category ? (
@@ -4629,6 +4643,11 @@ function DocumentDetail({ doc }: { doc: Document }) {
                       )}
                     </p>
                   </div>
+                  {!paymentsOn && !doc.paid_at && lexofficeDocumentSyncOn && (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {t("documents.detail.paymentStatus.paidByLexware")}
+                    </p>
+                  )}
                 </Section>
               </div>
 
@@ -6862,7 +6881,7 @@ function RawDataDialog({ extracted }: { extracted: object }) {
         {t("documents.detail.rohdatenShow")}
       </Button>
       <Dialog open={open} onOpenChange={close}>
-        <DialogContent className="flex max-h-[85vh] max-w-3xl flex-col">
+        <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t("documents.detail.rohdaten.titel")}</DialogTitle>
             <DialogDescription>{t("documents.detail.rohdaten.hinweis")}</DialogDescription>

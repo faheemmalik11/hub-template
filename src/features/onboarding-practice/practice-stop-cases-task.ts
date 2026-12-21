@@ -52,7 +52,7 @@ export function buildStopCasesPracticeTask(t: PracticeTranslate): OnboardingTask
         role: "preparer",
         instruction: text("ibanWarningInstruction"),
         expectedOutcome: text("ibanWarningOutcome"),
-        target: "invoice-detail-tab-payment",
+        target: "invoice-detail-tab-payment|invoice-detail-tabs-select",
         path: IBAN_INVOICE_PATH,
         pageLabel: pageInvoice,
         completionCondition: {
@@ -69,7 +69,8 @@ export function buildStopCasesPracticeTask(t: PracticeTranslate): OnboardingTask
         instruction: text("ibanCheckInstruction"),
         expectedOutcome: text("ibanCheckOutcome"),
         helpText: text("ibanWarningHelp"),
-        target: "invoice-detail-payment-warning|invoice-detail-tab-payment",
+        target:
+          "invoice-detail-payment-warning|invoice-detail-tab-payment|invoice-detail-tabs-select",
         path: IBAN_INVOICE_PATH,
         pageLabel: pageInvoice,
         completionCondition: null,
@@ -195,7 +196,7 @@ export function buildStopCasesPracticeTask(t: PracticeTranslate): OnboardingTask
         role: "preparer",
         instruction: text("flyerOpenHistoryInstruction"),
         expectedOutcome: text("flyerOpenHistoryOutcome"),
-        target: "invoice-detail-tab-history",
+        target: "invoice-detail-tab-history|invoice-detail-tabs-select",
         path: FLYER_INVOICE_PATH,
         pageLabel: pageInvoice,
         completionCondition: {

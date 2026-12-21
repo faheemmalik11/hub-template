@@ -1,4 +1,5 @@
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useMemo } from "react";
+import { useFocus } from "@/lib/use-focus";
 import { Link, useMatches, useNavigate, useRouterState } from "@tanstack/react-router";
 import {
   Settings2,
@@ -65,7 +66,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarMenu } from "@/components/ui/sidebar";
 import { NoAccess } from "@/components/layout/no-access";
-import { featureKeyForPath, firstAllowedPath } from "@/config/routes";
+import { featureKeyForPath, firstAllowedPath, ROUTES } from "@/config/routes";
 import { useAuth } from "@/lib/auth";
 import { PERMISSIONS, type PermissionKey } from "@/config/permissions";
 import { useActingAs, useInvoicesReturnedToMe } from "@/data";
@@ -73,7 +74,7 @@ import { useTranslation } from "@/lib/i18n";
 import { pageTitle } from "@/config/brand";
 import { useTourLabels, useTours } from "@/lib/tour/tours";
 import { OnboardingEventsProvider } from "@/kit/components/onboarding";
-import { OnboardingPracticeProvider } from "@/kit/onboarding";
+import { OnboardingPracticeProvider, useOnboardingPractice } from "@/kit/onboarding";
 import { OnboardingPracticeRunner } from "@/features/onboarding-practice/onboarding-practice-runner";
 import { useTourSeenStore } from "@/lib/tour/use-tour-seen-store";
 import { TourOpenFlag } from "@/lib/tour/tour-open-flag";
@@ -318,7 +319,13 @@ function linkVisible(
   return pageKey === null || can(pageKey);
 }
 
+function PracticeAwareTourProvider(props: ComponentProps<typeof TourProvider>) {
+  const { activeTaskId } = useOnboardingPractice();
+  return <TourProvider {...props} autoStartPaused={activeTaskId !== null} />;
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
+  useFocus();
   const { user, role, pictureUrl, can, permissionsUnavailable, logout } = useAuth();
   const { t } = useTranslation();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
@@ -421,6 +428,13 @@ export function AppShell({ children }: { children: ReactNode }) {
     () => ({
       upload: t("breadcrumb.upload"),
       new: t("breadcrumb.outgoingInvoiceNew"),
+      profile: t("nav.myProfile"),
+      ...Object.fromEntries(
+        ROUTES.filter((route) => route.path !== "/").map((route) => [
+          route.path.slice(1),
+          t(route.labelKey),
+        ]),
+      ),
       "/outgoing-invoices/upload": t("breadcrumb.outgoingInvoiceUpload"),
       // The Administration and First steps rails live in the footer, outside the nav the crumb
       // builder walks, so their pages' names have to come from this map.
@@ -434,9 +448,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 
   return (
-    <TourProvider tours={tours} pathname={pathname} labels={tourLabels} seenStore={tourSeenStore}>
-      <OnboardingEventsProvider>
-        <OnboardingPracticeProvider>
+    <OnboardingEventsProvider>
+      <OnboardingPracticeProvider>
+        <PracticeAwareTourProvider
+          tours={tours}
+          pathname={pathname}
+          labels={tourLabels}
+          seenStore={tourSeenStore}
+        >
           <TourOpenFlag />
           <Shell
             nav={shellNav}
@@ -559,8 +578,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             {showDenied ? <NoAccess variant="page" /> : children}
           </Shell>
           <OnboardingPracticeRunner />
-        </OnboardingPracticeProvider>
-      </OnboardingEventsProvider>
-    </TourProvider>
+        </PracticeAwareTourProvider>
+      </OnboardingPracticeProvider>
+    </OnboardingEventsProvider>
   );
 }

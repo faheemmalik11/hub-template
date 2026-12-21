@@ -55,6 +55,8 @@ import {
   formatIBAN,
 } from "@/lib/data/format";
 import { ErrorState, TableSkeleton } from "@/components/documents/query-states";
+import { FieldErrorText } from "@/components/ui/form-field";
+import { supplierSchema, fieldError } from "@/lib/forms/supplier-schema";
 import { type FilterField } from "@/components/data-table/filter-fields";
 import { FilterPopover } from "@/components/data-table/filter-popover";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -71,6 +73,8 @@ import type { BankAccountDraft } from "@/components/suppliers/bank-account-draft
 import type { MergeSuggestion } from "@/components/suppliers/types";
 import { useTableView } from "@/lib/use-table-view";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { useAuth } from "@/lib/auth";
+import { PERMISSIONS } from "@/config/permissions";
 import { useTranslation } from "@/lib/i18n";
 import { pageTitle } from "@/config/brand";
 import type { Supplier, SupplierBankAccount, SupplierDuplicateGroup } from "@/lib/data/types";
@@ -88,6 +92,8 @@ const STATUS_DEFAULT: StatusFilter = "active";
 function SuppliersPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const { can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>(STATUS_DEFAULT);
   const [onlyWithoutAddress, setOnlyWithoutAddress] = useState(false);
@@ -292,10 +298,12 @@ function SuppliersPage() {
           placeholder={t("suppliers.list.search")}
           actions={
             <>
-              <SuppliersMergeSuggestions
-                duplicates={duplicatesQ.data ?? []}
-                suppliers={suppliers}
-              />
+              {canWriteMasterData && (
+                <SuppliersMergeSuggestions
+                  duplicates={duplicatesQ.data ?? []}
+                  suppliers={suppliers}
+                />
+              )}
               <FilterPopover
                 fields={filterFields}
                 labels={{
@@ -305,7 +313,7 @@ function SuppliersPage() {
                 }}
                 mobileExtra={mobileSortField}
               />
-              <NewerSupplierDialog />
+              {canWriteMasterData && <NewerSupplierDialog />}
             </>
           }
         />
@@ -530,6 +538,9 @@ function NewerSupplierDialog() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<NewSupplier>(LEER);
   const [accounts, setAccounts] = useState<BankAccountDraft[]>([]);
+  const [attempted, setAttempted] = useState(false);
+  const checked = supplierSchema(t).safeParse(form);
+  const errors = attempted && !checked.success ? fieldError(checked.error) : {};
   const setF = (k: keyof NewSupplier, v: string) => setForm((prev) => ({ ...prev, [k]: v }));
 
   // Anything typed into an IBAN has to be payable before the form will submit. The accounts table
@@ -539,14 +550,13 @@ function NewerSupplierDialog() {
   function reset() {
     setForm(LEER);
     setAccounts([]);
+    setAttempted(false);
   }
 
   function submit() {
+    setAttempted(true);
+    if (!checked.success) return;
     const name = form.name.trim();
-    if (!name) {
-      toast.error(t("suppliers.list.toast.nameRequired"));
-      return;
-    }
     if (invalidIban) {
       toast.error(t("suppliers.list.new.ibanInvalid"));
       return;
@@ -624,33 +634,39 @@ function NewerSupplierDialog() {
                 label={t("suppliers.detail.field.name")}
                 value={form.name}
                 onChange={(v) => setF("name", v)}
+                error={errors.name}
                 full
               />
               <NewField
                 label={t("suppliers.detail.field.address")}
                 value={form.address}
                 onChange={(v) => setF("address", v)}
+                error={errors.address}
                 full
               />
               <NewField
                 label={t("suppliers.detail.field.vatId")}
                 value={form.vat_id}
                 onChange={(v) => setF("vat_id", v)}
+                error={errors.vat_id}
               />
               <NewField
                 label={t("suppliers.detail.field.phone")}
                 value={form.phone}
                 onChange={(v) => setF("phone", v)}
+                error={errors.phone}
               />
               <NewField
                 label={t("suppliers.detail.field.email")}
                 value={form.email}
                 onChange={(v) => setF("email", v)}
+                error={errors.email}
               />
               <NewField
                 label={t("suppliers.detail.field.contact")}
                 value={form.contact_person}
                 onChange={(v) => setF("contact_person", v)}
+                error={errors.contact_person}
                 full
               />
             </div>
@@ -691,17 +707,20 @@ function NewField({
   label,
   value,
   onChange,
+  error,
   full,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  error?: string;
   full?: boolean;
 }) {
   return (
     <div className={full ? "space-y-1 sm:col-span-2" : "space-y-1"}>
       <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Input value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input value={value} aria-invalid={!!error} onChange={(e) => onChange(e.target.value)} />
+      <FieldErrorText text={error} />
     </div>
   );
 }

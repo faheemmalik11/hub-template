@@ -1,6 +1,7 @@
 import { serviceClient } from "../_shared/supabase.ts";
 import { jsonResponse } from "../_shared/cors.ts";
 import { TABLE } from "../_shared/tables.ts";
+import { asIdentifier } from "../_shared/request-body.ts";
 import { fetchUnit, propstackKey, propstackWebhookSecret, syncUnits } from "../_shared/propstack-client.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -60,14 +61,15 @@ function unitIdFromPayload(payload: unknown): string | null {
     (record.property as Record<string, unknown> | undefined)?.id,
   ];
   for (const candidate of candidates) {
-    if (typeof candidate === "number" || typeof candidate === "string") return String(candidate);
+    const identifier = asIdentifier(candidate, 50);
+    if (identifier) return identifier;
   }
   return null;
 }
 
 function unitIdFromQuery(url: URL): string | null {
   for (const key of ["id", "unit_id", "object_id"]) {
-    const value = url.searchParams.get(key);
+    const value = asIdentifier(url.searchParams.get(key), 50);
     if (value) return value;
   }
   return null;

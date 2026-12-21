@@ -11,6 +11,7 @@ import {
   OnboardingPracticeModeBanner,
   OnboardingSessionExpiredModal,
   OnboardingTaskPanel,
+  findOnboardingTarget,
   useOnboardingEvents,
 } from "@/kit/components/onboarding";
 import {
@@ -74,6 +75,16 @@ const STAND_IN_STEPS: Record<
 };
 
 const STEP_IDS_WITH_COLLAPSED_PANEL = new Set(["match-bank-payment"]);
+
+const PANEL_OVERLAP_CHECK_MS = 500;
+
+function isPhoneWidth(): boolean {
+  return typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
+}
+
+function rectanglesOverlap(a: DOMRect, b: DOMRect): boolean {
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
 
 function ActivePracticeTask({ task }: { task: OnboardingTask }) {
   const { t } = useTranslation();
@@ -151,7 +162,9 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     });
   }, [events]);
 
-  const [panelCollapsed, setPanelCollapsed] = useState(false);
+  const [panelCollapsed, setPanelCollapsed] = useState(isPhoneWidth);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const coveringStepIndex = useRef<number | null>(null);
   const [completionModalOpen, setCompletionModalOpen] = useState(false);
   const [restarting, setRestarting] = useState(false);
 
@@ -217,6 +230,10 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
           clickTargetOverrides: userRoles.includes("finalApprover")
             ? { approve: "workflow-step-approved_final" }
             : undefined,
+          instructionOverrides:
+            userRoles.includes("approver") && userRoles.includes("finalApprover")
+              ? { approve: t("onboarding.practice.approveBothLevelsInstruction") }
+              : undefined,
           // Still requires opening the tab, so "Next step" can't skip past seeing the result.
           standInCompletionOverrides: paymentsHandledExternally
             ? {
@@ -482,6 +499,30 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     }
   }, [runner.currentStepIndex, task.steps]);
 
+  const currentStepTarget = runner.isFinished ? "" : runner.currentStep.target;
+  useEffect(() => {
+    if (coveringStepIndex.current !== null) {
+      if (coveringStepIndex.current === runner.currentStepIndex) return;
+      coveringStepIndex.current = null;
+      setPanelCollapsed(false);
+    }
+    if (!currentStepTarget) return;
+    const timer = window.setInterval(() => {
+      const panel = panelRef.current?.getBoundingClientRect();
+      const target = findOnboardingTarget(currentStepTarget)?.getBoundingClientRect();
+      const card = document.querySelector("[data-onboarding-card]")?.getBoundingClientRect();
+      const targetCovered =
+        target !== undefined && panel !== undefined && rectanglesOverlap(panel, target);
+      const cardCovered =
+        card !== undefined && panel !== undefined && rectanglesOverlap(panel, card);
+      if (!targetCovered && !cardCovered) return;
+      window.clearInterval(timer);
+      coveringStepIndex.current = runner.currentStepIndex;
+      setPanelCollapsed(true);
+    }, PANEL_OVERLAP_CHECK_MS);
+    return () => window.clearInterval(timer);
+  }, [runner.currentStepIndex, currentStepTarget]);
+
   const onStepPath = isOnStepPath(pathname, currentStepPath);
   useEffect(() => {
     if (!onStepPath) return;
@@ -547,8 +588,9 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
         onRestart={() => void restartAfterExpiry()}
       />
       <div
+        ref={panelRef}
         className={cn(
-          "fixed bottom-4 right-4 z-[100] flex flex-col items-end gap-2",
+          "fixed right-4 top-16 z-[100] flex flex-col items-end gap-2 sm:bottom-4 sm:top-auto",
           modalOpen && "hidden",
         )}
       >
@@ -645,6 +687,9 @@ function OrphanedPracticeModeBanner() {
 }
 
 export function OnboardingPracticeRunner() {
+  const onStartPage = useRouterState({
+    select: (state) => state.location.pathname.startsWith("/onboarding-tour"),
+  });
   const { activeTaskId, stopTask } = useOnboardingPractice();
   const { t } = useTranslation();
   const { can } = useAuth();
@@ -655,7 +700,6 @@ export function OnboardingPracticeRunner() {
   const { data: active } = useQuery({
     queryKey: PRACTICE_MODE_ACTIVE_QUERY_KEY,
     queryFn: readPracticeModeActive,
-    enabled: !!activeTaskId,
     staleTime: 0,
     refetchInterval: PRACTICE_MODE_HEARTBEAT_MS,
     refetchOnWindowFocus: true,
@@ -665,8 +709,7 @@ export function OnboardingPracticeRunner() {
     if (activeTaskId && active === false) stopTask();
   }, [activeTaskId, active, stopTask]);
 
-  if (!activeTaskId) return null;
-  if (active === undefined || active === false) return null;
-  if (!task) return <OrphanedPracticeModeBanner />;
+  if (!active) return null;
+  if (!activeTaskId || !task) return onStartPage ? null : <OrphanedPracticeModeBanner />;
   return <ActivePracticeTask key={task.id} task={task} />;
 }

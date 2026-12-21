@@ -38,6 +38,8 @@ import { OutgoingStatusBadge } from "@/components/documents/badges";
 import { ErrorState } from "@/components/documents/query-states";
 import { EditCustomerDialog } from "@/components/customers/edit-customer-dialog";
 import { useTranslation } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
+import { PERMISSIONS } from "@/config/permissions";
 import { pageTitle } from "@/config/brand";
 
 export const Route = createFileRoute("/customers/$id")({
@@ -57,6 +59,8 @@ function CustomerDetailPage() {
 
   const customer = customerQ.data ?? null;
   const [deleteReason, setDeleteReason] = useState("");
+  const { can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
 
@@ -171,29 +175,37 @@ function CustomerDetailPage() {
         data-tour="customer-detail-header"
         className="mt-2 flex flex-wrap items-end justify-between gap-4"
       >
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{customer.name}</h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button className="gap-2" onClick={() => setEditOpen(true)}>
-            <Pencil className="size-4" /> {t("customers.detail.edit.button")}
-          </Button>
-          {/* The destructive action moved into a menu, matching the company and property pages: it
+        <h1 data-focus="record" className="text-2xl font-semibold tracking-tight text-foreground">
+          {customer.name}
+        </h1>
+        {canWriteMasterData && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button className="gap-2" onClick={() => setEditOpen(true)}>
+              <Pencil className="size-4" /> {t("customers.detail.edit.button")}
+            </Button>
+            {/* The destructive action moved into a menu, matching the company and property pages: it
               sat beside Edit with the same weight as the thing people actually come here to do. */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label={t("customers.detail.action.more")}>
-                <MoreVertical className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-auto min-w-56">
-              <DropdownMenuItem
-                className="cursor-pointer text-destructive focus:text-destructive"
-                onSelect={() => setDeleteOpen(true)}
-              >
-                <Trash2 className="size-4" /> {t("customers.detail.delete.button")}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={t("customers.detail.action.more")}
+                >
+                  <MoreVertical className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-auto min-w-56">
+                <DropdownMenuItem
+                  className="cursor-pointer text-destructive focus:text-destructive"
+                  onSelect={() => setDeleteOpen(true)}
+                >
+                  <Trash2 className="size-4" /> {t("customers.detail.delete.button")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
       </div>
 
       {/* Driven by state and rendered OUTSIDE the menu on purpose: selecting a menu item closes
@@ -233,7 +245,7 @@ function CustomerDetailPage() {
       <EditCustomerDialog open={editOpen} onOpenChange={setEditOpen} customer={customer} />
 
       <div data-tour="customer-detail-content" className="mt-6 grid gap-6 lg:grid-cols-[1fr_1.1fr]">
-        <section className="rounded-xl border border-border bg-card p-5">
+        <section data-focus="address" className="rounded-xl border border-border bg-card p-5">
           <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             {t("customers.detail.section.masterData")}
           </h2>

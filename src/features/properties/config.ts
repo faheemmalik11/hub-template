@@ -82,6 +82,8 @@ export interface PropertiesConfig {
   masterDataCheck: boolean;
   /** Archiving (`properties.deleted_at` / `delete_reason`); off hides the archive/restore controls entirely. */
   archiving: boolean;
+  /** False hides the New button. Default true. */
+  creating?: boolean;
   /** False hides the Edit button: the properties are kept in step with another system. Default true. */
   editing?: boolean;
   /** Owned vs. third-party-managed property (`properties.ownership_type`). */

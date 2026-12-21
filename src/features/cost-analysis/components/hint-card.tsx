@@ -72,7 +72,7 @@ export function HintCard({
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-3xl gap-0 p-6">
+        <DialogContent className="max-w-3xl">
           <DialogHeader className="pb-4">
             <DialogTitle className="flex flex-wrap items-center gap-x-3 gap-y-2 pr-8 text-left">
               <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-amber-100">

@@ -22,6 +22,9 @@ export function PermissionMatrix({
   permissions,
   roles,
   grantedByRole,
+  partialByRole,
+  partialNote,
+  partialNotesByRole,
   onToggle,
   disabled = false,
   permissionColumnLabel,
@@ -32,6 +35,9 @@ export function PermissionMatrix({
   roles: AccessRole[];
   /** role id → permission keys that role grants. */
   grantedByRole: Record<string, string[]>;
+  partialByRole?: Record<string, string[]>;
+  partialNote?: string;
+  partialNotesByRole?: Record<string, Record<string, string>>;
   onToggle: (roleId: string, key: string, next: boolean) => void;
   disabled?: boolean;
   permissionColumnLabel: string;
@@ -46,6 +52,15 @@ export function PermissionMatrix({
     }
     return [...byCategory.entries()];
   }, [permissions]);
+
+  function partialLines(key: string) {
+    const rolesByNote = new Map<string, string[]>();
+    for (const role of roles) {
+      const note = partialNotesByRole?.[role.id]?.[key];
+      if (note) rolesByNote.set(note, [...(rolesByNote.get(note) ?? []), role.label]);
+    }
+    return [...rolesByNote];
+  }
 
   if (groups.length === 0 || roles.length === 0) return null;
 
@@ -99,17 +114,32 @@ export function PermissionMatrix({
                           {p.description}
                         </div>
                       )}
+                      {partialLines(p.key).map(([note, roleLabels]) => (
+                        <div key={note} className="mt-1 text-xs leading-snug text-foreground">
+                          <span className="font-medium">{roleLabels.join(", ")}:</span> {note}
+                        </div>
+                      ))}
                     </div>
-                    {roles.map((r) => (
-                      <div key={r.id} className="flex w-28 shrink-0 justify-center">
-                        <Checkbox
-                          checked={(grantedByRole[r.id] ?? []).includes(p.key)}
-                          disabled={disabled}
-                          onCheckedChange={(checked) => onToggle(r.id, p.key, checked === true)}
-                          aria-label={`${r.label}: ${p.label}`}
-                        />
-                      </div>
-                    ))}
+                    {roles.map((r) => {
+                      const partial = (partialByRole?.[r.id] ?? []).includes(p.key);
+                      return (
+                        <div key={r.id} className="flex w-28 shrink-0 flex-col items-center gap-1">
+                          <Checkbox
+                            checked={
+                              partial
+                                ? "indeterminate"
+                                : (grantedByRole[r.id] ?? []).includes(p.key)
+                            }
+                            disabled={disabled}
+                            onCheckedChange={(checked) => onToggle(r.id, p.key, checked === true)}
+                            aria-label={`${r.label}: ${p.label}`}
+                          />
+                          {partial && partialNote && (
+                            <span className="text-xs text-muted-foreground">{partialNote}</span>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 ))}
               </div>

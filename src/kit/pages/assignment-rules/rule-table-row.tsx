@@ -38,6 +38,7 @@ export function RuleTableRow({
   isApplying,
   isSaving,
   isEditing,
+  readOnly,
   onEdit,
   onDelete,
   onToggleActive,
@@ -51,6 +52,7 @@ export function RuleTableRow({
   isApplying?: boolean;
   isSaving?: boolean;
   isEditing: boolean;
+  readOnly?: boolean;
   onEdit: () => void;
   onDelete: () => void;
   onToggleActive: (next: boolean) => void;
@@ -86,64 +88,66 @@ export function RuleTableRow({
         <Switch
           checked={rule.isActive}
           onCheckedChange={onToggleActive}
-          disabled={isSaving}
+          disabled={isSaving || readOnly}
           aria-label={rule.isActive ? labels.row.active : labels.row.inactive}
         />
       </TableCell>
 
       <TableCell className="align-top">
-        <div className="flex items-center justify-end gap-1">
-          <AlertDialog>
-            <AlertDialogTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label={labels.impact.apply}
-                disabled={isApplying || wouldChange === 0}
-                className="size-8"
-              >
-                <Wand2 className="size-4" />
-              </Button>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-              <AlertDialogHeader>
-                <AlertDialogTitle>{labels.impact.applyTitle}</AlertDialogTitle>
-                <AlertDialogDescription>
-                  {wouldChange > 0
-                    ? labels.impact.applyDescription(wouldChange, impact?.matches ?? 0)
-                    : labels.impact.applyNone}
-                </AlertDialogDescription>
-              </AlertDialogHeader>
-              <AlertDialogFooter>
-                <AlertDialogCancel>{labels.impact.cancel}</AlertDialogCancel>
-                <AlertDialogAction disabled={wouldChange === 0 || isApplying} onClick={onApply}>
-                  {labels.impact.applyConfirm(wouldChange)}
-                </AlertDialogAction>
-              </AlertDialogFooter>
-            </AlertDialogContent>
-          </AlertDialog>
+        {!readOnly && (
+          <div className="flex items-center justify-end gap-1">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  aria-label={labels.impact.apply}
+                  disabled={isApplying || wouldChange === 0}
+                  className="size-8"
+                >
+                  <Wand2 className="size-4" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{labels.impact.applyTitle}</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    {wouldChange > 0
+                      ? labels.impact.applyDescription(wouldChange, impact?.matches ?? 0)
+                      : labels.impact.applyNone}
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{labels.impact.cancel}</AlertDialogCancel>
+                  <AlertDialogAction disabled={wouldChange === 0 || isApplying} onClick={onApply}>
+                    {labels.impact.applyConfirm(wouldChange)}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onEdit}
-            aria-label={labels.row.edit}
-            aria-haspopup="dialog"
-            className={cn("size-8", isEditing && "text-brand")}
-          >
-            <Pencil className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onDelete}
-            aria-label={labels.row.delete}
-            aria-haspopup="dialog"
-            className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
-          >
-            <Trash2 className="size-4" />
-          </Button>
-        </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onEdit}
+              aria-label={labels.row.edit}
+              aria-haspopup="dialog"
+              className={cn("size-8", isEditing && "text-brand")}
+            >
+              <Pencil className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={onDelete}
+              aria-label={labels.row.delete}
+              aria-haspopup="dialog"
+              className="size-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
+        )}
       </TableCell>
     </TableRow>
   );

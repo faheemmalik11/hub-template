@@ -11,7 +11,10 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { compactIBAN, isPayableIBAN } from "@/lib/data/format";
+import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+
+const BIC_PATTERN = /^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$/;
 
 export type BankAccountDialogLabels = {
   title: string;
@@ -51,6 +54,7 @@ export function BankAccountDialog({
   /** The host stores it, reports success, and closes the dialog. */
   onSave: (input: { iban: string; bic: string | null; bank_name: string | null }) => void;
 }) {
+  const { t } = useTranslation();
   const [iban, setIban] = useState("");
   const [bic, setBic] = useState("");
   const [bankName, setBankName] = useState("");
@@ -67,6 +71,8 @@ export function BankAccountDialog({
   const malformed = iban.trim() !== "" && !isPayableIBAN(iban);
   const duplicate = !malformed && compact !== "" && existingIbans.includes(compact);
   const problem = malformed ? labels.invalidIban : duplicate ? labels.duplicateIban : null;
+  const compactBic = bic.replace(/\s/g, "").toUpperCase();
+  const bicProblem = compactBic !== "" && !BIC_PATTERN.test(compactBic);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -107,9 +113,16 @@ export function BankAccountDialog({
             <Input
               id="bank-account-bic"
               value={bic}
+              maxLength={11}
+              aria-invalid={bicProblem}
               onChange={(e) => setBic(e.target.value)}
               className="mt-1 font-mono text-sm"
             />
+            {bicProblem && (
+              <p className="mt-1 text-[11px] text-destructive">
+                {t("suppliers.detail.bankAccounts.bicInvalid")}
+              </p>
+            )}
           </div>
           <div>
             <Label htmlFor="bank-account-bank">{labels.bank}</Label>
@@ -126,11 +139,11 @@ export function BankAccountDialog({
             {labels.cancel}
           </Button>
           <Button
-            disabled={!iban.trim() || !!problem || saving}
+            disabled={!iban.trim() || !!problem || bicProblem || saving}
             onClick={() =>
               onSave({
                 iban: compact,
-                bic: bic.trim() || null,
+                bic: compactBic || null,
                 bank_name: bankName.trim() || null,
               })
             }

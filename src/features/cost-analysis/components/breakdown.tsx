@@ -577,7 +577,7 @@ export function Breakdown({
       )}
 
       <Dialog open={!!open} onOpenChange={(o) => !o && setOpen(null)}>
-        <DialogContent className="max-w-3xl gap-0 p-6">
+        <DialogContent className="max-w-3xl">
           <DialogHeader className="pb-4">
             <DialogTitle className="flex flex-wrap items-center gap-x-3 gap-y-2 pr-8 text-left">
               <span

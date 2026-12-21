@@ -55,6 +55,7 @@ import { DealInvoicesCard } from "@/components/commission/deal-invoices-card";
 import { DraftInvoices } from "@/components/commission/draft-invoices";
 import { DraftInvoicePreviewTeaser } from "@/components/commission/draft-invoice-preview-teaser";
 import { PayerToggleCard, SideCard } from "@/components/commission/side-card";
+import { dealFormErrors, sideErrorsOf } from "@/lib/forms/commission-deal-schema";
 import { useShellLeafLabel } from "@/kit/components/shell";
 import {
   SIDES,
@@ -73,6 +74,7 @@ import {
   useCreateCustomer,
   useCreateDealInvoices,
   useCustomers,
+  useInvoiceSettings,
   useDeal,
   useEmployees,
   useSaveDeal,
@@ -227,6 +229,7 @@ function DealEditor({ deal }: { deal: Deal }) {
   }, [currentStepTab, setActiveTab]);
   const [form, setForm] = useState<DealForm>(() => dealFormOf(deal, t));
   const [savedForm, setSavedForm] = useState(() => JSON.stringify(dealFormOf(deal, t)));
+  const fieldErrors = useMemo(() => dealFormErrors(form, t), [form, t]);
   const [dueDate, setDueDate] = useState(deal.property?.payment_due_date ?? "");
   const [dueDateNote, setDueDateNote] = useState(deal.property?.payment_due_date_note ?? "");
   const [savedDueDate, setSavedDueDate] = useState(deal.property?.payment_due_date ?? "");
@@ -247,6 +250,7 @@ function DealEditor({ deal }: { deal: Deal }) {
   const createCustomer = useCreateCustomer();
   const save = useSaveDeal(deal.id);
   const approve = useApproveDeal(deal.id);
+  const invoiceSettingsQ = useInvoiceSettings();
   const createInvoices = useCreateDealInvoices(deal.id);
   const updateDueDate = useUpdateProperty(deal.property_id ?? "");
 
@@ -580,12 +584,14 @@ function DealEditor({ deal }: { deal: Deal }) {
       success: (outcome) => {
         if (outcome.dueDateError !== "") {
           return t("commissionDeals.actions.savedButDueDateFailed", {
-            error: outcome.dueDateError,
+            error: errorText(outcome.dueDateError),
           });
         }
         if (outcome.pushedToCrm === true) return t("commissionDeals.actions.savedAndSynced");
         if (outcome.pushedToCrm === false) {
-          return t("commissionDeals.actions.savedButNotInCrm", { reason: outcome.reason });
+          return t("commissionDeals.actions.savedButNotInCrm", {
+            reason: errorText(outcome.reason),
+          });
         }
         return t("commissionDeals.actions.saved");
       },
@@ -610,6 +616,12 @@ function DealEditor({ deal }: { deal: Deal }) {
       error: (error) => t("commissionDeals.actions.approveFailed", { error: errorText(error) }),
     });
   };
+
+  const createInvoicesConfirmKey = invoiceSettingsQ.data?.require_accounting_check
+    ? "commissionDeals.actions.createInvoicesConfirmDescChecked"
+    : invoiceSettingsQ.data?.finalise_in_lexware === false
+      ? "commissionDeals.actions.createInvoicesConfirmDescDraft"
+      : "commissionDeals.actions.createInvoicesConfirmDesc";
 
   const runCreateInvoices = () => {
     let invoices;
@@ -649,7 +661,8 @@ function DealEditor({ deal }: { deal: Deal }) {
     deal.status !== "invoiced" &&
     deal.status !== "settled";
   const showCreateInvoices = mayApprove && deal.status === "approved" && result.ok;
-  const saveDisabled = isSaving || !unsaved;
+  const hasFieldErrors = Object.keys(fieldErrors).length > 0;
+  const saveDisabled = isSaving || !unsaved || hasFieldErrors;
   const discardDisabled = isSaving || createCustomer.isPending;
   const approveDisabled = isSaving || approve.isPending || unsaved || deal.status !== "ready";
   const createInvoicesDisabled = isSaving || createInvoices.isPending || unsaved;
@@ -681,7 +694,7 @@ function DealEditor({ deal }: { deal: Deal }) {
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <DealPropertyThumbnail url={deal.property?.cover_image_url ?? null} />
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 data-focus="record" className="text-2xl font-semibold tracking-tight text-foreground">
             {deal.property?.name ?? deal.property_label ?? t("commissionDeals.sale.title")}
           </h1>
           {deal.property_label && (
@@ -704,7 +717,9 @@ function DealEditor({ deal }: { deal: Deal }) {
       <div className="@container mt-4">
         <div className="flex flex-col items-start gap-3 @[640px]:flex-row @[640px]:flex-wrap @[640px]:items-start @[640px]:justify-between">
           <div className="flex flex-wrap items-start gap-3">
-            <DealStatusStepper status={deal.status} />
+            <div data-focus="status">
+              <DealStatusStepper status={deal.status} />
+            </div>
             {unsaved && (
               <span className="text-sm text-muted-foreground">
                 {t("commissionDeals.actions.unsaved")}
@@ -847,9 +862,7 @@ function DealEditor({ deal }: { deal: Deal }) {
             <AlertDialogTitle>
               {t("commissionDeals.actions.createInvoicesConfirmTitle")}
             </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t("commissionDeals.actions.createInvoicesConfirmDesc")}
-            </AlertDialogDescription>
+            <AlertDialogDescription>{t(createInvoicesConfirmKey)}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>
@@ -900,7 +913,11 @@ function DealEditor({ deal }: { deal: Deal }) {
 
       {deal.status === "invoiced" && (
         <p className="mt-4 text-sm text-muted-foreground">
-          {t("commissionDeals.actions.invoicedLexwareNote")}{" "}
+          {t(
+            invoiceSettingsQ.data?.require_accounting_check
+              ? "commissionDeals.actions.invoicedCheckNote"
+              : "commissionDeals.actions.invoicedLexwareNote",
+          )}{" "}
           <Link
             to="/outgoing-invoices"
             className="font-medium text-brand-dark underline-offset-4 hover:underline"
@@ -913,6 +930,7 @@ function DealEditor({ deal }: { deal: Deal }) {
       <div className="@container mt-6">
         <div className="grid gap-6 @[1024px]:grid-cols-[minmax(0,1fr)_400px]">
           <Tabs
+            data-focus="facts"
             value={activeTab}
             onValueChange={setActiveTab}
             orientation="vertical"
@@ -971,6 +989,11 @@ function DealEditor({ deal }: { deal: Deal }) {
                       onChange={(value) => set({ notarisedOn: value })}
                       disabled={!mayEditFinancials}
                     />
+                    {fieldErrors.notarisedOn && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldErrors.notarisedOn}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {t("commissionDeals.sale.notarisedOnHint")}
                     </p>
@@ -989,7 +1012,13 @@ function DealEditor({ deal }: { deal: Deal }) {
                       }
                       placeholder="610.000"
                       disabled={!mayEditFinancials}
+                      aria-invalid={Boolean(fieldErrors.purchasePrice)}
                     />
+                    {fieldErrors.purchasePrice && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldErrors.purchasePrice}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {t("commissionDeals.sale.priceHint")}
                     </p>
@@ -1001,6 +1030,11 @@ function DealEditor({ deal }: { deal: Deal }) {
                       onChange={(value) => set({ purchasePriceDueDate: value })}
                       disabled={!mayEditFinancials}
                     />
+                    {fieldErrors.purchasePriceDueDate && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldErrors.purchasePriceDueDate}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {t("commissionDeals.sale.purchasePriceDueDateHint")}
                     </p>
@@ -1014,7 +1048,13 @@ function DealEditor({ deal }: { deal: Deal }) {
                         set({ vatRate: sanitizeAmountInput(event.target.value) })
                       }
                       disabled={!mayEditFinancials}
+                      aria-invalid={Boolean(fieldErrors.vatRate)}
                     />
+                    {fieldErrors.vatRate && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldErrors.vatRate}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {t("commissionDeals.sale.vatHint")}
                     </p>
@@ -1062,8 +1102,14 @@ function DealEditor({ deal }: { deal: Deal }) {
                       rows={2}
                       value={form.note}
                       onChange={(event) => set({ note: event.target.value })}
+                      aria-invalid={Boolean(fieldErrors.note)}
                       disabled={!mayEditFinancials}
                     />
+                    {fieldErrors.note && (
+                      <p role="alert" className="text-xs text-destructive">
+                        {fieldErrors.note}
+                      </p>
+                    )}
                     <p className="text-xs text-muted-foreground">
                       {t("commissionDeals.sale.noteHint")}
                     </p>
@@ -1107,6 +1153,7 @@ function DealEditor({ deal }: { deal: Deal }) {
                             onChange={(next) => set({ [side]: next })}
                             customerOptions={customerOptions}
                             createCustomer={addCustomer}
+                            errors={sideErrorsOf(fieldErrors, side)}
                             disabled={!mayEditFinancials}
                             shareInvalid={sideShareInvalid(side)}
                             stepLabelSuffix={
@@ -1144,6 +1191,7 @@ function DealEditor({ deal }: { deal: Deal }) {
                   disabled={!mayEdit}
                   costsClosed={form.costsClosed}
                   onJumpToField={jumpToAnchor}
+                  errors={fieldErrors}
                 />
                 {seesCommission && (
                   <DraftInvoicePreviewTeaser
@@ -1196,10 +1244,14 @@ function DealEditor({ deal }: { deal: Deal }) {
               />
             )}
             {suggestsReferrerBonuses && deal.status !== "settled" && (
-              <DealReferrerBonusCard deal={deal} unsavedChanges={unsaved} />
+              <div data-focus="referrer-bonus">
+                <DealReferrerBonusCard deal={deal} unsavedChanges={unsaved} />
+              </div>
             )}
             {managesDonations && deal.status !== "settled" && (
-              <DealDonationCard deal={deal} unsavedChanges={unsaved} />
+              <div data-focus="donation">
+                <DealDonationCard deal={deal} unsavedChanges={unsaved} />
+              </div>
             )}
           </aside>
         </div>
