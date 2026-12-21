@@ -16,6 +16,7 @@ export interface TourProviderProps {
   pathname: string;
   labels?: TourLabels;
   seenStore?: TourSeenStore;
+  autoStartPaused?: boolean;
   children: ReactNode;
 }
 
@@ -24,6 +25,7 @@ export function TourProvider({
   pathname,
   labels = englishTourLabels,
   seenStore = localTourSeenStore,
+  autoStartPaused = false,
   children,
 }: TourProviderProps) {
   const tour = tours[pathname] ?? null;
@@ -73,7 +75,7 @@ export function TourProvider({
 
   const tourId = tour?.id ?? null;
   const tourVersion = tour?.version ?? 1;
-  const autoStartAllowed = tour?.autoStart !== false;
+  const autoStartAllowed = !autoStartPaused && tour?.autoStart !== false;
   const firstTarget = tour?.steps[0]?.target ?? null;
   const storeIsReady = seenStore.isReady;
   const alreadySeen = tourId !== null && storeIsReady && seenStore.hasSeen(tourId, tourVersion);

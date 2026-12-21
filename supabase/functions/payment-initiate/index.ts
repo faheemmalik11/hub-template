@@ -32,7 +32,17 @@ import {
 } from "../_shared/payment-auth.ts";
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import {
+  asAmount,
+  asBoundedText,
+  asHttpsOrLocalOrigin,
+  asHttpsUrl,
+  asUuid,
+  readJsonObject,
+} from "../_shared/request-body.ts";
 import { TABLE } from "../_shared/tables.ts";
+
+const MAX_PAYMENT_AMOUNT = 10_000_000;
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -58,35 +68,46 @@ Deno.serve(async (req) => {
     const adapter = await resolveBankingAdapter();
     const caller = await requirePaymentRight(db, callerEmailFromAuthHeader(req));
 
-    const body = await req.json().catch(() => ({}));
-    const invoiceId = String(body.invoiceId ?? "");
-    const bankAccountId = String(body.bankAccountId ?? "");
-    const idempotencyKey = String(body.idempotencyKey ?? "");
-    const recipientAccountId = String(body.recipientAccountId ?? "");
-    const requestedAmount =
-      body.amount === undefined || body.amount === null ? null : Number(body.amount);
+    const body = await readJsonObject(req);
+    const invoiceId = asUuid(body.invoiceId);
+    const bankAccountId = asUuid(body.bankAccountId);
+    const idempotencyKey = asBoundedText(body.idempotencyKey, 100);
+    const recipientAccountId = body.recipientAccountId ? asUuid(body.recipientAccountId) : "";
+    const amountSupplied = body.amount !== undefined && body.amount !== null;
+    const requestedAmount = amountSupplied ? asAmount(body.amount, MAX_PAYMENT_AMOUNT) : null;
     // Deliberately NOT BANKSAPI_CALLBACK_URL — that env var is bank-connect's own callback
     // (points at bank-callback), and reusing it here would route the payment SCA webform back to
     // the wrong function. Default is derived from SUPABASE_URL (always present in the Edge
     // runtime) rather than a copy-pasted constant, so it can never drift from the actual project.
     const callbackUrl =
-      body.callbackUrl ??
+      asHttpsUrl(body.callbackUrl) ??
       Deno.env.get("BANKSAPI_PAYMENT_CALLBACK_URL") ??
       `${(Deno.env.get("SUPABASE_URL") ?? "").replace(/\/+$/, "")}/functions/v1/payment-callback`;
     // Customer-IP-Address is required by BANKSapi's payment endpoint, same as bank-connect's
     // account-connection call -- same extraction pattern (bank-connect/index.ts).
     const forwarded = (req.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim());
-    const customerIp = body.customerIp ?? forwarded.find(isPublicIpv4) ?? "";
+    const suppliedIp =
+      typeof body.customerIp === "string" && isPublicIpv4(body.customerIp) ? body.customerIp : null;
+    const customerIp = suppliedIp ?? forwarded.find(isPublicIpv4) ?? "";
     // Where payment-callback should send the user's browser back to once it's done -- the
     // browser's own Origin header, so a local dev session gets redirected back to localhost
     // instead of the live Hub. Embedded into the callbackUrl below (payment-callback validates
     // it against an allowlist before using it as a redirect target, since that endpoint is public).
-    const hubBase = body.hubBase ?? req.headers.get("origin") ?? undefined;
-    if (!invoiceId || !bankAccountId || !idempotencyKey) {
+    const hubBase =
+      asHttpsOrLocalOrigin(body.hubBase) ??
+      asHttpsOrLocalOrigin(req.headers.get("origin")) ??
+      undefined;
+    if (!invoiceId || !bankAccountId || !idempotencyKey || recipientAccountId === null) {
       return jsonResponse(
-        { error: "invoiceId, bankAccountId and idempotencyKey are required" },
+        {
+          error:
+            "invoiceId, bankAccountId and recipientAccountId must be valid ids, and idempotencyKey must be 1 to 100 characters",
+        },
         400,
       );
+    }
+    if (amountSupplied && requestedAmount === null) {
+      return jsonResponse({ error: "amount must be a positive number of at most 10,000,000" }, 400);
     }
 
     // Idempotency: a repeat call with the same key returns the existing row untouched instead of

@@ -56,7 +56,12 @@ export type AuthErrorCode =
   | "rate_limited"
   | "account_deactivated"
   | "password_too_short"
+  | "password_too_long"
   | "unknown";
+
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 72;
+export const EMAIL_MAX_LENGTH = 254;
 
 export type AuthResult = { ok: boolean; code?: AuthErrorCode; raw?: string };
 
@@ -273,6 +278,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!email.trim() || !password) {
       return { ok: false, code: "missing_credentials" };
     }
+    if (email.trim().length > EMAIL_MAX_LENGTH || password.length > PASSWORD_MAX_LENGTH) {
+      return { ok: false, code: "invalid_login" };
+    }
     const { error } = await sb.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -332,8 +340,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const completePasswordChange: AuthContextValue["completePasswordChange"] = async (
     newPassword,
   ) => {
-    if (newPassword.length < 8) {
+    if (newPassword.length < PASSWORD_MIN_LENGTH) {
       return { ok: false, code: "password_too_short" };
+    }
+    if (newPassword.length > PASSWORD_MAX_LENGTH) {
+      return { ok: false, code: "password_too_long" };
     }
     const { error: pwError } = await sb.auth.updateUser({ password: newPassword });
     if (pwError) return { ok: false, code: errorCode(pwError.message), raw: pwError.message };

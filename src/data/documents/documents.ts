@@ -68,7 +68,8 @@ import type {
 function invalidateDocumentListQueries(qc: QueryClient) {
   qc.invalidateQueries({
     predicate: (query) =>
-      typeof query.queryKey[0] === "string" && query.queryKey[0].startsWith("belege"),
+      typeof query.queryKey[0] === "string" &&
+      /^(belege|open_items|open-belege)/.test(query.queryKey[0]),
   });
 }
 
@@ -459,6 +460,29 @@ export function useCompanyDocumentTotals() {
 }
 
 // Document list. Full-text search over the generated `fts` column when there's a search term.
+export function useLexwareLinkedIds(enabled: boolean) {
+  return useQuery({
+    queryKey: ["open_items", "lexware-linked"],
+    staleTime: STALE,
+    enabled,
+    queryFn: async (): Promise<Set<string>> => {
+      const [incoming, outgoing] = await Promise.all(
+        [TABLE.documents, TABLE.outgoingInvoices].map((table) =>
+          fetchAllRows<{ id: string }>((from, to, withCount) =>
+            sb
+              .from(table)
+              .select("id", withCount ? { count: "exact" } : undefined)
+              .not("accounting_external_id", "is", null)
+              .order("id")
+              .range(from, to),
+          ),
+        ),
+      );
+      return new Set([...incoming, ...outgoing].map((row) => row.id));
+    },
+  });
+}
+
 /**
  * The open items of the incoming side, decided by Postgres.
  *

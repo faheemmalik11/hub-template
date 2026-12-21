@@ -83,6 +83,7 @@ export function ConfirmationCard({
   requiredPropertyCode,
   onConfirm,
   labels,
+  readOnly = false,
 }: {
   document: ConfirmationCardDocument;
   companies: ConfirmationCardCompany[];
@@ -94,6 +95,7 @@ export function ConfirmationCard({
   requiredPropertyCode?: string;
   onConfirm: (input: ConfirmationCardConfirmInput) => Promise<void>;
   labels: ConfirmationCardLabels;
+  readOnly?: boolean;
 }) {
   const [companyCode, setCompanyCode] = useState(document.companyCode ?? "");
   const [propertyCode, setPropertyCode] = useState(document.propertyCode ?? "");
@@ -227,6 +229,7 @@ export function ConfirmationCard({
             {labels.companyLabel}
           </span>
           <Combobox
+            disabled={readOnly}
             ariaLabel={labels.companyLabel}
             value={companyCode}
             onValueChange={setCompanyCode}
@@ -247,6 +250,7 @@ export function ConfirmationCard({
             {labels.propertyLabel}
           </span>
           <Combobox
+            disabled={readOnly}
             ariaLabel={labels.propertyLabel}
             value={propertyCode || ""}
             onValueChange={(value) => setPropertyCode(value === NO_SELECTION ? "" : value)}
@@ -311,6 +315,7 @@ export function ConfirmationCard({
             {labels.documentTypeLabel}
           </span>
           <Combobox
+            disabled={readOnly}
             ariaLabel={labels.documentTypeLabel}
             value={documentType || ""}
             onValueChange={(value) => setDocumentType(value === NO_SELECTION ? "" : value)}
@@ -324,7 +329,7 @@ export function ConfirmationCard({
             {labels.isInvoiceLabel}
           </span>
           <div className="flex items-center gap-2">
-            <Switch checked={isInvoice} onCheckedChange={setIsInvoice} />
+            <Switch checked={isInvoice} onCheckedChange={setIsInvoice} disabled={readOnly} />
             <span className="text-sm text-amber-800 group-data-[confirmed=true]:text-emerald-900">
               {isInvoice ? labels.isInvoiceYes : labels.isInvoiceNo}
             </span>
@@ -349,7 +354,7 @@ export function ConfirmationCard({
             type="button"
             data-tour="confirmation-card-confirm"
             onClick={confirm}
-            disabled={saving}
+            disabled={saving || readOnly}
             className="gap-2 shadow-none"
           >
             {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}

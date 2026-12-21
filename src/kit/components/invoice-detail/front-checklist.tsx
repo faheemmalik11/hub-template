@@ -92,6 +92,7 @@ export function FrontChecklist({
   onTick,
   onAllChecked,
   labels,
+  readOnly = false,
 }: {
   gates: FrontChecklistGate[];
   document: FrontChecklistDocument;
@@ -101,6 +102,7 @@ export function FrontChecklist({
   onTick: (entry: FrontChecklistHistoryEntry) => Promise<void>;
   onAllChecked: (entry: FrontChecklistHistoryEntry) => Promise<void>;
   labels: FrontChecklistLabels;
+  readOnly?: boolean;
 }) {
   const [saving, setSaving] = useState(false);
 
@@ -208,7 +210,11 @@ export function FrontChecklist({
                   )}
                 </span>
               )}
-              <Button size="sm" onClick={writeAllChecked} disabled={saving || everythingChecked}>
+              <Button
+                size="sm"
+                onClick={writeAllChecked}
+                disabled={saving || readOnly || everythingChecked}
+              >
                 {labels.markAllChecked}
               </Button>
             </div>
@@ -225,7 +231,7 @@ export function FrontChecklist({
                       <Checkbox
                         id={checkboxId}
                         checked={ticked.has(item.key)}
-                        disabled={saving}
+                        disabled={saving || readOnly}
                         onCheckedChange={(value) => writeTick(item, value === true)}
                       />
                       <label htmlFor={checkboxId} className="cursor-pointer text-foreground">

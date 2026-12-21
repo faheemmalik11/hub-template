@@ -24,6 +24,8 @@ import {
   type EntityAliasType,
 } from "@/data";
 import { errorText } from "@/lib/data/format";
+import { useAuth } from "@/lib/auth";
+import { PERMISSIONS } from "@/config/permissions";
 
 // Not the pipeline's own shortest_alias_worth_finding (8) -- that only gates ONE of its two
 // matching paths, finding an alias embedded inside a longer line, and the pipeline already
@@ -64,6 +66,8 @@ export function KnownSpellingsCard({
   frame?: boolean;
 }) {
   const { t } = useTranslation();
+  const { can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const aliasesQ = useEntityAliases(entityType, entityCode);
   const addAlias = useAddEntityAlias(entityType, entityCode);
   const deactivateAlias = useDeactivateEntityAlias(entityType, entityCode);
@@ -100,64 +104,68 @@ export function KnownSpellingsCard({
 
       {/* Capped so an empty text field doesn't stretch across a full-width tab panel -- this
           card used to only ever sit in a narrower grid column, which kept it short by accident. */}
-      <div className="mb-1 flex max-w-md items-center gap-2">
-        <Input
-          value={newerAlias}
-          onChange={(e) => setNewerAlias(e.target.value)}
-          placeholder={t("aliases.placeholder")}
-          className="text-sm"
-          maxLength={ALIAS_MAX_LENGTH}
-          aria-invalid={tooShort}
-          disabled={addAlias.isPending}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && canAdd) e.currentTarget.blur();
-          }}
-        />
-        <Button
-          size="sm"
-          variant="outline"
-          className="shrink-0 gap-1.5"
-          disabled={!canAdd}
-          onClick={() => {
-            const value = trimmedNewerAlias;
-            // Checked here first so an exact duplicate on THIS entity reads as a sentence rather
-            // than a round-trip and a constraint name. A spelling another entity holds cannot be
-            // checked from here -- that needs the whole table -- so it comes back as ALIAS_CLAIMED.
-            if (active.some((a) => folded(a.alias) === folded(value))) {
-              toast.error(t("aliases.toast.alreadyExists"));
-              return;
-            }
-            addAlias.mutate(value, {
-              onSuccess: () => {
-                setNewerAlias("");
-                toast.success(t("aliases.toast.added", { alias: value }));
-              },
-              onError: (e) => {
-                const reason = errorText(e);
-                if (reason === "ALIAS_CLAIMED") {
-                  toast.error(t("aliases.toast.claimedByOther", { alias: value }));
-                } else if (reason === "ALIAS_EXISTS") {
+      {canWriteMasterData && (
+        <>
+          <div className="mb-1 flex max-w-md items-center gap-2">
+            <Input
+              value={newerAlias}
+              onChange={(e) => setNewerAlias(e.target.value)}
+              placeholder={t("aliases.placeholder")}
+              className="text-sm"
+              maxLength={ALIAS_MAX_LENGTH}
+              aria-invalid={tooShort}
+              disabled={addAlias.isPending}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && canAdd) e.currentTarget.blur();
+              }}
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              className="shrink-0 gap-1.5"
+              disabled={!canAdd}
+              onClick={() => {
+                const value = trimmedNewerAlias;
+                // Checked here first so an exact duplicate on THIS entity reads as a sentence rather
+                // than a round-trip and a constraint name. A spelling another entity holds cannot be
+                // checked from here -- that needs the whole table -- so it comes back as ALIAS_CLAIMED.
+                if (active.some((a) => folded(a.alias) === folded(value))) {
                   toast.error(t("aliases.toast.alreadyExists"));
-                } else if (reason === "ALIAS_TOO_SHORT") {
-                  toast.error(t("aliases.toast.tooShort", { count: ALIAS_MIN_LENGTH }));
-                } else {
-                  toast.error(t("aliases.toast.failed", { error: reason }));
+                  return;
                 }
-              },
-            });
-          }}
-        >
-          {addAlias.isPending ? (
-            <Loader2 className="size-3.5 animate-spin" />
-          ) : (
-            <Plus className="size-3.5" />
-          )}
-          {t("aliases.add")}
-        </Button>
-      </div>
-      <p className="mb-3 min-h-[1rem] text-xs text-destructive">
-        {tooShort ? t("aliases.toast.tooShort", { count: ALIAS_MIN_LENGTH }) : null}
-      </p>
+                addAlias.mutate(value, {
+                  onSuccess: () => {
+                    setNewerAlias("");
+                    toast.success(t("aliases.toast.added", { alias: value }));
+                  },
+                  onError: (e) => {
+                    const reason = errorText(e);
+                    if (reason === "ALIAS_CLAIMED") {
+                      toast.error(t("aliases.toast.claimedByOther", { alias: value }));
+                    } else if (reason === "ALIAS_EXISTS") {
+                      toast.error(t("aliases.toast.alreadyExists"));
+                    } else if (reason === "ALIAS_TOO_SHORT") {
+                      toast.error(t("aliases.toast.tooShort", { count: ALIAS_MIN_LENGTH }));
+                    } else {
+                      toast.error(t("aliases.toast.failed", { error: reason }));
+                    }
+                  },
+                });
+              }}
+            >
+              {addAlias.isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Plus className="size-3.5" />
+              )}
+              {t("aliases.add")}
+            </Button>
+          </div>
+          <p className="mb-3 min-h-[1rem] text-xs text-destructive">
+            {tooShort ? t("aliases.toast.tooShort", { count: ALIAS_MIN_LENGTH }) : null}
+          </p>
+        </>
+      )}
 
       {!aliasesReady ? (
         <SectionSkeleton className="h-16" />
@@ -173,49 +181,51 @@ export function KnownSpellingsCard({
                 className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-3 py-2 text-xs"
               >
                 <span className="min-w-0 truncate text-foreground">{a.alias}</span>
-                <AlertDialog>
-                  <AlertDialogTrigger asChild>
-                    <button
-                      className="flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-destructive disabled:pointer-events-none disabled:opacity-60"
-                      aria-label={t("aliases.remove")}
-                      disabled={removingThis}
-                    >
-                      {removingThis ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <X className="size-3.5" />
-                      )}
-                    </button>
-                  </AlertDialogTrigger>
-                  <AlertDialogContent>
-                    <AlertDialogHeader>
-                      <AlertDialogTitle>{t("aliases.confirm.title")}</AlertDialogTitle>
-                      <AlertDialogDescription>
-                        {t("aliases.confirm.desc", { alias: a.alias })}
-                      </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                      <AlertDialogCancel disabled={deactivateAlias.isPending}>
-                        {t("aliases.confirm.cancel")}
-                      </AlertDialogCancel>
-                      <AlertDialogAction
-                        disabled={deactivateAlias.isPending}
-                        onClick={() =>
-                          deactivateAlias.mutate(a.id, {
-                            onSuccess: () =>
-                              toast.success(t("aliases.toast.removed", { alias: a.alias })),
-                            onError: (e) =>
-                              toast.error(t("aliases.toast.failed", { error: errorText(e) })),
-                          })
-                        }
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                {canWriteMasterData && (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <button
+                        className="flex size-7 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background hover:text-destructive disabled:pointer-events-none disabled:opacity-60"
+                        aria-label={t("aliases.remove")}
+                        disabled={removingThis}
                       >
-                        {removingThis && <Loader2 className="size-3.5 animate-spin" />}
-                        {t("aliases.confirm.confirm")}
-                      </AlertDialogAction>
-                    </AlertDialogFooter>
-                  </AlertDialogContent>
-                </AlertDialog>
+                        {removingThis ? (
+                          <Loader2 className="size-3.5 animate-spin" />
+                        ) : (
+                          <X className="size-3.5" />
+                        )}
+                      </button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>{t("aliases.confirm.title")}</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          {t("aliases.confirm.desc", { alias: a.alias })}
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel disabled={deactivateAlias.isPending}>
+                          {t("aliases.confirm.cancel")}
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                          disabled={deactivateAlias.isPending}
+                          onClick={() =>
+                            deactivateAlias.mutate(a.id, {
+                              onSuccess: () =>
+                                toast.success(t("aliases.toast.removed", { alias: a.alias })),
+                              onError: (e) =>
+                                toast.error(t("aliases.toast.failed", { error: errorText(e) })),
+                            })
+                          }
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        >
+                          {removingThis && <Loader2 className="size-3.5 animate-spin" />}
+                          {t("aliases.confirm.confirm")}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                )}
               </li>
             );
           })}

@@ -51,6 +51,7 @@ function PropertyDetailPage() {
   // A client that keeps its properties in a CRM sees the CRM's record, not companies, booked
   // documents or spellings, which are for one that keeps them here.
   const crmLed = can(PERMISSIONS.propertiesCrmSync);
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   // Held here rather than in the editor: the Add button sits in the card header, which the shared
   // screen renders, and the Edit buttons sit in the rows, so both open one modal through this.
   const [assignmentDialog, setAssignmentDialog] = useState<{ link: PropertyCompany | null } | null>(
@@ -70,8 +71,8 @@ function PropertyDetailPage() {
       bookedDocuments: !crmLed,
       recordDates: !crmLed,
       masterDataCheck: false,
-      editing: !crmLed,
-      archiving: !crmLed,
+      editing: !crmLed && canWriteMasterData,
+      archiving: !crmLed && canWriteMasterData,
       ownership: false,
       driveFolder: false,
       tabs: crmLed,
@@ -82,16 +83,17 @@ function PropertyDetailPage() {
           setDialog={setAssignmentDialog}
         />
       ),
-      assignmentAction: () => (
-        <Button
-          size="sm"
-          variant="outline"
-          className="h-7 gap-1.5 text-xs"
-          onClick={() => setAssignmentDialog({ link: null })}
-        >
-          <Plus className="size-3.5" /> {t("properties.detail.assignmentAdd")}
-        </Button>
-      ),
+      assignmentAction: () =>
+        canWriteMasterData ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 gap-1.5 text-xs"
+            onClick={() => setAssignmentDialog({ link: null })}
+          >
+            <Plus className="size-3.5" /> {t("properties.detail.assignmentAdd")}
+          </Button>
+        ) : null,
       details: (propertyCode) => (crmLed ? <CrmFactsCard propertyCode={propertyCode} /> : null),
       spellings: (propertyCode) =>
         crmLed ? (
@@ -105,7 +107,7 @@ function PropertyDetailPage() {
         </Link>
       ),
     }),
-    [navigate, t, assignmentDialog, crmLed],
+    [navigate, t, assignmentDialog, crmLed, canWriteMasterData],
   );
 
   return <PropertyDetail code={code} config={config} />;
@@ -133,7 +135,8 @@ function AssignmentEditor({
   const navigate = useNavigate();
   const linksQ = usePropertyCompanies();
   const companiesQ = useCompanies();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const remove = useRemovePropertyCompanyLink();
   const [toRemove, setToRemove] = useState<{
     link: PropertyCompany;
@@ -187,33 +190,35 @@ function AssignmentEditor({
                 </span>
                 {/* Edit and remove appear on hover (and on keyboard focus), always on a phone where
                     there is no hover, the same way the company page's property list works. */}
-                <div className="flex items-center gap-0.5 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-7"
-                    onClick={() => setDialog({ link })}
-                    aria-label={t("properties.detail.assignmentEdit")}
-                    title={t("properties.detail.assignmentEdit")}
-                  >
-                    <Pencil className="size-3.5" />
-                  </Button>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() =>
-                      setToRemove({
-                        link,
-                        company: company ? `${company.code} · ${company.name}` : "",
-                      })
-                    }
-                    aria-label={t("properties.detail.assignmentRemove")}
-                    title={t("properties.detail.assignmentRemove")}
-                  >
-                    <X className="size-3.5" />
-                  </Button>
-                </div>
+                {canWriteMasterData && (
+                  <div className="flex items-center gap-0.5 transition-opacity focus-within:opacity-100 sm:opacity-0 sm:group-hover:opacity-100">
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-7"
+                      onClick={() => setDialog({ link })}
+                      aria-label={t("properties.detail.assignmentEdit")}
+                      title={t("properties.detail.assignmentEdit")}
+                    >
+                      <Pencil className="size-3.5" />
+                    </Button>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="size-7 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() =>
+                        setToRemove({
+                          link,
+                          company: company ? `${company.code} · ${company.name}` : "",
+                        })
+                      }
+                      aria-label={t("properties.detail.assignmentRemove")}
+                      title={t("properties.detail.assignmentRemove")}
+                    >
+                      <X className="size-3.5" />
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
           ))}

@@ -48,6 +48,8 @@ import {
 import type { AssignmentRuleDraft, AssignmentRuleQuery, AssignmentRuleView } from "@/kit/adapters";
 import { SearchInput } from "@/kit/components/data-table";
 
+import { useAuth } from "@/lib/auth";
+import { PERMISSIONS } from "@/config/permissions";
 import { useAssignmentRulesAdapter } from "@/hub/adapters/assignment-rules";
 import { useAssignmentRulesLabels } from "@/hub/adapters/assignment-rules-labels";
 
@@ -153,6 +155,7 @@ function AssignmentRuleRow({
   onDelete: () => void;
   onToggleActive: (next: boolean) => void;
 }) {
+  const { can } = useAuth();
   const previewQ = useRulePreview(rule.id);
   const applyBulk = useApplyAssignmentRuleBulk();
 
@@ -172,6 +175,7 @@ function AssignmentRuleRow({
       isApplying={applyBulk.isPending}
       isSaving={adapter.isSaving}
       isEditing={isEditing}
+      readOnly={!can(PERMISSIONS.rulesWrite)}
       onEdit={onEdit}
       onDelete={onDelete}
       onToggleActive={onToggleActive}
@@ -199,6 +203,7 @@ function RulesTab({
 }) {
   const adapter = useAssignmentRulesAdapter();
   const labels = useAssignmentRulesLabels();
+  const { can } = useAuth();
 
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -321,12 +326,14 @@ function RulesTab({
           placeholder={labels.toolbar.search}
           className="min-w-[240px] flex-1 max-w-none"
         />
-        <Button
-          className="gap-2"
-          onClick={() => setEditing(editing === CREATING ? null : CREATING)}
-        >
-          {labels.toolbar.newRule}
-        </Button>
+        {can(PERMISSIONS.rulesWrite) && (
+          <Button
+            className="gap-2"
+            onClick={() => setEditing(editing === CREATING ? null : CREATING)}
+          >
+            {labels.toolbar.newRule}
+          </Button>
+        )}
       </div>
 
       {adapter.rules.isError ? (
@@ -484,6 +491,7 @@ function SuggestionsTab({
   onRuleCreate: (template: { supplierId: string; categoryId: string }) => void;
 }) {
   const { t } = useTranslation();
+  const { can } = useAuth();
   const suggestionsQ = useSuggestAssignmentRules();
   const suppliersQ = useSuppliers();
   const categoriesQ = useCostAnalysisCategories();
@@ -594,16 +602,18 @@ function SuggestionsTab({
                     </TableCell>
                     <TableCell className="text-sm text-foreground">{z.label}</TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="link"
-                        size="sm"
-                        className="h-auto p-0"
-                        onClick={() =>
-                          onRuleCreate({ supplierId: z.supplierId, categoryId: z.category.id })
-                        }
-                      >
-                        {t("suggestions.action.createRule")}
-                      </Button>
+                      {can(PERMISSIONS.rulesWrite) && (
+                        <Button
+                          variant="link"
+                          size="sm"
+                          className="h-auto p-0"
+                          onClick={() =>
+                            onRuleCreate({ supplierId: z.supplierId, categoryId: z.category.id })
+                          }
+                        >
+                          {t("suggestions.action.createRule")}
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -618,16 +628,18 @@ function SuggestionsTab({
                   {t("suggestions.documentsCount", { n: z.documents, total: z.total })}
                 </p>
                 <p className="mt-2 text-sm text-foreground">{z.label}</p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-3 w-full"
-                  onClick={() =>
-                    onRuleCreate({ supplierId: z.supplierId, categoryId: z.category.id })
-                  }
-                >
-                  {t("suggestions.action.createRule")}
-                </Button>
+                {can(PERMISSIONS.rulesWrite) && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-3 w-full"
+                    onClick={() =>
+                      onRuleCreate({ supplierId: z.supplierId, categoryId: z.category.id })
+                    }
+                  >
+                    {t("suggestions.action.createRule")}
+                  </Button>
+                )}
               </div>
             ))}
           </div>

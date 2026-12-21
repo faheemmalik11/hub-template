@@ -9,6 +9,8 @@ import {
 import { useInfiniteRows } from "@/lib/use-infinite-rows";
 import { useFetchNextSentinel } from "@/lib/use-fetch-next-sentinel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FieldErrorText } from "@/components/ui/form-field";
+import { supplierSchema, fieldError } from "@/lib/forms/supplier-schema";
 import {
   ArrowLeft,
   ArrowUp,
@@ -111,6 +113,8 @@ import { NewRuleDialog } from "@/components/assignment/new-rule-dialog";
 import { BankAccountDialog } from "@/components/suppliers/bank-account-dialog";
 import { SectionSkeleton } from "@/components/records/section-skeleton";
 import { useTranslation } from "@/lib/i18n";
+import { useAuth } from "@/lib/auth";
+import { PERMISSIONS } from "@/config/permissions";
 import { pageTitle } from "@/config/brand";
 import { cn } from "@/lib/utils";
 import type { Supplier, SupplierBankAccount } from "@/lib/data/types";
@@ -238,6 +242,7 @@ function SupplierDetailPage() {
 
   const [edit, setEdit] = useState(false);
   const [form, setForm] = useState<LForm | null>(null);
+  const [attempted, setAttempted] = useState(false);
   const [discardConfirm, setDiscardConfirm] = useState(false);
   const [deleteReason, setDeleteReason] = useState("");
   const [ibanHistoryOpen, setIbanHistoryOpen] = useState(false);
@@ -266,6 +271,8 @@ function SupplierDetailPage() {
     if (bankHeaderRef.current) ro.observe(bankHeaderRef.current);
     return () => ro.disconnect();
   }, []);
+  const { can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const [bankDialogOpen, setBankDialogOpen] = useState(false);
   const [ruleOpen, setRuleOpen] = useState(false);
   const [mergeOpen, setMergeOpen] = useState(false);
@@ -472,6 +479,7 @@ function SupplierDetailPage() {
   }
   function cancel() {
     setForm(null);
+    setAttempted(false);
     setEdit(false);
   }
   /**
@@ -493,8 +501,18 @@ function SupplierDetailPage() {
     return changes;
   };
   const hatChanges = Object.keys(collectChanges()).length > 0;
+  const changedFields = new Set(Object.keys(collectChanges()));
+  const checked = supplierSchema(t).safeParse(f);
+  const changedFieldErrors = Object.fromEntries(
+    Object.entries(checked.success ? {} : fieldError(checked.error)).filter(([field]) =>
+      changedFields.has(field),
+    ),
+  );
+  const errors = attempted ? changedFieldErrors : {};
 
   function save() {
+    setAttempted(true);
+    if (Object.keys(changedFieldErrors).length > 0) return;
     const changes = collectChanges();
     if (Object.keys(changes).length === 0) {
       toast.info(t("suppliers.detail.toast.noChanges"));
@@ -505,6 +523,7 @@ function SupplierDetailPage() {
       onSuccess: () => {
         toast.success(t("suppliers.detail.toast.saved"));
         setForm(null);
+        setAttempted(false);
         setEdit(false);
       },
       onError: (e) =>
@@ -579,7 +598,9 @@ function SupplierDetailPage() {
         className="mt-2 flex flex-col items-start gap-4 sm:flex-row sm:items-end sm:justify-between"
       >
         <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">{l.name}</h1>
+          <h1 data-focus="record" className="text-2xl font-semibold tracking-tight text-foreground">
+            {l.name}
+          </h1>
           {/* Beside the name, so a supplier carrying an account nobody has vouched for says so
               before anyone scrolls to the accounts table. Shown for a single account too: "the one
               account we have is one we have never seen before" is the case most worth saying. */}
@@ -598,63 +619,71 @@ function SupplierDetailPage() {
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={startEdit} className="gap-2">
-            <Pencil className="size-4" /> {t("suppliers.detail.action.edit")}
-          </Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label={t("suppliers.detail.action.more")}>
-                <MoreVertical className="size-4" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="w-auto min-w-56 [&_[role=menuitem]]:whitespace-nowrap"
-            >
-              {/* Briefing Screen 4's first of two rule-creation entry points: "Everything from Ikea
+          {canWriteMasterData && (
+            <Button onClick={startEdit} className="gap-2">
+              <Pencil className="size-4" /> {t("suppliers.detail.action.edit")}
+            </Button>
+          )}
+          {(canWriteMasterData || !l.deleted_at) && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label={t("suppliers.detail.action.more")}
+                >
+                  <MoreVertical className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="w-auto min-w-56 [&_[role=menuitem]]:whitespace-nowrap"
+              >
+                {/* Briefing Screen 4's first of two rule-creation entry points: "Everything from Ikea
                   is normally office material" -- start from the supplier, not from a receipt. */}
-              {!l.deleted_at && (
-                <DropdownMenuItem className="cursor-pointer" onSelect={() => setRuleOpen(true)}>
-                  <Wand2 className="size-4" /> {t("suppliers.detail.rule.button")}
-                </DropdownMenuItem>
-              )}
-              {/* merge_suppliers() rejects an already-deleted merge-away supplier, so the action is
+                {!l.deleted_at && (
+                  <DropdownMenuItem className="cursor-pointer" onSelect={() => setRuleOpen(true)}>
+                    <Wand2 className="size-4" /> {t("suppliers.detail.rule.button")}
+                  </DropdownMenuItem>
+                )}
+                {/* merge_suppliers() rejects an already-deleted merge-away supplier, so the action is
                   hidden here rather than left to fail as a raw exception toast. */}
-              {!l.deleted_at && (
-                <DropdownMenuItem className="cursor-pointer" onSelect={() => setMergeOpen(true)}>
-                  <Merge className="size-4" /> {t("suppliers.detail.merge.button")}
-                </DropdownMenuItem>
-              )}
-              {!l.deleted_at && <DropdownMenuSeparator />}
-              {/* Deleted records offer restore, not delete again. */}
-              {l.deleted_at ? (
-                <DropdownMenuItem
-                  className="cursor-pointer"
-                  disabled={restoreL.isPending}
-                  onSelect={() =>
-                    restoreL.mutate(undefined, {
-                      onSuccess: () => toast.success(t("suppliers.detail.restore.toast")),
-                      onError: (e) =>
-                        toast.error(
-                          t("suppliers.detail.toast.deleteFailed", {
-                            error: errorText(e),
-                          }),
-                        ),
-                    })
-                  }
-                >
-                  <RotateCcw className="size-4" /> {t("suppliers.detail.restore.button")}
-                </DropdownMenuItem>
-              ) : (
-                <DropdownMenuItem
-                  className="cursor-pointer text-destructive focus:text-destructive"
-                  onSelect={() => setDeleteOpen(true)}
-                >
-                  <Trash2 className="size-4" /> {t("suppliers.detail.delete.button")}
-                </DropdownMenuItem>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
+                {canWriteMasterData && !l.deleted_at && (
+                  <DropdownMenuItem className="cursor-pointer" onSelect={() => setMergeOpen(true)}>
+                    <Merge className="size-4" /> {t("suppliers.detail.merge.button")}
+                  </DropdownMenuItem>
+                )}
+                {canWriteMasterData && !l.deleted_at && <DropdownMenuSeparator />}
+                {/* Deleted records offer restore, not delete again. */}
+                {!canWriteMasterData ? null : l.deleted_at ? (
+                  <DropdownMenuItem
+                    className="cursor-pointer"
+                    disabled={restoreL.isPending}
+                    onSelect={() =>
+                      restoreL.mutate(undefined, {
+                        onSuccess: () => toast.success(t("suppliers.detail.restore.toast")),
+                        onError: (e) =>
+                          toast.error(
+                            t("suppliers.detail.toast.deleteFailed", {
+                              error: errorText(e),
+                            }),
+                          ),
+                      })
+                    }
+                  >
+                    <RotateCcw className="size-4" /> {t("suppliers.detail.restore.button")}
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    className="cursor-pointer text-destructive focus:text-destructive"
+                    onSelect={() => setDeleteOpen(true)}
+                  >
+                    <Trash2 className="size-4" /> {t("suppliers.detail.delete.button")}
+                  </DropdownMenuItem>
+                )}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
         </div>
       </div>
 
@@ -783,14 +812,16 @@ function SupplierDetailPage() {
                     {t("suppliers.detail.ibanHistory.button")}
                   </Button>
                 )}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="gap-1.5"
-                  onClick={() => setBankDialogOpen(true)}
-                >
-                  <Plus className="size-3.5" /> {t("suppliers.detail.bankAccounts.add")}
-                </Button>
+                {canWriteMasterData && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1.5"
+                    onClick={() => setBankDialogOpen(true)}
+                  >
+                    <Plus className="size-3.5" /> {t("suppliers.detail.bankAccounts.add")}
+                  </Button>
+                )}
               </div>
             </div>
 
@@ -847,7 +878,7 @@ function SupplierDetailPage() {
                                     {t("suppliers.detail.bankAccounts.default")}
                                   </TooltipContent>
                                 </Tooltip>
-                              ) : (
+                              ) : !canWriteMasterData ? null : (
                                 <Tooltip>
                                   <TooltipTrigger asChild>
                                     <button
@@ -958,7 +989,7 @@ function SupplierDetailPage() {
                                       : "invisible group-hover:visible group-focus-within:visible"
                                   }
                                 />
-                                {!k.confirmed_at && (
+                                {canWriteMasterData && !k.confirmed_at && (
                                   <Tooltip>
                                     <TooltipTrigger asChild>
                                       <button
@@ -996,29 +1027,31 @@ function SupplierDetailPage() {
                                     </TooltipContent>
                                   </Tooltip>
                                 )}
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <button
-                                      className="flex size-7 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
-                                      aria-label={t("suppliers.detail.bankAccounts.edit")}
-                                      onClick={() => {
-                                        setEditAccount(k);
-                                        // Grouped, the way the table renders it. The column is
-                                        // stored compacted, so an unformatted string in the field
-                                        // invited "fixing" the spacing, which then saved nothing.
-                                        setEditIban(formatIBAN(k.iban));
-                                        setEditBic(k.bic ?? "");
-                                        setEditBankName(k.bank_name ?? "");
-                                      }}
-                                    >
-                                      <Pencil className="size-3.5" />
-                                    </button>
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    {t("suppliers.detail.bankAccounts.edit")}
-                                  </TooltipContent>
-                                </Tooltip>
-                                {!isStandard && (
+                                {canWriteMasterData && (
+                                  <Tooltip>
+                                    <TooltipTrigger asChild>
+                                      <button
+                                        className="flex size-7 cursor-pointer items-center justify-center rounded text-muted-foreground transition-colors hover:bg-background hover:text-foreground"
+                                        aria-label={t("suppliers.detail.bankAccounts.edit")}
+                                        onClick={() => {
+                                          setEditAccount(k);
+                                          // Grouped, the way the table renders it. The column is
+                                          // stored compacted, so an unformatted string in the field
+                                          // invited "fixing" the spacing, which then saved nothing.
+                                          setEditIban(formatIBAN(k.iban));
+                                          setEditBic(k.bic ?? "");
+                                          setEditBankName(k.bank_name ?? "");
+                                        }}
+                                      >
+                                        <Pencil className="size-3.5" />
+                                      </button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                      {t("suppliers.detail.bankAccounts.edit")}
+                                    </TooltipContent>
+                                  </Tooltip>
+                                )}
+                                {canWriteMasterData && !isStandard && (
                                   <AlertDialog>
                                     <Tooltip>
                                       <TooltipTrigger asChild>
@@ -1607,39 +1640,46 @@ function SupplierDetailPage() {
               label={t("suppliers.detail.field.name")}
               value={f.name}
               onChange={(v) => setF("name", v)}
+              error={errors.name}
               full
             />
             <LField
               label={t("suppliers.detail.field.address")}
               value={f.address}
               onChange={(v) => setF("address", v)}
+              error={errors.address}
               full
             />
             <LField
               label={t("suppliers.detail.field.vatId")}
               value={f.vat_id}
               onChange={(v) => setF("vat_id", v)}
+              error={errors.vat_id}
             />
             <LField
               label={t("suppliers.detail.field.phone")}
               value={f.phone}
               onChange={(v) => setF("phone", v)}
+              error={errors.phone}
             />
             <LField
               label={t("suppliers.detail.field.email")}
               value={f.email}
               onChange={(v) => setF("email", v)}
+              error={errors.email}
             />
             <LField
               label={t("suppliers.detail.field.contact")}
               value={f.contact_person}
               onChange={(v) => setF("contact_person", v)}
+              error={errors.contact_person}
               full
             />
             <LField
               label={t("suppliers.detail.field.trade")}
               value={f.trade}
               onChange={(v) => setF("trade", v)}
+              error={errors.trade}
               full
             />
           </div>
@@ -1671,17 +1711,20 @@ function LField({
   label,
   value,
   onChange,
+  error,
   full,
 }: {
   label: string;
   value: string;
   onChange: (v: string) => void;
+  error?: string;
   full?: boolean;
 }) {
   return (
     <div className={full ? "space-y-1 sm:col-span-2" : "space-y-1"}>
       <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Input value={value} onChange={(e) => onChange(e.target.value)} />
+      <Input value={value} aria-invalid={!!error} onChange={(e) => onChange(e.target.value)} />
+      <FieldErrorText text={error} />
     </div>
   );
 }

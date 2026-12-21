@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { NoAccess } from "@/components/layout/no-access";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MultiCombobox } from "@/components/ui/multi-combobox";
+import { MultiCombobox, type MultiComboboxOption } from "@/components/ui/multi-combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -75,6 +75,13 @@ import { PermissionChecklist } from "@/components/access/permission-checklist";
 import { PermissionMatrix } from "@/components/access/permission-matrix";
 import type { AccessPermission, AccessRole } from "@/components/access/types";
 import { PERMISSIONS } from "@/config/permissions";
+import {
+  ALL_COMPANIES,
+  NO_COMPANY,
+  nextChosenCompanies,
+  tickedCompanies,
+} from "@/config/company-picker";
+import { usePermissionRows } from "@/hub/adapters/permission-rows";
 import { TEAM } from "@/config/team";
 import {
   useCreateEmployee,
@@ -125,7 +132,21 @@ function TeamGuard() {
 }
 
 /** Sentinel for the "all companies" row. Not a company id, so it can never collide. */
-const ALL_COMPANIES = "__all";
+
+function companyPickerValues(
+  chosen: string[],
+  setChosen: (ids: string[]) => void,
+  options: MultiComboboxOption[],
+) {
+  const companyIds = options.map((o) => o.value).filter((value) => value !== ALL_COMPANIES);
+  return {
+    options,
+    summaryValue: ALL_COMPANIES,
+    values: tickedCompanies(chosen, companyIds),
+    onValuesChange: (ticked: string[]) =>
+      setChosen(nextChosenCompanies(chosen, ticked, companyIds)),
+  };
+}
 // The two sentinels the approval-settings selects need. NONE is "not set"; a Select cannot carry
 // an empty-string value, so absence needs a value of its own. ALL_AREAS is the one option that
 // is not an `area` at all -- it writes covers_all_areas instead, which is why the two move as a
@@ -216,8 +237,8 @@ function TeamPage() {
             <TabsTrigger value="roles">{t("team.tab.roles")}</TabsTrigger>
           </TabsList>
           {tab === "people" && (
-            <div className="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
-              <div className="relative min-w-0 flex-1 sm:w-[260px] sm:flex-none">
+            <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+              <div className="relative w-full sm:w-[260px]">
                 <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
                   value={search}
@@ -259,22 +280,17 @@ function TeamPage() {
             </div>
           ) : (
             <>
-              {/* Desktop/tablet: real table (9 columns — name/email/role/companies/3 rights/active/
-              actions, no way that fits a phone). Below `sm`, one card per employee instead. */}
-              <div className="mt-3 hidden overflow-hidden rounded-xl border border-border bg-card sm:block">
+              {/* Desktop/tablet: real table (6 columns: name, email, role, companies, active, actions;, no way that fits a phone). Below `md`, one card per employee instead. */}
+              <div className="mt-3 hidden overflow-hidden rounded-xl border border-border bg-card md:block">
                 <Table className="[&_td]:py-1.5 [&_th]:h-9">
                   <TableHeader>
                     <TableRow className="bg-muted/40">
                       <TableHead>{t("team.list.col.name")}</TableHead>
-                      <TableHead>{t("team.list.col.email")}</TableHead>
+                      <TableHead className="hidden xl:table-cell">
+                        {t("team.list.col.email")}
+                      </TableHead>
                       <TableHead>{t("team.list.col.role")}</TableHead>
                       <TableHead>{t("team.list.col.companies")}</TableHead>
-                      {/* One count, not a column per permission: the catalogue is 17 keys and growing,
-                      and the list is already nine columns wide. Editing happens in the pencil
-                      dialog, where every permission is reachable. */}
-                      <TableHead className="w-[130px] text-center">
-                        {t("team.list.col.rights")}
-                      </TableHead>
                       <TableHead className="w-[92px] text-center">
                         {t("team.list.col.active")}
                       </TableHead>
@@ -296,6 +312,9 @@ function TeamPage() {
                             <Avatar name={employee.name} email={employee.email} size="sm" />
                             <div>
                               <span className="block">{employee.name ?? "—"}</span>
+                              <span className="block text-xs font-normal break-all text-muted-foreground xl:hidden">
+                                {employee.email}
+                              </span>
                               <LoginStatusLine
                                 mustChangePassword={employee.must_change_password}
                                 facts={loginStatusQ.data?.get(employee.id)}
@@ -304,7 +323,9 @@ function TeamPage() {
                             </div>
                           </div>
                         </TableCell>
-                        <TableCell className="text-muted-foreground">{employee.email}</TableCell>
+                        <TableCell className="hidden text-muted-foreground xl:table-cell">
+                          {employee.email}
+                        </TableCell>
                         <TableCell>
                           <Badge
                             variant="outline"
@@ -345,9 +366,6 @@ function TeamPage() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell className="text-center text-sm text-muted-foreground">
-                          <PermissionCount employee={employee} />
-                        </TableCell>
                         <TableCell className="text-center">
                           {employee.is_active ? (
                             <Badge className="border-transparent bg-success-soft text-success">
@@ -378,7 +396,7 @@ function TeamPage() {
                     ))}
                     {employees.length === 0 && (
                       <TableRow>
-                        <TableCell colSpan={9} className="py-12 text-center text-muted-foreground">
+                        <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
                           {t("team.list.empty")}
                         </TableCell>
                       </TableRow>
@@ -387,7 +405,7 @@ function TeamPage() {
                 </Table>
               </div>
 
-              <div className="mt-3 space-y-3 sm:hidden">
+              <div className="mt-3 space-y-3 md:hidden">
                 {employees.map((employee, index) => (
                   <div
                     key={employee.id}
@@ -453,17 +471,6 @@ function TeamPage() {
                       )}
                     </div>
 
-                    <div className="mt-3 space-y-1.5 border-t border-border pt-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-xs text-muted-foreground">
-                          {t("team.list.col.rights")}
-                        </span>
-                        <span className="text-xs text-muted-foreground">
-                          <PermissionCount employee={employee} />
-                        </span>
-                      </div>
-                    </div>
-
                     <div
                       className="mt-3 flex justify-end gap-1 border-t border-border pt-2"
                       data-tour={index === 0 ? "team-actions" : undefined}
@@ -494,49 +501,6 @@ function TeamPage() {
         </TabsContent>
       </Tabs>
     </div>
-  );
-}
-
-// The Switch + tooltip alone, shared by the desktop table cell and the mobile card row below —
-// same control, two different wrappers around it. forcedByRole: admins are always trusted for all
-// three -- shown as on-and-disabled rather than hidden, so it's still visible *why* an admin can
-// book/approve/pay, instead of that answer only existing implicitly in the role column.
-/**
- * What each ROLE grants. Renders the shared, project-agnostic `PermissionMatrix`; this wrapper only
- * supplies this Hub's data source and labels.
- *
- * Changing a cell moves everyone holding that role who has no personal exception — the one control
- * here with blast radius beyond a single employee, hence the note and the change_history entry
- * `useSetRolePermission` writes.
- */
-/**
- * A catalogue row -> what the admin actually reads beside the checkbox.
- *
- * The wording comes from the LOCALE, keyed by the permission key, not from the database. It is UI
- * copy: rewording "Rechnungen freigeben" into something a layman follows should be a front-end
- * edit, not a migration against production. The `permissions` table's own label/description
- * columns stay as the FALLBACK, so a key added by a future seed still renders a sentence rather
- * than a raw key.
- *
- * The key's dots nest, so `invoices.book` resolves `permissions.invoices.book.label`.
- */
-function usePermissionText() {
-  const { t, i18n } = useTranslation();
-  const german = i18n.language.startsWith("de");
-  return useCallback(
-    (p: PermissionRow): AccessPermission => ({
-      key: p.key,
-      category: p.category,
-      label: t(`permissions.${p.key}.label`, {
-        defaultValue: (german ? p.label_de : p.label_en) ?? p.key,
-      }),
-      description: t(`permissions.${p.key}.desc`, {
-        // Falls back to the German text rather than showing nothing, for a Hub whose seed has not
-        // supplied the English half yet.
-        defaultValue: (german ? p.description_de : p.description_en) ?? p.description_de ?? "",
-      }),
-    }),
-    [t, german],
   );
 }
 
@@ -585,10 +549,8 @@ function RolePermissionMatrix() {
   const [pendingChanges, setPendingChanges] = useState<PendingPermissionChange[]>([]);
   const [isSaving, setIsSaving] = useState(false);
 
-  const permissionText = usePermissionText();
-  const permissions = useMemo<AccessPermission[]>(
-    () => (catalogueQ.data ?? []).map(permissionText),
-    [catalogueQ.data, permissionText],
+  const { rows, membersOf, fullRows, partialRows, partialNotes } = usePermissionRows(
+    catalogueQ.data,
   );
 
   const roles = useMemo<AccessRole[]>(
@@ -664,24 +626,27 @@ function RolePermissionMatrix() {
     }
   }
 
-  // The order permissions already arrive in from the catalogue query (sort_order), not
-  // alphabetical -- the first category found is what gets selected by default below.
-  const categories = useMemo(() => {
-    const ordered: string[] = [];
-    for (const p of permissions) {
-      if (!ordered.includes(p.category)) ordered.push(p.category);
-    }
-    return ordered;
-  }, [permissions]);
-
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-  const activeCategory =
-    selectedCategory && categories.includes(selectedCategory) ? selectedCategory : categories[0];
-
   const categoryLabel = useCallback(
     (c: string) => t(`team.permissions.category.${c}`, { defaultValue: c }),
     [t],
   );
+
+  function toggleRow(roleId: string, rowId: string, next: boolean) {
+    for (const key of membersOf(rowId)) stageToggle(roleId, key, next);
+  }
+
+  const grantedRowsByRole = Object.fromEntries(
+    roles.map((role) => [role.id, fullRows(effectiveGrantedByRole[role.id] ?? [])]),
+  );
+  const partialRowsByRole = Object.fromEntries(
+    roles.map((role) => [role.id, partialRows(effectiveGrantedByRole[role.id] ?? [])]),
+  );
+  const changedRowCount = new Set(
+    pendingChanges.map((change) => {
+      const row = rows.find((candidate) => membersOf(candidate.key).includes(change.key));
+      return `${change.roleId}:${row?.key ?? change.key}`;
+    }),
+  ).size;
 
   if (catalogueQ.isLoading || rolesQ.isLoading || rolePermsQ.isLoading) {
     return <TableSkeleton rows={6} cols={4} />;
@@ -702,42 +667,25 @@ function RolePermissionMatrix() {
   return (
     <div data-tour="team-roles">
       <p className="max-w-3xl text-sm text-muted-foreground">{t("team.rolePermissions.hint")}</p>
-      {activeCategory && (
-        <div className="mt-4 flex flex-col gap-4 sm:flex-row">
-          <nav className="flex gap-1 overflow-x-auto rounded-xl border border-border bg-muted/40 p-1 sm:w-56 sm:flex-none sm:flex-col sm:overflow-x-visible">
-            {categories.map((c) => (
-              <button
-                key={c}
-                type="button"
-                onClick={() => setSelectedCategory(c)}
-                className={cn(
-                  "shrink-0 rounded-md px-3 py-2 text-left text-sm transition-colors",
-                  c === activeCategory
-                    ? "bg-card font-medium text-foreground shadow-sm"
-                    : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
-                )}
-              >
-                {categoryLabel(c)}
-              </button>
-            ))}
-          </nav>
-          <div className="min-w-0 flex-1">
-            <PermissionMatrix
-              permissions={permissions.filter((p) => p.category === activeCategory)}
-              roles={roles}
-              grantedByRole={effectiveGrantedByRole}
-              disabled={isSaving}
-              permissionColumnLabel={t("team.rolePermissions.col")}
-              categoryLabel={categoryLabel}
-              onToggle={stageToggle}
-            />
-          </div>
-        </div>
-      )}
+      <PermissionMatrix
+        className="mt-4"
+        permissions={rows}
+        roles={roles}
+        grantedByRole={grantedRowsByRole}
+        partialByRole={partialRowsByRole}
+        partialNote={t("team.permissions.partly")}
+        partialNotesByRole={Object.fromEntries(
+          roles.map((role) => [role.id, partialNotes(effectiveGrantedByRole[role.id] ?? [])]),
+        )}
+        disabled={isSaving}
+        permissionColumnLabel={t("team.rolePermissions.col")}
+        categoryLabel={categoryLabel}
+        onToggle={toggleRow}
+      />
       {pendingChanges.length > 0 && (
         <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex items-center justify-between gap-4 border-t border-border bg-card px-4 py-3 shadow-lg sm:-mx-6 sm:px-6">
           <span className="text-sm text-muted-foreground">
-            {t("team.rolePermissions.unsavedCount", { count: pendingChanges.length })}
+            {t("team.rolePermissions.unsavedCount", { count: changedRowCount })}
           </span>
           <div className="flex gap-2">
             <Button variant="outline" disabled={isSaving} onClick={discardPendingChanges}>
@@ -833,18 +781,6 @@ const ROLE_BADGE: Record<string, string> = {
   assistant: "border-border bg-card text-muted-foreground",
 };
 
-function PermissionCount({ employee }: { employee: Employee }) {
-  const { t } = useTranslation();
-  const catalogueQ = usePermissionCatalogue();
-  const total = catalogueQ.data?.length ?? 0;
-  if (!total) return <>—</>;
-  if (employee.role_name === "super_admin")
-    return <>{t("team.list.rightsCount", { n: total, total })}</>;
-  const livePermissionKeys = new Set(catalogueQ.data!.map((permission) => permission.key));
-  const n = employee.permissions.filter((key) => livePermissionKeys.has(key)).length;
-  return <>{t("team.list.rightsCount", { n, total })}</>;
-}
-
 /**
  * What one employee may do. Renders the shared, project-agnostic `PermissionChecklist`; this
  * wrapper only supplies this Hub's data source and labels.
@@ -870,29 +806,36 @@ function PermissionsSection({
   // boxes could only ever be ones nobody may untick.
   const locked = employee.role_name === "super_admin";
 
-  const permissionText = usePermissionText();
-  const permissions = useMemo<AccessPermission[]>(
-    () => (catalogueQ.data ?? []).map(permissionText),
-    [catalogueQ.data, permissionText],
+  const { rows, membersOf, fullRows, partialRows, partialNotes } = usePermissionRows(
+    catalogueQ.data,
   );
 
-  if (catalogueQ.isLoading || permissions.length === 0) return null;
+  if (catalogueQ.isLoading || rows.length === 0) return null;
+
+  const mayToggle = (key: string) => held.includes(key) || !grantable || grantable(key);
+
+  function toggleRow(rowId: string, next: boolean) {
+    const members = membersOf(rowId);
+    const others = held.filter((key) => !members.includes(key));
+    onChange(next ? [...others, ...members.filter(mayToggle)] : others);
+  }
 
   return (
     <div className="space-y-2">
       <Label>{t("team.permissions.title")}</Label>
       <div className="rounded-lg border border-border p-3">
         <PermissionChecklist
-          permissions={permissions}
-          held={locked ? permissions.map((p) => p.key) : held}
+          permissions={rows}
+          held={locked ? rows.map((row) => row.key) : fullRows(held)}
+          partialKeys={locked ? [] : partialRows(held)}
+          partialNotes={partialNotes(held)}
+          partialHint={t("team.permissions.partlyHint")}
           disabled={locked || readOnly}
           lockedNote={t("team.rights.nichtVergebbar")}
           lockedKeys={
-            locked || readOnly || !grantable
+            locked || readOnly
               ? undefined
-              : permissions
-                  .filter((p) => !grantable(p.key) && !held.includes(p.key))
-                  .map((p) => p.key)
+              : rows.filter((row) => !membersOf(row.key).some(mayToggle)).map((row) => row.key)
           }
           readOnlyNote={
             locked
@@ -902,7 +845,7 @@ function PermissionsSection({
                 : undefined
           }
           categoryLabel={(c) => t(`team.permissions.category.${c}`, { defaultValue: c })}
-          onToggle={(key, next) => onChange(next ? [...held, key] : held.filter((k) => k !== key))}
+          onToggle={toggleRow}
         />
       </div>
     </div>
@@ -1300,12 +1243,7 @@ function EditEmployeeDialog({
                     stores -- allowed_company_ids = [] is unrestricted. Note that picking it WIDENS
                     access, which is why the warning below fires on exactly that transition. */}
                 <MultiCombobox
-                  values={selected.length === 0 ? [ALL_COMPANIES] : selected}
-                  onValuesChange={(next) => {
-                    const willAll = next.includes(ALL_COMPANIES) && selected.length > 0;
-                    setSelected(willAll ? [] : next.filter((v) => v !== ALL_COMPANIES));
-                  }}
-                  options={[
+                  {...companyPickerValues(selected, setSelected, [
                     {
                       value: ALL_COMPANIES,
                       label: t("team.new.field.companiesAll"),
@@ -1315,9 +1253,14 @@ function EditEmployeeDialog({
                       label: `${c.code} · ${c.name}`,
                       keywords: c.name,
                     })),
-                  ]}
+                  ])}
                   placeholder={t("team.new.field.companiesChoose")}
                 />
+                {selected.includes(NO_COMPANY) && (
+                  <p className="text-sm text-destructive">
+                    {t("team.new.field.companiesRequired")}
+                  </p>
+                )}
               </div>
 
               {TEAM.approvalSettings && <ApprovalSettingsSection employee={employee} />}
@@ -1352,7 +1295,10 @@ function EditEmployeeDialog({
           <Button variant="outline" onClick={() => setOpen(false)}>
             {t("team.access.dialog.cancel")}
           </Button>
-          <Button onClick={save} disabled={pending || invalid || !dirty}>
+          <Button
+            onClick={save}
+            disabled={pending || invalid || !dirty || selected.includes(NO_COMPANY)}
+          >
             {pending ? t("team.access.dialog.saving") : t("team.access.dialog.save")}
           </Button>
         </SheetFooter>
@@ -1686,10 +1632,8 @@ function NewEmployeeDialog({
     return role ? ((rolePermsQ.data ?? {})[role.id] ?? []) : [];
   }, [rolesQ.data, rolePermsQ.data, roleName]);
 
-  const permissionText = usePermissionText();
-  const newPermissions = useMemo<AccessPermission[]>(
-    () => (catalogueQ.data ?? []).map(permissionText),
-    [catalogueQ.data, permissionText],
+  const { rows, membersOf, fullRows, partialRows, partialNotes } = usePermissionRows(
+    catalogueQ.data,
   );
 
   const newHeld = useMemo(() => {
@@ -1878,12 +1822,7 @@ function NewEmployeeDialog({
                   expressed only by ticking nothing, which reads as "not filled in yet" rather than as
                   a choice. Picking it clears the specific ones; picking a company drops it. */}
               <MultiCombobox
-                values={companyIds.length === 0 ? [ALL_COMPANIES] : companyIds}
-                onValuesChange={(next) => {
-                  const willAll = next.includes(ALL_COMPANIES) && companyIds.length > 0;
-                  setCompanyIds(willAll ? [] : next.filter((v) => v !== ALL_COMPANIES));
-                }}
-                options={[
+                {...companyPickerValues(companyIds, setCompanyIds, [
                   {
                     value: ALL_COMPANIES,
                     label: t("team.new.field.companiesAll"),
@@ -1893,9 +1832,12 @@ function NewEmployeeDialog({
                     label: `${c.code} · ${c.name}`,
                     keywords: c.name,
                   })),
-                ]}
+                ])}
                 placeholder={t("team.new.field.companiesChoose")}
               />
+              {companyIds.includes(NO_COMPANY) && (
+                <p className="text-sm text-destructive">{t("team.new.field.companiesRequired")}</p>
+              )}
             </div>
 
             {TEAM.approvalSettings && (
@@ -1981,19 +1923,22 @@ function NewEmployeeDialog({
                     and re-seeds when the role changes. Ticking here records a deviation, written
                     right after the account exists -- see anlegen(). */}
                 <PermissionChecklist
-                  permissions={newPermissions}
-                  held={newHeld}
+                  permissions={rows}
+                  held={fullRows(newHeld)}
+                  partialKeys={partialRows(newHeld)}
+                  partialNotes={partialNotes(newHeld)}
+                  partialHint={t("team.permissions.partlyHint")}
                   disabled={create.isPending || setRight.isPending}
                   categoryLabel={(c) => t(`team.permissions.category.${c}`, { defaultValue: c })}
-                  onToggle={(key, next) =>
+                  onToggle={(rowId, next) =>
                     setDeviations((v) => {
-                      const fromDateRole = rolesDefault.includes(key);
-                      const rest = { ...v };
-                      // A tick that matches the role default is not a deviation -- drop it, so the
-                      // person keeps inheriting and a later change to the role still reaches them.
-                      if (next === fromDateRole) delete rest[key];
-                      else rest[key] = next;
-                      return rest;
+                      const changed = { ...v };
+                      for (const key of membersOf(rowId)) {
+                        // A tick that matches the role default is not a deviation.
+                        if (next === rolesDefault.includes(key)) delete changed[key];
+                        else changed[key] = next;
+                      }
+                      return changed;
                     })
                   }
                 />
@@ -2008,6 +1953,7 @@ function NewEmployeeDialog({
               onClick={submit}
               disabled={
                 create.isPending ||
+                companyIds.includes(NO_COMPANY) ||
                 !name.trim() ||
                 !email.trim() ||
                 emailInvalid ||

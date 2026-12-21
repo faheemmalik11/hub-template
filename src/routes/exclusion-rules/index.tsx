@@ -1,6 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect, useMemo } from "react";
 import { AlertTriangle, Plus, Trash2 } from "lucide-react";
+
+import { useAuth } from "@/lib/auth";
+import { PERMISSIONS } from "@/config/permissions";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -346,11 +349,12 @@ function ExclusionRulesPage() {
 
 function ActiveToggle({ rule }: { rule: Exclusion }) {
   const { t } = useTranslation();
+  const { can } = useAuth();
   const update = useUpdateExclusion(rule.id);
   return (
     <Switch
       checked={rule.is_active}
-      disabled={update.isPending}
+      disabled={update.isPending || !can(PERMISSIONS.settingsManage)}
       aria-label={t("exclusionRules.list.col.active")}
       onCheckedChange={(v) =>
         update.mutate(
@@ -437,6 +441,7 @@ function ImpactPreview({
 
 function NewRuleDialog() {
   const { t } = useTranslation();
+  const { can } = useAuth();
   const create = useCreateExclusion();
   const [open, setOpen] = useState(false);
   const [scope, setScope] = useState<ExclusionScope>("subject");
@@ -469,6 +474,8 @@ function NewRuleDialog() {
       },
     );
   }
+
+  if (!can(PERMISSIONS.settingsManage)) return null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -553,6 +560,7 @@ function NewRuleDialog() {
 
 function DeleteRuleDialog({ rule }: { rule: Exclusion }) {
   const { t } = useTranslation();
+  const { can } = useAuth();
   const del = useDeleteExclusion();
 
   function confirmDelete() {
@@ -566,6 +574,8 @@ function DeleteRuleDialog({ rule }: { rule: Exclusion }) {
         ),
     });
   }
+
+  if (!can(PERMISSIONS.settingsManage)) return null;
 
   return (
     <AlertDialog>

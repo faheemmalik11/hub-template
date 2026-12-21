@@ -55,6 +55,7 @@ const EMPTY_SCENARIO: TesterQuery = { scope: {}, amount: 0, amountText: "0" };
 
 function ApprovalRulesRoute() {
   const { t } = useTranslation();
+  const { can } = useAuth();
   const adapter = useApprovalRulesAdapter();
   const labels = useApprovalRulesLabels();
 
@@ -192,7 +193,7 @@ function ApprovalRulesRoute() {
             />
           </div>
         </div>
-        {tab === "rules" && (
+        {tab === "rules" && can(PERMISSIONS.rulesWrite) && (
           <Button
             className="gap-2"
             onClick={() => setEditing(editing === CREATING ? null : CREATING)}
@@ -242,6 +243,7 @@ function ApprovalRulesRoute() {
                       isStranded={hasStrandedStep(rule, isApproverActive)}
                       isSaving={adapter.isSaving}
                       isEditing={editing === rule.id}
+                      readOnly={!can(PERMISSIONS.rulesWrite)}
                       onEdit={() => setEditing(editing === rule.id ? null : rule.id)}
                       onDelete={() => setDeleting(rule.id)}
                       onToggleActive={(next) => void handleToggle(rule, next)}

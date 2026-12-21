@@ -14,6 +14,7 @@
 import { callerEmailFromAuthHeader, requirePaymentRight } from "../_shared/payment-auth.ts";
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { asUuid, readJsonObject } from "../_shared/request-body.ts";
 import { TABLE } from "../_shared/tables.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -30,9 +31,9 @@ Deno.serve(async (req) => {
   try {
     await requirePaymentRight(db, callerEmailFromAuthHeader(req));
 
-    const body = await req.json().catch(() => ({}));
-    const paymentOrderId = String(body.paymentOrderId ?? "");
-    if (!paymentOrderId) return jsonResponse({ error: "paymentOrderId is required" }, 400);
+    const body = await readJsonObject(req);
+    const paymentOrderId = asUuid(body.paymentOrderId);
+    if (!paymentOrderId) return jsonResponse({ error: "paymentOrderId must be a valid id" }, 400);
 
     const { data: order, error: orderError } = await db
       .from(TABLE.paymentOrders)

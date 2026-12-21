@@ -1753,6 +1753,7 @@ const TECHNICAL_ERROR_PATTERN =
   /\bBANKSapi\b|\bPleo\b|\bPropstack\b|\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|is not stored in the admin panel|is not set as a secret|no team channel configured|Edge Function returned a non-2xx status code|violates foreign key constraint|violates check constraint|violates unique constraint/;
 const PERMISSION_DENIED_PATTERN =
   /does not have the '.*?' permission|no caller identity on the request|account is not active/i;
+const VALUE_REFUSED_PATTERN = /violates check constraint/;
 const DEAL_LOCKED_PATTERN = /save_deal: deal .* can no longer be edited this way/;
 
 function rawErrorText(e: unknown): string {
@@ -1787,6 +1788,10 @@ export function errorText(e: unknown): string {
   if (PERMISSION_DENIED_PATTERN.test(raw)) {
     console.error("errorText: hid a permission key from the user —", raw);
     return i18n.t("errors.noPermission");
+  }
+  if (VALUE_REFUSED_PATTERN.test(raw)) {
+    console.error("errorText: hid a refused value from the user —", raw);
+    return i18n.t("errors.valueRefused");
   }
   if (DEAL_LOCKED_PATTERN.test(raw)) {
     return i18n.t("errors.dealLocked");

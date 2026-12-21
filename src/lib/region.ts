@@ -31,7 +31,9 @@ export function decideRegion(
 
   const exceptionDate = exceptionUntil ? new Date(exceptionUntil) : null;
   const exceptionIsValid =
-    !!exceptionDate && !Number.isNaN(exceptionDate.getTime()) && exceptionDate.getTime() > now.getTime();
+    !!exceptionDate &&
+    !Number.isNaN(exceptionDate.getTime()) &&
+    exceptionDate.getTime() > now.getTime();
 
   return {
     allowed: exceptionIsValid,

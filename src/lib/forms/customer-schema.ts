@@ -28,20 +28,42 @@ export function customerSchema(
       ? field
       : z.preprocess(
           (v) => (typeof v === "string" ? v.trim() : v),
-          z.union([z.literal(""), field]),
+          z.union([z.literal(""), field]).optional(),
         );
+  const maybe = <T extends z.ZodTypeAny>(field: T) =>
+    z
+      .preprocess((v) => (typeof v === "string" ? v.trim() : v), z.union([z.literal(""), field]))
+      .optional();
+  const tooLong = t("customers.validation.tooLong");
   return z.object({
     companyId: z.string().min(1, t("customers.validation.company")),
-    name: z.string().trim().min(1, t("customers.validation.name")),
-    addressStreet: optional(z.string().trim().min(1, t("customers.validation.street"))),
+    name: z.string().trim().min(1, t("customers.validation.name")).max(200, tooLong),
+    addressStreet: optional(
+      z.string().trim().min(1, t("customers.validation.street")).max(200, tooLong),
+    ),
     addressZip: optional(
       z
         .string()
         .trim()
-        .regex(/^\d{4,5}$/, t("customers.validation.zip")),
+        .regex(/^[0-9A-Za-z -]{3,10}$/, t("customers.validation.zip")),
     ),
-    addressCity: optional(z.string().trim().min(1, t("customers.validation.city"))),
-    email: z.union([z.literal(""), z.string().trim().email(t("customers.validation.email"))]),
+    addressCity: optional(
+      z.string().trim().min(1, t("customers.validation.city")).max(200, tooLong),
+    ),
+    email: z
+      .union([
+        z.literal(""),
+        z.string().trim().max(254, tooLong).email(t("customers.validation.email")),
+      ])
+      .optional(),
+    salutation: maybe(z.string().max(200, tooLong)),
+    contactPerson: maybe(z.string().max(200, tooLong)),
+    customerNumber: maybe(z.string().max(200, tooLong)),
+    phone: maybe(z.string().regex(/^[0-9+()/. -]{5,30}$/, t("customers.validation.phone"))),
+    vatId: maybe(z.string().max(20, tooLong)),
+    taxNumber: maybe(
+      z.string().regex(/^[0-9A-Za-z /.-]{5,30}$/, t("customers.validation.taxNumber")),
+    ),
   });
 }
 

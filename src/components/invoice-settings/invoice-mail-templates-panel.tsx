@@ -221,6 +221,7 @@ export function InvoiceMailTemplatesPanel({ canEdit }: { canEdit: boolean }) {
                 <Input
                   value={draft.name}
                   disabled={!canEdit}
+                  maxLength={100}
                   onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                 />
               </Field>
@@ -286,6 +287,7 @@ export function InvoiceMailTemplatesPanel({ canEdit }: { canEdit: boolean }) {
                   ref={subjectRef}
                   value={draft.subject}
                   disabled={!canEdit}
+                  maxLength={200}
                   onFocus={() => setLastFocused("subject")}
                   onChange={(event) => setDraft({ ...draft, subject: event.target.value })}
                 />
@@ -298,6 +300,7 @@ export function InvoiceMailTemplatesPanel({ canEdit }: { canEdit: boolean }) {
                   rows={8}
                   value={draft.body}
                   disabled={!canEdit}
+                  maxLength={10000}
                   onFocus={() => setLastFocused("body")}
                   onChange={(event) => setDraft({ ...draft, body: event.target.value })}
                   className="flex w-full resize-y rounded-md border border-input bg-transparent px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"

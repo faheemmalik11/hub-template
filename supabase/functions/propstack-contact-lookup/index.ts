@@ -2,6 +2,7 @@ import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
 import { callerEmailFromAuthHeader } from "../_shared/payment-auth.ts";
 import { requirePermission } from "../_shared/permission.ts";
 import { serviceClient } from "../_shared/supabase.ts";
+import { asIdentifier } from "../_shared/request-body.ts";
 import { fetchContact, propstackKey } from "../_shared/propstack-client.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -22,7 +23,7 @@ Deno.serve(async (req) => {
     await requirePermission(db, callerEmail, PERMISSION);
 
     const body = await req.json().catch(() => ({}));
-    const externalId = body.external_id as string | undefined;
+    const externalId = asIdentifier(body.external_id, 50);
     if (!externalId) return jsonResponse({ error: "external_id is required" }, 400);
 
     const apiKey = await propstackKey(db);

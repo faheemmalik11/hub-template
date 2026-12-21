@@ -398,7 +398,7 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
           <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-wash text-brand-dark">
             <Building2 className="size-5" />
           </span>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
+          <h1 data-focus="record" className="text-2xl font-semibold tracking-tight text-foreground">
             <SelectableUnit className="font-mono">{code}</SelectableUnit>
             {property?.name ? (
               <>

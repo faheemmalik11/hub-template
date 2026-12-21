@@ -14,7 +14,8 @@ export type {
   ReminderRecipient,
 } from "./notifications";
 export type { TeamAdapter, TeamEmployee, TeamCompany, TeamRole, CreatedAccount } from "./team";
-export type { ProfileAdapter, ProfileUser } from "./profile";
+export type { AccessRow, ProfileAdapter, ProfileUser } from "./profile";
+export { WrongPasswordError } from "./profile";
 export type { TrashAdapter, TrashedRecord, TrashTableNames } from "./trash";
 export type {
   CustomersAdapter,

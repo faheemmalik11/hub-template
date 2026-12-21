@@ -1,4 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { NoticeFilterBar } from "@/components/layout/notice-filter-bar";
+import { idsFromParam } from "@/lib/focus-targets";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, ChevronRight, Loader2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -63,7 +65,14 @@ type CommissionDealsTab = (typeof REPORTING_AND_SALES_TABS)[number];
 export const Route = createFileRoute("/commission-deals/")({
   head: () => ({ meta: [{ title: pageTitle("Provisionen") }] }),
   staticData: { titleKey: "commissions" },
-  validateSearch: (input: Record<string, unknown>) => tabSearch(input),
+  validateSearch: (
+    input: Record<string, unknown>,
+  ): ReturnType<typeof tabSearch> & {
+    only?: string;
+  } => ({
+    ...tabSearch(input),
+    only: typeof input.only === "string" ? input.only : undefined,
+  }),
   component: CommissionDealsPage,
 });
 
@@ -84,7 +93,10 @@ function CommissionDealsPage() {
     return () => clearTimeout(timer);
   }, [typed]);
 
+  const onlyIds = idsFromParam(Route.useSearch().only);
+  const navigate = Route.useNavigate();
   const dealsQ = useDealsList({
+    ids: onlyIds,
     search,
     status: status === ALL_STATUSES ? "" : status,
     page,
@@ -101,7 +113,7 @@ function CommissionDealsPage() {
     () => new Map(deals.map((deal) => [deal.id, dealGrossTotalCentsOf(deal)])),
     [deals],
   );
-  const filtering = search !== "" || status !== ALL_STATUSES;
+  const filtering = search !== "" || status !== ALL_STATUSES || !!onlyIds;
   const paginationLabels = usePaginationLabels();
   const seesCommission = can(PERMISSIONS.dealsCommissionRead);
   const columnCount = seesCommission ? 6 : 5;
@@ -141,6 +153,13 @@ function CommissionDealsPage() {
         </div>
       </div>
 
+      {onlyIds && (
+        <NoticeFilterBar
+          text={t("noticeFocus.sales")}
+          onShowAll={() => void navigate({ search: { tab: "sales" } })}
+        />
+      )}
+
       <div className="mt-6">
         {dealsQ.isError ? (
           <ErrorState error={dealsQ.error} onRetry={() => dealsQ.refetch()} />
@@ -177,7 +196,7 @@ function CommissionDealsPage() {
                   {deals.map((deal) => {
                     const dealTotal = totals.get(deal.id);
                     return (
-                      <TableRow key={deal.id}>
+                      <TableRow key={deal.id} data-focus-row>
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <span className="font-medium text-foreground">

@@ -15,6 +15,7 @@
 
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { asUuid, readJsonObject } from "../_shared/request-body.ts";
 import { callerEmailFromAuthHeader, isServiceRoleRequest } from "../_shared/payment-auth.ts";
 import { requirePermission } from "../_shared/permission.ts";
 import { TABLE } from "../_shared/tables.ts";
@@ -235,11 +236,12 @@ Deno.serve(async (req) => {
       await requirePermission(db, callerEmailFromAuthHeader(req), PERMISSION);
     }
 
-    const body = await req.json().catch(() => ({}));
-    documentId = (body.document_id as string | undefined) ?? "unknown";
-    if (documentId === "unknown") {
-      return jsonResponse({ error: "document_id is required" }, 400);
+    const body = await readJsonObject(req);
+    const validDocumentId = asUuid(body.document_id);
+    if (!validDocumentId) {
+      return jsonResponse({ error: "document_id must be a valid id" }, 400);
     }
+    documentId = validDocumentId;
 
     const document = await loadDocument(db, documentId);
     if (!document) return jsonResponse({ error: "document not found" }, 404);

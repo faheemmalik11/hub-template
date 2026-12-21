@@ -47,6 +47,8 @@ export interface PracticeRoleOptions {
   standInCompletionOverrides?: Record<string, OnboardingCompletionCondition>;
   /** Replaces a real (non-stand-in) step's clickTarget, for when the Hub itself sends this learner's own click to a different circle than the default. */
   clickTargetOverrides?: Record<string, string>;
+  /** Replaces a real step's instruction, for when the click does more than the default text says. */
+  instructionOverrides?: Record<string, string>;
 }
 
 export function resolvePracticeTask(
@@ -77,8 +79,11 @@ export function resolvePracticeTask(
             }
           : rawStep;
       const clickTargetOverride = roleOptions?.clickTargetOverrides?.[rawStep.id];
+      const instructionOverride =
+        step === rawStep ? roleOptions?.instructionOverrides?.[rawStep.id] : undefined;
       return {
         ...step,
+        ...(instructionOverride ? { instruction: instructionOverride } : {}),
         target: fillPlaceholders(step.target, placeholders),
         ...(clickTargetOverride
           ? { clickTarget: fillPlaceholders(clickTargetOverride, placeholders) }

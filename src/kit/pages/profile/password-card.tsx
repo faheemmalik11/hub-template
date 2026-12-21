@@ -1,14 +1,12 @@
 import { useState } from "react";
-import { Eye, EyeOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "../../ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../../ui/card";
-import { Input } from "../../ui/input";
-import { Label } from "../../ui/label";
 import { readableErrorMessage } from "../../components/feedback/query-states";
-import type { ProfileAdapter } from "../../adapters/profile";
+import { WrongPasswordError, type ProfileAdapter } from "../../adapters/profile";
 import type { ProfileLabels } from "./labels";
+import { PasswordField } from "./password-field";
 
 /** Current password, new password, and the new one again. */
 export function PasswordCard({
@@ -21,18 +19,31 @@ export function PasswordCard({
   const [currentPassword, setCurrentPassword] = useState("");
   const [nextPassword, setNextPassword] = useState("");
   const [repeatedPassword, setRepeatedPassword] = useState("");
-  const [showPasswords, setShowPasswords] = useState(false);
+  const [wrongPassword, setWrongPassword] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const passwordLabels = labels.password;
+  const [formVersion, setFormVersion] = useState(0);
 
-  const tooShort = nextPassword.length > 0 && nextPassword.length < adapter.passwordMinLength;
-  const doesNotMatch = repeatedPassword.length > 0 && repeatedPassword !== nextPassword;
-  const sameAsCurrent = nextPassword.length > 0 && nextPassword === currentPassword;
-  const canSave =
-    currentPassword.length > 0 &&
-    nextPassword.length >= adapter.passwordMinLength &&
-    repeatedPassword === nextPassword &&
-    !sameAsCurrent;
+  let nextError: string | null = null;
+  if (nextPassword.length < adapter.passwordMinLength) {
+    nextError = passwordLabels.tooShort(adapter.passwordMinLength);
+  } else if (nextPassword === currentPassword) {
+    nextError = passwordLabels.sameAsCurrent;
+  }
+  let repeatError: string | null = null;
+  if (!repeatedPassword) repeatError = passwordLabels.repeatRequired;
+  else if (repeatedPassword !== nextPassword) repeatError = passwordLabels.doesNotMatch;
+  const currentError = currentPassword ? wrongPassword : passwordLabels.currentRequired;
+  const canSave = !currentError && !nextError && !repeatError;
+  const isTouched = !!(currentPassword || nextPassword || repeatedPassword);
+
+  function discard() {
+    setCurrentPassword("");
+    setNextPassword("");
+    setRepeatedPassword("");
+    setWrongPassword(null);
+    setFormVersion((version) => version + 1);
+  }
 
   async function changePassword() {
     setIsSaving(true);
@@ -41,15 +52,15 @@ export function PasswordCard({
       setCurrentPassword("");
       setNextPassword("");
       setRepeatedPassword("");
+      setFormVersion((version) => version + 1);
       toast.success(passwordLabels.changed);
     } catch (error) {
-      toast.error(passwordLabels.failed(readableErrorMessage(error, "")));
+      if (error instanceof WrongPasswordError) setWrongPassword(error.message);
+      else toast.error(passwordLabels.failed(readableErrorMessage(error, "")));
     } finally {
       setIsSaving(false);
     }
   }
-
-  const fieldType = showPasswords ? "text" : "password";
 
   return (
     <Card>
@@ -60,67 +71,61 @@ export function PasswordCard({
       <CardContent className="space-y-4">
         {adapter.changePassword ? (
           <>
-            <div className="space-y-1.5">
-              <Label htmlFor="current-password">{passwordLabels.current}</Label>
-              <Input
-                id="current-password"
-                type={fieldType}
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(event) => setCurrentPassword(event.target.value)}
+            <PasswordField
+              maxLength={adapter.passwordMaxLength}
+              key={`current-password-${formVersion}`}
+              id="current-password"
+              label={passwordLabels.current}
+              value={currentPassword}
+              onChange={(value) => {
+                setCurrentPassword(value);
+                setWrongPassword(null);
+              }}
+              autoComplete="current-password"
+              disabled={isSaving}
+              error={currentError}
+              showLabel={passwordLabels.show}
+              hideLabel={passwordLabels.hide}
+            />
+            <div className="grid items-start gap-4 sm:grid-cols-2">
+              <PasswordField
+                maxLength={adapter.passwordMaxLength}
+                key={`new-password-${formVersion}`}
+                id="new-password"
+                label={passwordLabels.next}
+                value={nextPassword}
+                onChange={setNextPassword}
+                autoComplete="new-password"
                 disabled={isSaving}
+                error={nextError}
+                showLabel={passwordLabels.show}
+                hideLabel={passwordLabels.hide}
+              />
+              <PasswordField
+                maxLength={adapter.passwordMaxLength}
+                key={`repeat-password-${formVersion}`}
+                id="repeat-password"
+                label={passwordLabels.repeat}
+                value={repeatedPassword}
+                onChange={setRepeatedPassword}
+                autoComplete="new-password"
+                disabled={isSaving}
+                error={repeatError}
+                showLabel={passwordLabels.show}
+                hideLabel={passwordLabels.hide}
               />
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="new-password">{passwordLabels.next}</Label>
-                <Input
-                  id="new-password"
-                  type={fieldType}
-                  autoComplete="new-password"
-                  value={nextPassword}
-                  onChange={(event) => setNextPassword(event.target.value)}
-                  disabled={isSaving}
-                  aria-invalid={tooShort || sameAsCurrent}
-                />
-                {tooShort && (
-                  <p className="text-xs text-warning">
-                    {passwordLabels.tooShort(adapter.passwordMinLength)}
-                  </p>
-                )}
-                {sameAsCurrent && (
-                  <p className="text-xs text-warning">{passwordLabels.sameAsCurrent}</p>
-                )}
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="repeat-password">{passwordLabels.repeat}</Label>
-                <Input
-                  id="repeat-password"
-                  type={fieldType}
-                  autoComplete="new-password"
-                  value={repeatedPassword}
-                  onChange={(event) => setRepeatedPassword(event.target.value)}
-                  disabled={isSaving}
-                  aria-invalid={doesNotMatch}
-                />
-                {doesNotMatch && (
-                  <p className="text-xs text-warning">{passwordLabels.doesNotMatch}</p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex justify-end gap-2">
               <Button
-                variant="ghost"
+                variant="outline"
                 size="sm"
-                onClick={() => setShowPasswords(!showPasswords)}
-                className="text-muted-foreground"
+                onClick={discard}
+                disabled={isSaving || !isTouched}
               >
-                {showPasswords ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                {showPasswords ? passwordLabels.hide : passwordLabels.show}
+                {passwordLabels.discard}
               </Button>
-              <Button onClick={changePassword} disabled={isSaving || !canSave}>
+              <Button size="sm" onClick={changePassword} disabled={isSaving || !canSave}>
                 {isSaving ? passwordLabels.changing : passwordLabels.change}
               </Button>
             </div>

@@ -390,6 +390,7 @@ function SettingsForm({
             label={t("invoiceSettings.field.invoiceFallbackLabel")}
             value={invoiceFallbackLabel}
             onChange={setInvoiceFallbackLabel}
+            maxLength={100}
             disabled={editingDisabled}
             invalid={invoiceFallbackLabel.trim() === ""}
             errorText={t("invoiceSettings.textRequired")}
@@ -398,6 +399,7 @@ function SettingsForm({
             label={t("invoiceSettings.field.invoiceUnitName")}
             value={invoiceUnitName}
             onChange={setInvoiceUnitName}
+            maxLength={50}
             disabled={editingDisabled}
             invalid={invoiceUnitName.trim() === ""}
             errorText={t("invoiceSettings.textRequired")}
@@ -412,6 +414,7 @@ function SettingsForm({
             label={t("invoiceSettings.field.documentFallbackLabel")}
             value={documentFallbackLabel}
             onChange={setDocumentFallbackLabel}
+            maxLength={100}
             disabled={editingDisabled}
             invalid={documentFallbackLabel.trim() === ""}
             errorText={t("invoiceSettings.textRequired")}
@@ -492,6 +495,7 @@ function SettingsForm({
             label={t("invoiceSettings.field.invoiceTitleTemplate")}
             value={invoiceTitleTemplate}
             onChange={setInvoiceTitleTemplate}
+            maxLength={200}
             disabled={editingDisabled}
           />
           <TemplateField
@@ -499,6 +503,7 @@ function SettingsForm({
             hint={t("invoiceSettings.invoiceText.untestedHint")}
             value={invoiceIntroductionTemplate}
             onChange={setInvoiceIntroductionTemplate}
+            maxLength={2000}
             disabled={editingDisabled}
           />
           <TemplateField
@@ -506,6 +511,7 @@ function SettingsForm({
             hint={t("invoiceSettings.invoiceText.untestedHint")}
             value={invoiceRemarkTemplate}
             onChange={setInvoiceRemarkTemplate}
+            maxLength={2000}
             disabled={editingDisabled}
           />
         </SettingsRow>
@@ -593,6 +599,7 @@ function SettingsForm({
                   <Input
                     value={row.label}
                     disabled={editingDisabled}
+                    maxLength={100}
                     aria-invalid={row.label.trim() === ""}
                     onChange={(event) =>
                       setLabels(
@@ -798,12 +805,14 @@ function TemplateField({
   value,
   onChange,
   disabled,
+  maxLength,
 }: {
   label: string;
   hint?: string;
   value: string;
   onChange: (value: string) => void;
   disabled: boolean;
+  maxLength?: number;
 }) {
   return (
     <div className="space-y-1">
@@ -811,6 +820,7 @@ function TemplateField({
       <Textarea
         value={value}
         disabled={disabled}
+        maxLength={maxLength}
         onChange={(event) => onChange(event.target.value)}
       />
       {hint && <p className="text-xs text-muted-foreground">{hint}</p>}

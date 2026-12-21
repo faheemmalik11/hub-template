@@ -12,7 +12,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { CodeInput } from "@/components/auth/code-input";
 import { TwoFactorPanel } from "@/components/auth/two-factor-dialog";
 import { useMfaGate, useMfaRequirement } from "@/components/auth/use-mfa-gate";
-import { useAuth, type AuthResult } from "@/lib/auth";
+import {
+  EMAIL_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  useAuth,
+  type AuthResult,
+} from "@/lib/auth";
 import { verifyWithAnyFactor } from "@/lib/mfa";
 import { checkRegion } from "@/lib/api/region.functions";
 import { brandVars } from "@/config/brand";
@@ -221,6 +227,7 @@ function LoginScreen() {
                 id="email"
                 type="email"
                 autoComplete="username"
+                maxLength={EMAIL_MAX_LENGTH}
                 placeholder={t("auth.login.emailPlaceholder", brandVars())}
                 value={email}
                 onChange={(e) => {
@@ -234,6 +241,7 @@ function LoginScreen() {
               <PasswordInput
                 id="password"
                 autoComplete="current-password"
+                maxLength={PASSWORD_MAX_LENGTH}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
@@ -242,7 +250,11 @@ function LoginScreen() {
               />
             </div>
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full gap-2" disabled={submitting}>
+            <Button
+              type="submit"
+              className="w-full gap-2"
+              disabled={submitting || !email.trim() || !password}
+            >
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               {submitting ? t("auth.login.submitting") : t("auth.login.submit")}
               {!submitting && <ArrowRight className="size-4" />}
@@ -263,12 +275,13 @@ function SetNewPasswordScreen() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const passwordTooShort = password.length > 0 && password.length < PASSWORD_MIN_LENGTH;
+  const passwordsDiffer = confirm.length > 0 && confirm !== password;
+  const canSubmit = password.length >= PASSWORD_MIN_LENGTH && confirm === password && !submitting;
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (password !== confirm) {
-      setError(t("auth.setPassword.mismatch"));
-      return;
-    }
+    if (!canSubmit) return;
     setSubmitting(true);
     setError(null);
     const result = await completePasswordChange(password);
@@ -324,20 +337,30 @@ function SetNewPasswordScreen() {
               <PasswordInput
                 id="new-password"
                 autoComplete="new-password"
-                minLength={8}
+                maxLength={PASSWORD_MAX_LENGTH}
+                aria-invalid={passwordTooShort}
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value);
                   setError(null);
                 }}
               />
-              <p className="text-xs text-muted-foreground">{t("auth.setPassword.minLengthNote")}</p>
+              <p
+                className={cn(
+                  "text-xs",
+                  passwordTooShort ? "text-destructive" : "text-muted-foreground",
+                )}
+              >
+                {t("auth.setPassword.minLengthNote")}
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="confirm-password">{t("auth.setPassword.confirmPassword")}</Label>
               <PasswordInput
                 id="confirm-password"
                 autoComplete="new-password"
+                maxLength={PASSWORD_MAX_LENGTH}
+                aria-invalid={passwordsDiffer}
                 value={confirm}
                 onChange={(e) => {
                   setConfirm(e.target.value);
@@ -345,8 +368,11 @@ function SetNewPasswordScreen() {
                 }}
               />
             </div>
+            {passwordsDiffer && (
+              <p className="text-sm text-destructive">{t("auth.setPassword.mismatch")}</p>
+            )}
             {error && <p className="text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="w-full gap-2" disabled={submitting}>
+            <Button type="submit" className="w-full gap-2" disabled={!canSubmit}>
               {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
               {submitting ? t("auth.setPassword.submitting") : t("auth.setPassword.submit")}
               {!submitting && <ArrowRight className="size-4" />}

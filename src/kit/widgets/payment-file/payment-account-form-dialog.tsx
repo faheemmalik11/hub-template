@@ -36,13 +36,13 @@ export function PaymentAccountFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onOpenChange(false)}>
-      <DialogContent className="flex max-h-[min(40rem,calc(100dvh-2rem))] flex-col overflow-hidden">
+      <DialogContent>
         <DialogHeader className="shrink-0">
           <DialogTitle>
             {isEditing ? labels.accountForm.titleEdit : labels.accountForm.titleAdd}
           </DialogTitle>
         </DialogHeader>
-        <div className="-mx-6 flex-1 space-y-4 overflow-y-auto px-6 py-1">
+        <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="payment-account-label">{labels.accountForm.label}</Label>
             <Input

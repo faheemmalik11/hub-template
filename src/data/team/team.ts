@@ -696,6 +696,7 @@ export function useBankMatchingCounts() {
 export interface NotificationCounts {
   seenAt: string | null;
   newDocuments: number;
+  newSince: string;
   zuCheck: number;
   due: number;
 }
@@ -729,6 +730,7 @@ export function useNotificationCounts(appUserId: string | null) {
           .is("archived_at", null)
           .is("not_relevant_at", null)
           .neq("status", "split")
+          .eq("is_demo", false)
           .gt("created_at", since),
         sb
           .from(TABLE.documents)
@@ -736,7 +738,8 @@ export function useNotificationCounts(appUserId: string | null) {
           .is("deleted_at", null)
           .is("archived_at", null)
           .is("not_relevant_at", null)
-          .eq("status", "needs_review"),
+          .eq("status", "needs_review")
+          .eq("is_demo", false),
         // Strictly past, mirroring the Offene-Posten screen's overdue rule, so the bell row
         // and the filtered list it links to show the same number.
         sb
@@ -752,6 +755,7 @@ export function useNotificationCounts(appUserId: string | null) {
       return {
         seenAt,
         newDocuments: newQ.count ?? 0,
+        newSince: since,
         zuCheck: checkQ.count ?? 0,
         due: dueQ.count ?? 0,
       };
@@ -1166,9 +1170,7 @@ export function useRecordNotifications(target: {
             : "";
       const { data, error } = await sb
         .from(TABLE.notificationEvents)
-        .select(
-          `id, payload, created_at, sender:${TABLE.appUsers}!notification_events_created_by_fkey(name)`,
-        )
+        .select("id, payload, created_at")
         .eq("recipient_user_id", appUserId)
         // AND NOT FROM YOU. `send_notification` refuses a recipient equal to the sender, but the
         // guard lives in the RPC and the table is older than it: rows written before it, and any
@@ -1184,14 +1186,10 @@ export function useRecordNotifications(target: {
       const visible = SEED_MODE ? rows.filter((row) => !isDismissedInSeedMode(row.id)) : rows;
       return visible.map((row) => {
         const payload = (row.payload ?? {}) as Record<string, unknown>;
-        const sender = row.sender as { name?: string | null } | null;
         return {
           id: String(row.id),
           note: (payload.note as string | null) ?? null,
-          // The join is the live name; payload.from_name is what it was when sent. Prefer the
-          // live one so a rename does not leave an old name on screen, fall back for a deleted
-          // account.
-          fromName: sender?.name ?? (payload.from_name as string | null) ?? null,
+          fromName: (payload.from_name as string | null) ?? null,
           createdAt: String(row.created_at),
         };
       });

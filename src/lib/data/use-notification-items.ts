@@ -18,6 +18,7 @@ import {
 } from "@/data";
 import { formatDateTimeShort, formatEUR, formatRelativeTime } from "@/lib/data/format";
 import { readNotificationTarget, targetLabelKey } from "@/lib/data/notification-target";
+import { FOCUS_ROWS, focusSince, linkFromPath } from "@/lib/focus-targets";
 import { useTranslation } from "@/lib/i18n";
 
 const PING_ACK_KEY = "ping:at";
@@ -58,6 +59,12 @@ function readPingNote(
  * every other. Items are already translated, already filtered to count > 0, and respect the
  * user's bell toggles (an explicit false hides the row, a missing key is ON).
  */
+function pingLink(path: string, kind: string | null) {
+  const link = linkFromPath(path);
+  if (link.search || !kind || kind === "page") return link;
+  return { ...link, search: { focus: "record" } };
+}
+
 export function useNotificationItems(): {
   items: NotificationItem[];
   seenAt: string | null;
@@ -115,7 +122,10 @@ export function useNotificationItems(): {
         message: t("notifications.msg.new", { count: counts?.newDocuments ?? 0 }),
         count: counts?.newDocuments ?? 0,
         tone: "default",
-        link: { to: "/incoming-invoices" },
+        link: {
+          to: "/incoming-invoices",
+          search: counts?.newSince ? { focus: focusSince(counts.newSince) } : undefined,
+        },
       },
       {
         key: "query",
@@ -123,7 +133,7 @@ export function useNotificationItems(): {
         message: t("notifications.msg.query", { count: returned }),
         count: returned,
         tone: "warn",
-        link: { to: "/incoming-invoices", search: { workflow: "query" } },
+        link: { to: "/incoming-invoices", search: { workflow: "query", focus: FOCUS_ROWS } },
       },
       {
         key: "rejected",
@@ -131,7 +141,7 @@ export function useNotificationItems(): {
         message: t("notifications.msg.rejected", { count: rejected }),
         count: rejected,
         tone: "danger",
-        link: { to: "/incoming-invoices", search: { workflow: "rejected" } },
+        link: { to: "/incoming-invoices", search: { workflow: "rejected", focus: FOCUS_ROWS } },
       },
       {
         key: "zuPruefen",
@@ -139,7 +149,7 @@ export function useNotificationItems(): {
         message: t("notifications.msg.needsReview", { count: counts?.zuCheck ?? 0 }),
         count: counts?.zuCheck ?? 0,
         tone: "warn",
-        link: { to: "/incoming-invoices", search: { status: "needs_review" } },
+        link: { to: "/incoming-invoices", search: { status: "needs_review", focus: FOCUS_ROWS } },
       },
       {
         key: "faellig",
@@ -147,7 +157,10 @@ export function useNotificationItems(): {
         message: t("notifications.msg.overdue", { count: counts?.due ?? 0 }),
         count: counts?.due ?? 0,
         tone: "danger",
-        link: { to: "/open-items", search: { type: "incoming", due: "ueberfaellig" } },
+        link: {
+          to: "/open-items",
+          search: { type: "incoming", due: "ueberfaellig", focus: FOCUS_ROWS },
+        },
       },
       {
         key: "suggestions",
@@ -178,7 +191,7 @@ export function useNotificationItems(): {
         tone: "warn",
         highlight: number || undefined,
         icon: UserPlus,
-        link: { to: `/incoming-invoices/${doc.id}` },
+        link: { to: `/incoming-invoices/${doc.id}`, search: { focus: "status" } },
       });
     }
     for (const referrer of referrersWithMissingAddress) {
@@ -189,7 +202,7 @@ export function useNotificationItems(): {
         count: 1,
         tone: "warn",
         highlight: referrer.name,
-        link: { to: `/customers/${referrer.id}` },
+        link: { to: `/customers/${referrer.id}`, search: { focus: "address" } },
       });
     }
     for (const ping of recentPings) {
@@ -221,7 +234,7 @@ export function useNotificationItems(): {
         ack: { key: PING_ACK_KEY, value: Date.parse(ping.created_at) },
         // One path, whatever it points at. Nothing here has to know what an invoice is any more.
         link: target.path
-          ? { to: target.path }
+          ? pingLink(target.path, target.kind)
           : { to: "/notifications", search: { tab: "meldungen" } },
       });
     }

@@ -1372,6 +1372,8 @@ function IncomingInvoicesPage() {
                   {rows.map((b) => (
                     <TableRow
                       key={b.id}
+                      data-focus-row
+                      data-created-at={b.created_at}
                       data-tour={`invoice-row-${b.id}`}
                       ref={
                         b.id === lastOpenedId
@@ -1577,6 +1579,9 @@ function IncomingInvoicesPage() {
               {rows.map((b) => (
                 <Link
                   key={b.id}
+                  data-focus-row
+                  data-created-at={b.created_at}
+                  data-tour={`invoice-row-${b.id}`}
                   to="/incoming-invoices/$nr"
                   params={{ nr: b.id }}
                   search={detailSearch}
@@ -2128,6 +2133,8 @@ function KanbanColumn({
         {items.map((b) => (
           <Link
             key={b.id}
+            data-focus-row
+            data-created-at={b.created_at}
             data-tour={`invoice-row-${b.id}`}
             to="/incoming-invoices/$nr"
             params={{ nr: b.id }}

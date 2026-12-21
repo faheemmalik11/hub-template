@@ -37,7 +37,7 @@ export function SyncLogDialog() {
       {/* A column with a bounded height, not a scrolling block. The title, the last-run line
           and the controls stay put, the paging stays at the foot, and only the table between
           them moves. */}
-      <DialogContent className="flex max-h-[85vh] max-w-5xl flex-col overflow-hidden">
+      <DialogContent className="max-w-5xl">
         <DialogHeader className="shrink-0">
           <DialogTitle>{t("bankAccounts.syncLog.title")}</DialogTitle>
           {/* The last run, where the page used to state it. Taking it off the accounts screen was

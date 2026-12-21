@@ -18952,3 +18952,1258 @@ end;
 $$;
 
 commit;
+
+-- ===================================================================== 0148_profile_pictures_bucket.sql
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'profile-pictures',
+  'profile-pictures',
+  true,
+  2097152,
+  array['image/png', 'image/jpeg', 'image/webp']
+)
+on conflict (id) do update
+  set public = excluded.public,
+      file_size_limit = excluded.file_size_limit,
+      allowed_mime_types = excluded.allowed_mime_types;
+
+drop policy if exists profile_pictures_own_read on storage.objects;
+create policy profile_pictures_own_read on storage.objects
+  for select to authenticated
+  using (bucket_id = 'profile-pictures' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists profile_pictures_own_insert on storage.objects;
+create policy profile_pictures_own_insert on storage.objects
+  for insert to authenticated
+  with check (bucket_id = 'profile-pictures' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists profile_pictures_own_update on storage.objects;
+create policy profile_pictures_own_update on storage.objects
+  for update to authenticated
+  using (bucket_id = 'profile-pictures' and (storage.foldername(name))[1] = auth.uid()::text)
+  with check (bucket_id = 'profile-pictures' and (storage.foldername(name))[1] = auth.uid()::text);
+
+drop policy if exists profile_pictures_own_delete on storage.objects;
+create policy profile_pictures_own_delete on storage.objects
+  for delete to authenticated
+  using (bucket_id = 'profile-pictures' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- ===================================================================== 0149_notification_links_point_at_the_record.sql
+
+-- A notification opens the records it is about and highlights them.
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.notify_missing_payment_dates()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_ids uuid[];
+  v_count integer;
+  v_reminder_days integer;
+begin
+  select payment_due_date_reminder_days into v_reminder_days
+    from public.invoice_settings where id = true;
+
+  select array_agg(d.id) into v_ids
+    from public.deals d
+    join public.properties p on p.id = d.property_id
+   where d.deleted_at is null
+     and not p.is_demo
+     and d.notarised_on < current_date - v_reminder_days
+     and p.payment_due_date is null
+     and p.payment_due_date_note is null
+     and p.payment_due_date_notified_at is null;
+  v_count := coalesce(cardinality(v_ids), 0);
+  if v_count = 0 then
+    return 0;
+  end if;
+
+  perform public.notify_administrators(
+    'paymentDueOverdue',
+    '/commission-deals?tab=sales&focus=rows&only=' || array_to_string(v_ids, ','), 'reminder',
+    p_note_params => jsonb_build_object('count', v_count, 'days', v_reminder_days));
+
+  update public.properties
+     set payment_due_date_notified_at = now()
+   where id in (select d.property_id from public.deals d where d.id = any (v_ids));
+
+  return v_count;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.notify_overdue_payments()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_ids uuid[];
+  v_count integer;
+begin
+  select array_agg(id) into v_ids
+    from public.outgoing_invoices
+   where deleted_at is null
+     and status in ('sent', 'overdue')
+     and due_date is null
+     and expected_payment_on < current_date
+     and overdue_notified_at is null
+     and not exists (
+       select 1 from public.deals d join public.properties p on p.id = d.property_id
+        where d.id = outgoing_invoices.deal_id and p.is_demo);
+  v_count := coalesce(cardinality(v_ids), 0);
+  if v_count = 0 then
+    return 0;
+  end if;
+
+  perform public.notify_administrators(
+    'commissionInvoiceOverdue', '/outgoing-invoices?status=overdue&focus=rows', 'payment',
+    p_note_params => jsonb_build_object('count', v_count));
+  update public.outgoing_invoices set overdue_notified_at = now() where id = any (v_ids);
+  return v_count;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.notify_bonus_submitted()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform public.notify_administrators(
+    'bonusSubmitted', '/broker-bonuses?focus=rows&only=' || new.id, 'bonus', new.broker_user_id,
+    coalesce((select coalesce(name, email) from public.app_users where id = new.broker_user_id), 'Hub'),
+    jsonb_build_object('type', new.bonus_type, 'amount', new.amount));
+  return null;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.notify_bonus_suggested()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.broker_user_id is distinct from public.current_app_user_id() then
+    perform public.send_system_ping(
+      new.broker_user_id, 'Hub', 'bonusSuggested', '/broker-bonuses?focus=rows&only=' || new.id, 'bonus',
+      jsonb_build_object('type', new.bonus_type, 'amount', new.amount));
+  end if;
+  return null;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.notify_bonus_decided()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.current_app_user_id();
+  v_actor_name text;
+  v_note_key text;
+begin
+  if new.broker_user_id is not distinct from v_actor then
+    return null;
+  end if;
+  select coalesce(name, email) into v_actor_name from public.app_users where id = v_actor;
+
+  v_note_key := case new.status
+    when 'approved' then 'bonusDecidedApproved'
+    when 'rejected' then 'bonusDecidedRejected'
+    else 'bonusDecidedPaid' end;
+  perform public.send_system_ping(
+    new.broker_user_id,
+    coalesce(v_actor_name, 'Hub'),
+    v_note_key,
+    '/broker-bonuses?focus=rows&only=' || new.id, 'bonus',
+    jsonb_build_object(
+      'type', new.bonus_type, 'amount', new.amount, 'note', nullif(btrim(new.review_note), '')));
+  return null;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.create_deals_for_sold_properties(p_sold_statuses text[] DEFAULT ARRAY['Verkauft'::text, 'Abgeschlossen'::text])
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_switched_on timestamptz;
+  v_created integer := 0;
+  v_deal record;
+begin
+  if not exists (select 1 from public.live_features() f where f.key = 'deals.from_crm') then
+    return 0;
+  end if;
+
+  select updated_at into v_switched_on
+    from public.feature_settings where feature_key = 'deals.from_crm' and enabled;
+  if v_switched_on is null then
+    return 0;
+  end if;
+
+  for v_deal in
+    with opened as (
+      insert into public.deals (
+          company_id, property_id, property_label, source, external_id, status,
+          notarised_on, purchase_price, acquired_by, handled_by, created_by)
+      select (select c.id from public.companies c where c.deleted_at is null order by c.created_at limit 1),
+             p.id,
+             concat_ws(', ', coalesce(p.name, p.code), p.address),
+             p.source, p.external_id, 'incomplete',
+             coalesce(p.sold_on, (p.became_sold_at at time zone 'Europe/Berlin')::date),
+             nullif(p.sold_price, 0),
+             b.id, b.id, 'crm'
+        from public.properties p
+        left join public.app_users b
+               on b.crm_external_id = p.broker_external_id and b.is_active
+       where p.deleted_at is null
+         and p.crm_status = any(p_sold_statuses)
+         and p.became_sold_at >= v_switched_on
+         and p.external_id is not null
+      on conflict (source, external_id) where external_id is not null do nothing
+      returning id, property_id, property_label, acquired_by
+    )
+    select * from opened
+  loop
+    v_created := v_created + 1;
+
+    insert into public.deal_sides (deal_id, side, fee_kind, fee_net_rate, fee_net_amount)
+    select v_deal.id, side.name,
+           case when side.gross_rate is null and side.gross_amount is not null then 'fixed'
+                else 'percent' end,
+           case when side.gross_rate is not null or side.gross_amount is null
+                then public.crm_net_rate(side.gross_rate, d.vat_rate) end,
+           case when side.gross_rate is null and side.gross_amount is not null
+                then public.crm_net_amount(side.gross_amount, d.vat_rate) end
+      from public.deals d
+      join public.properties p on p.id = v_deal.property_id
+      cross join lateral (values
+        ('buyer',
+         public.crm_rate(p.crm_data ->> 'external_commission_percentage'),
+         public.crm_rate(p.crm_data ->> 'external_commission')),
+        ('seller',
+         public.crm_rate(p.crm_data ->> 'internal_commission_percentage'),
+         public.crm_rate(p.crm_data ->> 'internal_commission'))
+      ) as side(name, gross_rate, gross_amount)
+     where d.id = v_deal.id;
+
+    update public.deals
+       set note_key = 'crmRatesImported'
+     where id = v_deal.id;
+
+    perform public.notify_administrators(
+      'dealSoldInCrm', '/commission-deals/' || v_deal.id || '?focus=facts', 'crm', v_deal.acquired_by,
+      p_note_params => jsonb_build_object('label', coalesce(v_deal.property_label, 'Objekt')));
+    if v_deal.acquired_by is not null then
+      perform public.send_system_ping(
+        v_deal.acquired_by, 'Hub', 'dealSoldInCrm',
+        '/commission-deals/' || v_deal.id || '?focus=facts', 'crm',
+        jsonb_build_object('label', coalesce(v_deal.property_label, 'Objekt')));
+    end if;
+  end loop;
+
+  return v_created;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.notify_deal_status_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.current_app_user_id();
+  v_actor_name text;
+  v_label text := coalesce(new.property_label, 'Verkauf');
+  v_owner uuid := coalesce(new.acquired_by, new.handled_by);
+begin
+  select coalesce(name, email) into v_actor_name from public.app_users where id = v_actor;
+  v_actor_name := coalesce(v_actor_name, 'Hub');
+
+  if new.status = 'ready' then
+    perform public.notify_administrators(
+      'commissionReadyForApproval', '/commission-deals/' || new.id || '?focus=status', 'deal', v_actor, v_actor_name,
+      jsonb_build_object('label', v_label));
+  elsif new.status = 'approved' and v_owner is not null and v_owner is distinct from v_actor then
+    perform public.send_system_ping(
+      v_owner, v_actor_name, 'commissionApproved', '/commission-deals/' || new.id || '?focus=status', 'deal',
+      jsonb_build_object('label', v_label));
+  end if;
+  return null;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.notify_donation_suggested()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform public.notify_administrators(
+    'donationSuggested', '/commission-deals/' || new.deal_id || '?focus=donation', 'donation', new.created_by,
+    coalesce((select coalesce(name, email) from public.app_users where id = new.created_by), 'Hub'),
+    jsonb_build_object('organisation', new.organisation, 'amount', new.amount));
+  return null;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.notify_referrer_bonus_suggested()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_referrer_name text;
+begin
+  select name into v_referrer_name from public.customers where id = new.referrer_customer_id;
+  perform public.notify_administrators(
+    'referrerBonusSuggested', '/commission-deals/' || new.deal_id || '?focus=referrer-bonus', 'referrer_bonus', new.created_by,
+    coalesce((select coalesce(name, email) from public.app_users where id = new.created_by), 'Hub'),
+    jsonb_build_object('name', v_referrer_name, 'amount', new.amount));
+  return null;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.notify_unmaintained_crm_fields()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_ids uuid[];
+  v_count integer;
+begin
+  select array_agg(d.id) into v_ids
+    from public.deals d
+   where d.deleted_at is null
+     and not exists (select 1 from public.properties p where p.id = d.property_id and p.is_demo)
+     and d.crm_fields_notified_at is null
+     and cardinality(public.deal_unmaintained_fields(d.id)) > 0;
+  v_count := coalesce(cardinality(v_ids), 0);
+  if v_count = 0 then
+    return 0;
+  end if;
+
+  perform public.notify_administrators(
+    'unmaintainedCrmFields', '/unmaintained-fields?focus=rows', 'reminder',
+    p_note_params => jsonb_build_object('count', v_count));
+
+  update public.deals set crm_fields_notified_at = now() where id = any (v_ids);
+
+  return v_count;
+end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.purge_stale_demo_data()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_cutoff timestamptz := now() - interval '48 hours';
+  v_demo_deal_ids uuid[];
+  v_demo_customer_ids uuid[];
+begin
+  select array_agg(d.id) into v_demo_deal_ids
+    from public.deals d join public.properties p on p.id = d.property_id
+   where p.is_demo and p.created_at < v_cutoff;
+  select array_agg(c.id) into v_demo_customer_ids
+    from public.customers c join public.companies co on co.id = c.company_id
+   where co.is_demo and co.created_at < v_cutoff;
+
+  delete from public.outgoing_invoices
+   where deal_id = any (v_demo_deal_ids) or customer_id = any (v_demo_customer_ids);
+  delete from public.broker_bonuses where deal_id = any (v_demo_deal_ids);
+  delete from public.deal_donations where deal_id = any (v_demo_deal_ids);
+  delete from public.deal_referrer_bonuses
+   where deal_id = any (v_demo_deal_ids) or referrer_customer_id = any (v_demo_customer_ids);
+  delete from public.deal_parties where customer_id = any (v_demo_customer_ids);
+  delete from public.deals where id = any (v_demo_deal_ids);
+  delete from public.customers where id = any (v_demo_customer_ids);
+
+  delete from public.notification_events
+   where type = 'ping'
+     and (payload -> 'target' ->> 'path') = any (
+       select '/commission-deals/' || id::text from unnest(v_demo_deal_ids) as id
+     );
+
+  delete from public.manual_bookings mb
+   where exists (select 1 from public.properties p where p.id = mb.property_id and p.is_demo and p.created_at < v_cutoff)
+      or exists (select 1 from public.companies co where co.id = mb.company_id and co.is_demo and co.created_at < v_cutoff);
+
+  alter table public.document_history disable trigger trg_guard_document_history_row;
+  delete from public.document_history
+   where document_id in (select id from public.documents where is_demo and created_at < v_cutoff);
+  alter table public.document_history enable trigger trg_guard_document_history_row;
+
+  delete from public.documents where is_demo and created_at < v_cutoff;
+  delete from public.bank_transactions where is_demo and created_at < v_cutoff;
+
+  alter table public.supplier_bank_accounts disable trigger trg_refuse_deleting_default_bank_account;
+  delete from public.suppliers where is_demo and created_at < v_cutoff;
+  alter table public.supplier_bank_accounts enable trigger trg_refuse_deleting_default_bank_account;
+
+  delete from public.properties where is_demo and created_at < v_cutoff;
+  delete from public.companies where is_demo and created_at < v_cutoff;
+exception
+  when others then
+    perform public.notify_administrators(
+      'demoCleanupFailed', '/notifications?tab=meldungen', 'purge_stale_demo_data',
+      p_note_params => jsonb_build_object('error', sqlerrm));
+end;
+$function$;
+
+update public.notification_events e
+   set payload = jsonb_set(e.payload, '{target,path}', to_jsonb((e.payload->'target'->>'path') || fix.suffix))
+  from (values
+         ('commissionReadyForApproval', '^/commission-deals/[0-9a-f-]+$', '?focus=status'),
+         ('commissionApproved', '^/commission-deals/[0-9a-f-]+$', '?focus=status'),
+         ('dealSoldInCrm', '^/commission-deals/[0-9a-f-]+$', '?focus=facts'),
+         ('paymentDueOverdue', '^/commission-deals$', '?tab=sales')
+       ) as fix(note_key, old_path, suffix)
+ where e.payload->>'note_key' = fix.note_key
+   and e.payload->'target'->>'path' ~ fix.old_path;
+
+commit;
+
+-- ===================================================================== 0150_practice_company_is_open_to_its_owner.sql
+
+begin;
+
+create or replace function public.has_company_access(p_company_id uuid)
+ returns boolean
+ language sql
+ stable security definer
+ set search_path to 'public'
+as $function$
+  select case
+    when auth.uid() is not null and public.current_app_user_id() is null then false
+    when p_company_id is null then true
+    when public.is_admin() then true
+    when exists (
+      select 1 from public.companies c
+       where c.id = p_company_id and c.is_demo
+         and c.demo_owner_user_id = public.current_app_user_id()
+    ) then true
+    when not exists (
+      select 1 from public.user_company_access a
+       where a.user_id = public.current_app_user_id() and a.can_view and a.deleted_at is null
+    ) then true
+    else exists (
+      select 1 from public.user_company_access a
+       where a.user_id = public.current_app_user_id()
+         and a.company_id = p_company_id
+         and a.can_view
+         and a.deleted_at is null
+    )
+  end;
+$function$;
+
+commit;
+
+-- ===================================================================== 0151_practice_documents_can_be_reset_by_their_owner.sql
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.enforce_invoice_write_permissions()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_email text := lower(coalesce(auth.jwt() ->> 'email', ''));
+  -- Columns governed by another permission, or written by triggers on every update. Anything NOT
+  -- in here counts as receipt content and requires documents.write -- so a column added later is
+  -- protected by default, and a column that is governed elsewhere has to be named here.
+  v_ignore constant text[] := array[
+    'workflow_status', 'approved_by',
+    'paid_at', 'paid_source',
+    'assigned_to', 'assigned_user_id',
+    'handed_over_at',
+    -- Deletion has no permission of its own today, and inventing one here would narrow who may
+    -- delete without that being asked for. Left exactly as it was; worth a key of its own later.
+    'deleted_at', 'deleted_by', 'delete_reason',
+    'updated_at', 'fts', 'embedding'
+  ];
+begin
+  -- No caller identity: service role, a cron job or the pipeline. They authorize themselves.
+  if v_email = '' then
+    return new;
+  end if;
+
+  if old.is_demo and new.is_demo and old.demo_owner_user_id = public.current_app_user_id() then
+    return new;
+  end if;
+
+  if new.paid_at is not null and old.paid_at is null
+     and not public.has_permission('payments.write') then
+    raise exception 'not permitted: marking an invoice paid requires the payment permission'
+      using errcode = '42501';
+  end if;
+
+  -- Both columns, so a stray write to the frozen one cannot route around the permission.
+  if (new.assigned_user_id is distinct from old.assigned_user_id
+      or new.assigned_to is distinct from old.assigned_to)
+     and not public.has_permission('documents.write') then
+    raise exception 'not permitted: assigning an invoice requires the assign permission'
+      using errcode = '42501';
+  end if;
+
+  if new.workflow_status is distinct from old.workflow_status then
+    if not public.has_permission('invoices.override_workflow') then
+      case new.workflow_status
+        when 'approved_final', 'closed' then
+          if not public.has_permission('invoices.approve_final') then
+            raise exception 'not permitted: this status requires the final-approval permission'
+              using errcode = '42501';
+          end if;
+        when 'in_review', 'query', 'approved_first', 'rejected', 'not_relevant' then
+          if not public.has_permission('invoices.approve') then
+            raise exception 'not permitted: this status requires the approval permission'
+              using errcode = '42501';
+          end if;
+        when 'paid' then
+          if new.paid_at is null then
+            raise exception 'not permitted: bezahlt is derived from paid_at, set that instead'
+              using errcode = '42501';
+          end if;
+        when 'handed_over' then
+          if new.handed_over_at is null then
+            raise exception 'not permitted: uebergeben_datev is derived from handed_over_at'
+              using errcode = '42501';
+          end if;
+        else
+          raise exception 'not permitted: setting this status requires the override permission'
+            using errcode = '42501';
+      end case;
+    end if;
+  end if;
+
+  if (to_jsonb(new) - v_ignore) is distinct from (to_jsonb(old) - v_ignore)
+     and not public.has_permission('documents.write') then
+    raise exception 'not permitted: editing a receipt requires the booking permission'
+      using errcode = '42501';
+  end if;
+
+  return new;
+end
+$function$;
+
+commit;
+
+-- ===================================================================== 0152_deal_fields_are_checked.sql
+
+begin;
+
+alter table public.deals
+    drop constraint if exists deals_notarised_on_in_range,
+    drop constraint if exists deals_purchase_price_in_range,
+    drop constraint if exists deals_vat_rate_in_range,
+    drop constraint if exists deals_due_not_before_notary,
+    drop constraint if exists deals_note_not_too_long;
+alter table public.deal_sides
+    drop constraint if exists deal_sides_rate_at_most_100,
+    drop constraint if exists deal_sides_amount_in_range;
+alter table public.deal_parties
+    drop constraint if exists deal_parties_discount_in_range,
+    drop constraint if exists deal_parties_reason_not_too_long;
+alter table public.deal_costs
+    drop constraint if exists deal_costs_amount_in_range,
+    drop constraint if exists deal_costs_description_not_too_long,
+    drop constraint if exists deal_costs_incurred_on_in_range;
+
+create or replace function public.is_person_editing()
+returns boolean
+language sql stable
+as $$ select current_user = 'authenticated' $$;
+
+create or replace function public.reject_invalid_deal_values()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+  if not public.is_person_editing() then
+    return new;
+  end if;
+  if new.notarised_on is distinct from old.notarised_on
+     and new.notarised_on is not null
+     and new.notarised_on not between date '2000-01-01' and date '2100-12-31' then
+    raise exception 'The notary date must be between 2000 and 2100.' using errcode = 'check_violation';
+  end if;
+  if new.purchase_price is distinct from old.purchase_price
+     and new.purchase_price is not null and new.purchase_price > 1000000000 then
+    raise exception 'The purchase price must be at most 1,000,000,000.' using errcode = 'check_violation';
+  end if;
+  if new.vat_rate is distinct from old.vat_rate
+     and new.vat_rate is not null and new.vat_rate not between 0 and 100 then
+    raise exception 'The VAT rate must be between 0 and 100.' using errcode = 'check_violation';
+  end if;
+  if (new.purchase_price_due_date is distinct from old.purchase_price_due_date
+      or new.notarised_on is distinct from old.notarised_on)
+     and new.purchase_price_due_date is not null and new.notarised_on is not null
+     and new.purchase_price_due_date < new.notarised_on then
+    raise exception 'The purchase price due date cannot be before the notary date.' using errcode = 'check_violation';
+  end if;
+  if new.note is distinct from old.note and char_length(new.note) > 2000 then
+    raise exception 'The note must be at most 2,000 characters.' using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists deals_reject_invalid_values on public.deals;
+create trigger deals_reject_invalid_values before insert or update on public.deals
+    for each row execute function public.reject_invalid_deal_values();
+
+create or replace function public.reject_invalid_deal_side_values()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+  if not public.is_person_editing() then
+    return new;
+  end if;
+  if new.fee_net_rate is distinct from old.fee_net_rate
+     and new.fee_net_rate is not null and new.fee_net_rate > 100 then
+    raise exception 'The commission rate must be at most 100.' using errcode = 'check_violation';
+  end if;
+  if new.fee_net_amount is distinct from old.fee_net_amount
+     and new.fee_net_amount is not null and new.fee_net_amount > 1000000000 then
+    raise exception 'The fixed commission must be at most 1,000,000,000.' using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists deal_sides_reject_invalid_values on public.deal_sides;
+create trigger deal_sides_reject_invalid_values before insert or update on public.deal_sides
+    for each row execute function public.reject_invalid_deal_side_values();
+
+create or replace function public.reject_invalid_deal_party_values()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+  if not public.is_person_editing() then
+    return new;
+  end if;
+  if new.discount_gross is distinct from old.discount_gross and new.discount_gross > 1000000000 then
+    raise exception 'The discount must be at most 1,000,000,000.' using errcode = 'check_violation';
+  end if;
+  if new.discount_reason is distinct from old.discount_reason
+     and char_length(new.discount_reason) > 500 then
+    raise exception 'The discount reason must be at most 500 characters.' using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists deal_parties_reject_invalid_values on public.deal_parties;
+create trigger deal_parties_reject_invalid_values before insert or update on public.deal_parties
+    for each row execute function public.reject_invalid_deal_party_values();
+
+create or replace function public.reject_invalid_deal_cost_values()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+  if not public.is_person_editing() then
+    return new;
+  end if;
+  if new.amount is distinct from old.amount and new.amount > 1000000000 then
+    raise exception 'The cost must be at most 1,000,000,000.' using errcode = 'check_violation';
+  end if;
+  if new.description is distinct from old.description and char_length(new.description) > 200 then
+    raise exception 'The cost description must be at most 200 characters.' using errcode = 'check_violation';
+  end if;
+  if new.incurred_on is distinct from old.incurred_on
+     and new.incurred_on is not null
+     and new.incurred_on not between date '2000-01-01' and date '2100-12-31' then
+    raise exception 'The cost date must be between 2000 and 2100.' using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists deal_costs_reject_invalid_values on public.deal_costs;
+create trigger deal_costs_reject_invalid_values before insert or update on public.deal_costs
+    for each row execute function public.reject_invalid_deal_cost_values();
+
+commit;
+
+-- ===================================================================== 0153_settings_text_is_clean.sql
+
+begin;
+
+alter table public.invoice_settings
+    drop constraint if exists invoice_settings_text_not_too_long;
+alter table public.invoice_kind_labels
+    drop constraint if exists invoice_kind_labels_label_not_too_long;
+alter table public.invoice_mail_templates
+    drop constraint if exists invoice_mail_templates_text_is_usable;
+
+create or replace function public.clean_invoice_settings_text()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+  new.invoice_fallback_label := btrim(new.invoice_fallback_label);
+  new.invoice_unit_name := btrim(new.invoice_unit_name);
+  new.default_payment_method := btrim(new.default_payment_method);
+  new.document_fallback_label := btrim(new.document_fallback_label);
+  new.payment_term_label_buyer := btrim(new.payment_term_label_buyer);
+  new.payment_term_label_seller := btrim(new.payment_term_label_seller);
+  new.payment_term_label_template := btrim(new.payment_term_label_template);
+  new.invoice_title_template := btrim(new.invoice_title_template);
+  new.invoice_introduction_template := btrim(new.invoice_introduction_template);
+  new.invoice_remark_template := btrim(new.invoice_remark_template);
+  if public.is_person_editing() then
+    new.updated_by := coalesce(nullif(auth.jwt() ->> 'email', ''), new.updated_by);
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.clean_invoice_kind_label_text()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+  new.label := btrim(new.label);
+  if public.is_person_editing() then
+    new.updated_by := coalesce(nullif(auth.jwt() ->> 'email', ''), new.updated_by);
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.clean_invoice_mail_template_text()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+  new.name := btrim(new.name);
+  new.subject := btrim(new.subject);
+  new.body := btrim(new.body);
+  return new;
+end;
+$$;
+
+drop trigger if exists invoice_settings_clean_text on public.invoice_settings;
+create trigger invoice_settings_clean_text
+    before insert or update on public.invoice_settings
+    for each row execute function public.clean_invoice_settings_text();
+
+drop trigger if exists invoice_kind_labels_clean_text on public.invoice_kind_labels;
+create trigger invoice_kind_labels_clean_text
+    before insert or update on public.invoice_kind_labels
+    for each row execute function public.clean_invoice_kind_label_text();
+
+drop trigger if exists invoice_mail_templates_clean_text on public.invoice_mail_templates;
+create trigger invoice_mail_templates_clean_text
+    before insert or update on public.invoice_mail_templates
+    for each row execute function public.clean_invoice_mail_template_text();
+
+alter table public.invoice_settings
+    add constraint invoice_settings_text_not_too_long check (
+        char_length(invoice_fallback_label) <= 100
+        and char_length(invoice_unit_name) <= 50
+        and char_length(default_payment_method) <= 100
+        and char_length(document_fallback_label) <= 100
+        and char_length(payment_term_label_buyer) <= 300
+        and char_length(payment_term_label_seller) <= 300
+        and char_length(payment_term_label_template) <= 300
+        and char_length(invoice_title_template) <= 200
+        and char_length(invoice_introduction_template) <= 2000
+        and char_length(invoice_remark_template) <= 2000
+    );
+
+alter table public.invoice_kind_labels
+    add constraint invoice_kind_labels_label_not_too_long check (char_length(label) <= 100);
+
+alter table public.invoice_mail_templates
+    add constraint invoice_mail_templates_text_is_usable check (
+        name <> '' and char_length(name) <= 100
+        and subject <> '' and char_length(subject) <= 200 and subject !~ E'[\\r\\n]'
+        and body <> '' and char_length(body) <= 10000
+    );
+
+commit;
+
+-- ===================================================================== 0154_typed_text_has_a_limit.sql
+
+begin;
+
+alter table public.app_users drop constraint if exists app_users_area_not_too_long;
+alter table public.app_users add constraint app_users_area_not_too_long check (char_length(area) <= 200);
+alter table public.app_users drop constraint if exists app_users_name_not_too_long;
+alter table public.app_users add constraint app_users_name_not_too_long check (char_length(name) <= 200);
+alter table public.approval_rules drop constraint if exists approval_rules_delete_reason_not_too_long;
+alter table public.approval_rules add constraint approval_rules_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.approval_rules drop constraint if exists approval_rules_note_not_too_long;
+alter table public.approval_rules add constraint approval_rules_note_not_too_long check (char_length(note) <= 2000);
+alter table public.approvers drop constraint if exists approvers_area_not_too_long;
+alter table public.approvers add constraint approvers_area_not_too_long check (char_length(area) <= 200);
+alter table public.approvers drop constraint if exists approvers_delete_reason_not_too_long;
+alter table public.approvers add constraint approvers_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.approvers drop constraint if exists approvers_deputy_name_not_too_long;
+alter table public.approvers add constraint approvers_deputy_name_not_too_long check (char_length(deputy_name) <= 200);
+alter table public.approvers drop constraint if exists approvers_name_not_too_long;
+alter table public.approvers add constraint approvers_name_not_too_long check (char_length(name) <= 200);
+alter table public.approvers drop constraint if exists approvers_step_not_too_long;
+alter table public.approvers add constraint approvers_step_not_too_long check (char_length(step) <= 200);
+alter table public.assignment_rules drop constraint if exists assignment_rules_delete_reason_not_too_long;
+alter table public.assignment_rules add constraint assignment_rules_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.assignment_rules drop constraint if exists assignment_rules_note_not_too_long;
+alter table public.assignment_rules add constraint assignment_rules_note_not_too_long check (char_length(note) <= 2000);
+alter table public.broker_bonuses drop constraint if exists broker_bonuses_note_not_too_long;
+alter table public.broker_bonuses add constraint broker_bonuses_note_not_too_long check (char_length(note) <= 2000);
+alter table public.broker_bonuses drop constraint if exists broker_bonuses_review_note_not_too_long;
+alter table public.broker_bonuses add constraint broker_bonuses_review_note_not_too_long check (char_length(review_note) <= 2000);
+alter table public.categories drop constraint if exists categories_delete_reason_not_too_long;
+alter table public.categories add constraint categories_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.categories drop constraint if exists categories_name_not_too_long;
+alter table public.categories add constraint categories_name_not_too_long check (char_length(name) <= 200);
+alter table public.categories drop constraint if exists categories_name_en_not_too_long;
+alter table public.categories add constraint categories_name_en_not_too_long check (char_length(name_en) <= 200);
+alter table public.categories drop constraint if exists categories_note_not_too_long;
+alter table public.categories add constraint categories_note_not_too_long check (char_length(note) <= 2000);
+alter table public.category_account_mapping drop constraint if exists category_account_mapping_account_name_not_too_long;
+alter table public.category_account_mapping add constraint category_account_mapping_account_name_not_too_long check (char_length(account_name) <= 200);
+alter table public.category_account_mapping drop constraint if exists category_account_mapping_note_not_too_long;
+alter table public.category_account_mapping add constraint category_account_mapping_note_not_too_long check (char_length(note) <= 2000);
+alter table public.category_aliases drop constraint if exists category_aliases_alias_not_too_long;
+alter table public.category_aliases add constraint category_aliases_alias_not_too_long check (char_length(alias) <= 200);
+alter table public.category_aliases drop constraint if exists category_aliases_note_not_too_long;
+alter table public.category_aliases add constraint category_aliases_note_not_too_long check (char_length(note) <= 2000);
+alter table public.companies drop constraint if exists companies_address_city_not_too_long;
+alter table public.companies add constraint companies_address_city_not_too_long check (char_length(address_city) <= 200);
+alter table public.companies drop constraint if exists companies_address_street_not_too_long;
+alter table public.companies add constraint companies_address_street_not_too_long check (char_length(address_street) <= 200);
+alter table public.companies drop constraint if exists companies_address_zip_not_too_long;
+alter table public.companies add constraint companies_address_zip_not_too_long check (char_length(address_zip) <= 200);
+alter table public.companies drop constraint if exists companies_area_not_too_long;
+alter table public.companies add constraint companies_area_not_too_long check (char_length(area) <= 200);
+alter table public.companies drop constraint if exists companies_delete_reason_not_too_long;
+alter table public.companies add constraint companies_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.companies drop constraint if exists companies_name_not_too_long;
+alter table public.companies add constraint companies_name_not_too_long check (char_length(name) <= 200);
+alter table public.customers drop constraint if exists customers_address_city_not_too_long;
+alter table public.customers add constraint customers_address_city_not_too_long check (char_length(address_city) <= 200);
+alter table public.customers drop constraint if exists customers_address_street_not_too_long;
+alter table public.customers add constraint customers_address_street_not_too_long check (char_length(address_street) <= 200);
+alter table public.customers drop constraint if exists customers_address_zip_not_too_long;
+alter table public.customers add constraint customers_address_zip_not_too_long check (char_length(address_zip) <= 200);
+alter table public.customers drop constraint if exists customers_contact_person_not_too_long;
+alter table public.customers add constraint customers_contact_person_not_too_long check (char_length(contact_person) <= 200);
+alter table public.customers drop constraint if exists customers_customer_number_not_too_long;
+alter table public.customers add constraint customers_customer_number_not_too_long check (char_length(customer_number) <= 200);
+alter table public.customers drop constraint if exists customers_delete_reason_not_too_long;
+alter table public.customers add constraint customers_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.customers drop constraint if exists customers_name_not_too_long;
+alter table public.customers add constraint customers_name_not_too_long check (char_length(name) <= 200);
+alter table public.customers drop constraint if exists customers_normalized_name_not_too_long;
+alter table public.customers add constraint customers_normalized_name_not_too_long check (char_length(normalized_name) <= 200);
+alter table public.customers drop constraint if exists customers_phone_not_too_long;
+alter table public.customers add constraint customers_phone_not_too_long check (char_length(phone) <= 50);
+alter table public.customers drop constraint if exists customers_salutation_not_too_long;
+alter table public.customers add constraint customers_salutation_not_too_long check (char_length(salutation) <= 200);
+alter table public.customers drop constraint if exists customers_tax_number_not_too_long;
+alter table public.customers add constraint customers_tax_number_not_too_long check (char_length(tax_number) <= 200);
+alter table public.deal_referrer_bonuses drop constraint if exists deal_referrer_bonuses_cancel_reason_not_too_long;
+alter table public.deal_referrer_bonuses add constraint deal_referrer_bonuses_cancel_reason_not_too_long check (char_length(cancel_reason) <= 2000);
+alter table public.deal_referrer_bonuses drop constraint if exists deal_referrer_bonuses_note_not_too_long;
+alter table public.deal_referrer_bonuses add constraint deal_referrer_bonuses_note_not_too_long check (char_length(note) <= 2000);
+alter table public.document_transaction_matches drop constraint if exists document_transaction_matches_difference_reason_not_too_long;
+alter table public.document_transaction_matches add constraint document_transaction_matches_difference_reason_not_too_long check (char_length(difference_reason) <= 2000);
+alter table public.document_transaction_matches drop constraint if exists document_transaction_matches_reject_reason_not_too_long;
+alter table public.document_transaction_matches add constraint document_transaction_matches_reject_reason_not_too_long check (char_length(reject_reason) <= 2000);
+alter table public.document_types drop constraint if exists document_types_label_not_too_long;
+alter table public.document_types add constraint document_types_label_not_too_long check (char_length(label) <= 200);
+alter table public.entity_aliases drop constraint if exists entity_aliases_alias_not_too_long;
+alter table public.entity_aliases add constraint entity_aliases_alias_not_too_long check (char_length(alias) <= 200);
+alter table public.entity_aliases drop constraint if exists entity_aliases_delete_reason_not_too_long;
+alter table public.entity_aliases add constraint entity_aliases_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.entity_aliases drop constraint if exists entity_aliases_note_not_too_long;
+alter table public.entity_aliases add constraint entity_aliases_note_not_too_long check (char_length(note) <= 2000);
+alter table public.ingest_exclusions drop constraint if exists ingest_exclusions_delete_reason_not_too_long;
+alter table public.ingest_exclusions add constraint ingest_exclusions_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.ingest_exclusions drop constraint if exists ingest_exclusions_note_not_too_long;
+alter table public.ingest_exclusions add constraint ingest_exclusions_note_not_too_long check (char_length(note) <= 2000);
+alter table public.ingest_exclusions drop constraint if exists ingest_exclusions_term_not_too_long;
+alter table public.ingest_exclusions add constraint ingest_exclusions_term_not_too_long check (char_length(term) <= 200);
+alter table public.manual_bookings drop constraint if exists manual_bookings_delete_reason_not_too_long;
+alter table public.manual_bookings add constraint manual_bookings_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.manual_bookings drop constraint if exists manual_bookings_note_not_too_long;
+alter table public.manual_bookings add constraint manual_bookings_note_not_too_long check (char_length(note) <= 2000);
+alter table public.marketplace_platforms drop constraint if exists marketplace_platforms_name_not_too_long;
+alter table public.marketplace_platforms add constraint marketplace_platforms_name_not_too_long check (char_length(name) <= 200);
+alter table public.open_item_whitelist_rules drop constraint if exists open_item_whitelist_rules_delete_reason_not_too_long;
+alter table public.open_item_whitelist_rules add constraint open_item_whitelist_rules_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.open_item_whitelist_rules drop constraint if exists open_item_whitelist_rules_note_not_too_long;
+alter table public.open_item_whitelist_rules add constraint open_item_whitelist_rules_note_not_too_long check (char_length(note) <= 2000);
+alter table public.open_item_whitelist_rules drop constraint if exists open_item_whitelist_rules_term_not_too_long;
+alter table public.open_item_whitelist_rules add constraint open_item_whitelist_rules_term_not_too_long check (char_length(term) <= 200);
+alter table public.outgoing_invoice_transaction_matches drop constraint if exists outgoing_invoice_transaction_matches_reject_reason_not_too_long;
+alter table public.outgoing_invoice_transaction_matches add constraint outgoing_invoice_transaction_matches_reject_reason_not_too_long check (char_length(reject_reason) <= 2000);
+alter table public.outgoing_invoices drop constraint if exists outgoing_invoices_delete_reason_not_too_long;
+alter table public.outgoing_invoices add constraint outgoing_invoices_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.properties drop constraint if exists properties_address_not_too_long;
+alter table public.properties add constraint properties_address_not_too_long check (char_length(address) <= 500);
+alter table public.properties drop constraint if exists properties_commission_note_not_too_long;
+alter table public.properties add constraint properties_commission_note_not_too_long check (char_length(commission_note) <= 2000);
+alter table public.properties drop constraint if exists properties_delete_reason_not_too_long;
+alter table public.properties add constraint properties_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.properties drop constraint if exists properties_name_not_too_long;
+alter table public.properties add constraint properties_name_not_too_long check (char_length(name) <= 200);
+alter table public.properties drop constraint if exists properties_payment_due_date_note_not_too_long;
+alter table public.properties add constraint properties_payment_due_date_note_not_too_long check (char_length(payment_due_date_note) <= 2000);
+alter table public.property_companies drop constraint if exists property_companies_delete_reason_not_too_long;
+alter table public.property_companies add constraint property_companies_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.roles drop constraint if exists roles_label_not_too_long;
+alter table public.roles add constraint roles_label_not_too_long check (char_length(label) <= 200);
+alter table public.roles drop constraint if exists roles_name_not_too_long;
+alter table public.roles add constraint roles_name_not_too_long check (char_length(name) <= 200);
+alter table public.supplier_bank_accounts drop constraint if exists supplier_bank_accounts_bank_name_not_too_long;
+alter table public.supplier_bank_accounts add constraint supplier_bank_accounts_bank_name_not_too_long check (char_length(bank_name) <= 200);
+alter table public.supplier_bank_accounts drop constraint if exists supplier_bank_accounts_delete_reason_not_too_long;
+alter table public.supplier_bank_accounts add constraint supplier_bank_accounts_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.suppliers drop constraint if exists suppliers_address_not_too_long;
+alter table public.suppliers add constraint suppliers_address_not_too_long check (char_length(address) <= 500);
+alter table public.suppliers drop constraint if exists suppliers_bank_name_not_too_long;
+alter table public.suppliers add constraint suppliers_bank_name_not_too_long check (char_length(bank_name) <= 200);
+alter table public.suppliers drop constraint if exists suppliers_contact_person_not_too_long;
+alter table public.suppliers add constraint suppliers_contact_person_not_too_long check (char_length(contact_person) <= 200);
+alter table public.suppliers drop constraint if exists suppliers_delete_reason_not_too_long;
+alter table public.suppliers add constraint suppliers_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+alter table public.suppliers drop constraint if exists suppliers_fax_not_too_long;
+alter table public.suppliers add constraint suppliers_fax_not_too_long check (char_length(fax) <= 50);
+alter table public.suppliers drop constraint if exists suppliers_name_not_too_long;
+alter table public.suppliers add constraint suppliers_name_not_too_long check (char_length(name) <= 200);
+alter table public.suppliers drop constraint if exists suppliers_normalized_name_not_too_long;
+alter table public.suppliers add constraint suppliers_normalized_name_not_too_long check (char_length(normalized_name) <= 200);
+alter table public.suppliers drop constraint if exists suppliers_phone_not_too_long;
+alter table public.suppliers add constraint suppliers_phone_not_too_long check (char_length(phone) <= 50);
+alter table public.suppliers drop constraint if exists suppliers_trade_not_too_long;
+alter table public.suppliers add constraint suppliers_trade_not_too_long check (char_length(trade) <= 200);
+alter table public.suppliers drop constraint if exists suppliers_website_not_too_long;
+alter table public.suppliers add constraint suppliers_website_not_too_long check (char_length(website) <= 300);
+alter table public.user_company_access drop constraint if exists user_company_access_delete_reason_not_too_long;
+alter table public.user_company_access add constraint user_company_access_delete_reason_not_too_long check (char_length(delete_reason) <= 2000);
+
+commit;
+
+-- ===================================================================== 0155_typed_text_is_trimmed.sql
+
+begin;
+
+create or replace function public.trim_text_columns()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+declare
+  column_name text;
+  row_values jsonb := to_jsonb(new);
+  trimmed_values jsonb := '{}'::jsonb;
+begin
+  foreach column_name in array tg_argv loop
+    if jsonb_typeof(row_values -> column_name) = 'string' then
+      trimmed_values := trimmed_values || jsonb_build_object(column_name, btrim(row_values ->> column_name));
+    end if;
+  end loop;
+  new := jsonb_populate_record(new, trimmed_values);
+  return new;
+end;
+$$;
+
+drop trigger if exists app_users_trim_text on public.app_users;
+create trigger app_users_trim_text before insert or update on public.app_users
+    for each row execute function public.trim_text_columns('area', 'name');
+drop trigger if exists approval_rules_trim_text on public.approval_rules;
+create trigger approval_rules_trim_text before insert or update on public.approval_rules
+    for each row execute function public.trim_text_columns('delete_reason', 'note');
+drop trigger if exists approvers_trim_text on public.approvers;
+create trigger approvers_trim_text before insert or update on public.approvers
+    for each row execute function public.trim_text_columns('area', 'delete_reason', 'deputy_name', 'name', 'step');
+drop trigger if exists assignment_rules_trim_text on public.assignment_rules;
+create trigger assignment_rules_trim_text before insert or update on public.assignment_rules
+    for each row execute function public.trim_text_columns('delete_reason', 'note');
+drop trigger if exists broker_bonuses_trim_text on public.broker_bonuses;
+create trigger broker_bonuses_trim_text before insert or update on public.broker_bonuses
+    for each row execute function public.trim_text_columns('note', 'review_note');
+drop trigger if exists categories_trim_text on public.categories;
+create trigger categories_trim_text before insert or update on public.categories
+    for each row execute function public.trim_text_columns('delete_reason', 'name', 'name_en', 'note');
+drop trigger if exists category_account_mapping_trim_text on public.category_account_mapping;
+create trigger category_account_mapping_trim_text before insert or update on public.category_account_mapping
+    for each row execute function public.trim_text_columns('account_name', 'note');
+drop trigger if exists category_aliases_trim_text on public.category_aliases;
+create trigger category_aliases_trim_text before insert or update on public.category_aliases
+    for each row execute function public.trim_text_columns('alias', 'note');
+drop trigger if exists companies_trim_text on public.companies;
+create trigger companies_trim_text before insert or update on public.companies
+    for each row execute function public.trim_text_columns('address_city', 'address_street', 'address_zip', 'area', 'delete_reason', 'name');
+drop trigger if exists customers_trim_text on public.customers;
+create trigger customers_trim_text before insert or update on public.customers
+    for each row execute function public.trim_text_columns('address_city', 'address_street', 'address_zip', 'contact_person', 'customer_number', 'delete_reason', 'name', 'normalized_name', 'phone', 'salutation', 'tax_number');
+drop trigger if exists deal_referrer_bonuses_trim_text on public.deal_referrer_bonuses;
+create trigger deal_referrer_bonuses_trim_text before insert or update on public.deal_referrer_bonuses
+    for each row execute function public.trim_text_columns('cancel_reason', 'note');
+drop trigger if exists document_transaction_matches_trim_text on public.document_transaction_matches;
+create trigger document_transaction_matches_trim_text before insert or update on public.document_transaction_matches
+    for each row execute function public.trim_text_columns('difference_reason', 'reject_reason');
+drop trigger if exists document_types_trim_text on public.document_types;
+create trigger document_types_trim_text before insert or update on public.document_types
+    for each row execute function public.trim_text_columns('label');
+drop trigger if exists entity_aliases_trim_text on public.entity_aliases;
+create trigger entity_aliases_trim_text before insert or update on public.entity_aliases
+    for each row execute function public.trim_text_columns('alias', 'delete_reason', 'note');
+drop trigger if exists ingest_exclusions_trim_text on public.ingest_exclusions;
+create trigger ingest_exclusions_trim_text before insert or update on public.ingest_exclusions
+    for each row execute function public.trim_text_columns('delete_reason', 'note', 'term');
+drop trigger if exists manual_bookings_trim_text on public.manual_bookings;
+create trigger manual_bookings_trim_text before insert or update on public.manual_bookings
+    for each row execute function public.trim_text_columns('delete_reason', 'note');
+drop trigger if exists marketplace_platforms_trim_text on public.marketplace_platforms;
+create trigger marketplace_platforms_trim_text before insert or update on public.marketplace_platforms
+    for each row execute function public.trim_text_columns('name');
+drop trigger if exists open_item_whitelist_rules_trim_text on public.open_item_whitelist_rules;
+create trigger open_item_whitelist_rules_trim_text before insert or update on public.open_item_whitelist_rules
+    for each row execute function public.trim_text_columns('delete_reason', 'note', 'term');
+drop trigger if exists outgoing_invoice_transaction_matches_trim_text on public.outgoing_invoice_transaction_matches;
+create trigger outgoing_invoice_transaction_matches_trim_text before insert or update on public.outgoing_invoice_transaction_matches
+    for each row execute function public.trim_text_columns('reject_reason');
+drop trigger if exists outgoing_invoices_trim_text on public.outgoing_invoices;
+create trigger outgoing_invoices_trim_text before insert or update on public.outgoing_invoices
+    for each row execute function public.trim_text_columns('delete_reason');
+drop trigger if exists properties_trim_text on public.properties;
+create trigger properties_trim_text before insert or update on public.properties
+    for each row execute function public.trim_text_columns('address', 'commission_note', 'delete_reason', 'name', 'payment_due_date_note');
+drop trigger if exists property_companies_trim_text on public.property_companies;
+create trigger property_companies_trim_text before insert or update on public.property_companies
+    for each row execute function public.trim_text_columns('delete_reason');
+drop trigger if exists roles_trim_text on public.roles;
+create trigger roles_trim_text before insert or update on public.roles
+    for each row execute function public.trim_text_columns('label', 'name');
+drop trigger if exists supplier_bank_accounts_trim_text on public.supplier_bank_accounts;
+create trigger supplier_bank_accounts_trim_text before insert or update on public.supplier_bank_accounts
+    for each row execute function public.trim_text_columns('bank_name', 'delete_reason');
+drop trigger if exists suppliers_trim_text on public.suppliers;
+create trigger suppliers_trim_text before insert or update on public.suppliers
+    for each row execute function public.trim_text_columns('address', 'bank_name', 'contact_person', 'delete_reason', 'fax', 'name', 'normalized_name', 'phone', 'trade', 'website');
+drop trigger if exists user_company_access_trim_text on public.user_company_access;
+create trigger user_company_access_trim_text before insert or update on public.user_company_access
+    for each row execute function public.trim_text_columns('delete_reason');
+
+commit;
+
+-- ===================================================================== 0156_typed_values_have_a_shape.sql
+
+begin;
+
+create or replace function public.iban_is_valid(candidate text)
+returns boolean
+language plpgsql
+immutable
+as $$
+declare
+  rearranged text;
+  expanded text := '';
+  character text;
+  remainder integer := 0;
+begin
+  if candidate is null or candidate !~ '^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$' then
+    return false;
+  end if;
+  rearranged := substr(candidate, 5) || substr(candidate, 1, 4);
+  foreach character in array regexp_split_to_array(rearranged, '') loop
+    expanded := expanded || case when character ~ '[A-Z]' then (ascii(character) - 55)::text else character end;
+  end loop;
+  for position in 1..char_length(expanded) loop
+    remainder := (remainder * 10 + substr(expanded, position, 1)::integer) % 97;
+  end loop;
+  return remainder = 1;
+end;
+$$;
+
+create or replace function public.normalise_supplier_iban()
+returns trigger
+language plpgsql
+set search_path to 'public'
+as $$
+begin
+  if new.source = 'human' and new.iban is not null then
+    new.iban := upper(regexp_replace(new.iban, '\s', '', 'g'));
+  end if;
+  if new.source = 'human' and new.bic is not null then
+    new.bic := upper(regexp_replace(new.bic, '\s', '', 'g'));
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists supplier_bank_accounts_normalise_iban on public.supplier_bank_accounts;
+create trigger supplier_bank_accounts_normalise_iban
+    before insert or update on public.supplier_bank_accounts
+    for each row execute function public.normalise_supplier_iban();
+
+alter table public.supplier_bank_accounts drop constraint if exists supplier_bank_accounts_typed_iban_is_valid;
+alter table public.supplier_bank_accounts
+    add constraint supplier_bank_accounts_typed_iban_is_valid
+    check (source <> 'human' or public.iban_is_valid(iban));
+
+alter table public.supplier_bank_accounts drop constraint if exists supplier_bank_accounts_typed_bic_has_a_shape;
+alter table public.supplier_bank_accounts
+    add constraint supplier_bank_accounts_typed_bic_has_a_shape
+    check (source <> 'human' or bic is null or bic = '' or bic ~ '^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$');
+
+alter table public.customers drop constraint if exists customers_typed_values_have_a_shape;
+alter table public.customers
+    add constraint customers_typed_values_have_a_shape check (
+        source <> 'app' or (
+            (address_zip is null or address_zip = '' or address_zip ~ '^[0-9A-Za-z -]{3,10}$')
+            and (phone is null or phone = '' or phone ~ '^[0-9+()/. -]{5,30}$')
+            and (tax_number is null or tax_number = '' or tax_number ~ '^[0-9A-Za-z /.-]{5,30}$')
+        )
+    );
+
+alter table public.companies drop constraint if exists companies_address_zip_has_a_shape;
+alter table public.companies
+    add constraint companies_address_zip_has_a_shape
+    check (address_zip is null or address_zip = '' or address_zip ~ '^[0-9A-Za-z -]{3,10}$');
+
+alter table public.app_users drop constraint if exists app_users_name_not_empty;
+alter table public.app_users add constraint app_users_name_not_empty check (btrim(name) <> '');
+alter table public.approvers drop constraint if exists approvers_name_not_empty;
+alter table public.approvers add constraint approvers_name_not_empty check (btrim(name) <> '');
+alter table public.categories drop constraint if exists categories_name_not_empty;
+alter table public.categories add constraint categories_name_not_empty check (btrim(name) <> '');
+alter table public.companies drop constraint if exists companies_name_not_empty;
+alter table public.companies add constraint companies_name_not_empty check (btrim(name) <> '');
+alter table public.customers drop constraint if exists customers_name_not_empty;
+alter table public.customers add constraint customers_name_not_empty check (btrim(name) <> '');
+alter table public.marketplace_platforms drop constraint if exists marketplace_platforms_name_not_empty;
+alter table public.marketplace_platforms add constraint marketplace_platforms_name_not_empty check (btrim(name) <> '');
+alter table public.properties drop constraint if exists properties_name_not_empty;
+alter table public.properties add constraint properties_name_not_empty check (btrim(name) <> '');
+alter table public.roles drop constraint if exists roles_name_not_empty;
+alter table public.roles add constraint roles_name_not_empty check (btrim(name) <> '');
+alter table public.suppliers drop constraint if exists suppliers_name_not_empty;
+alter table public.suppliers add constraint suppliers_name_not_empty check (btrim(name) <> '');
+
+commit;
+
+-- ===================================================================== 0157_more_typed_text_is_limited_and_trimmed.sql
+
+begin;
+
+alter table public.assignment_rules drop constraint if exists assignment_rules_reference_pattern_not_too_long;
+alter table public.assignment_rules add constraint assignment_rules_reference_pattern_not_too_long check (char_length(reference_pattern) <= 200);
+alter table public.assignment_rules drop constraint if exists assignment_rules_target_not_too_long;
+alter table public.assignment_rules add constraint assignment_rules_target_not_too_long check (char_length(target) <= 200);
+alter table public.deal_costs drop constraint if exists deal_costs_description_not_too_long;
+alter table public.deal_costs add constraint deal_costs_description_not_too_long check (char_length(description) <= 500);
+alter table public.deal_donations drop constraint if exists deal_donations_contact_person_not_too_long;
+alter table public.deal_donations add constraint deal_donations_contact_person_not_too_long check (char_length(contact_person) <= 200);
+alter table public.deal_donations drop constraint if exists deal_donations_organisation_not_too_long;
+alter table public.deal_donations add constraint deal_donations_organisation_not_too_long check (char_length(organisation) <= 200);
+alter table public.deal_donations drop constraint if exists deal_donations_contact_reachability_not_too_long;
+alter table public.deal_donations add constraint deal_donations_contact_reachability_not_too_long check (char_length(contact_reachability) <= 500);
+alter table public.deals drop constraint if exists deals_note_not_too_long;
+alter table public.deals add constraint deals_note_not_too_long check (char_length(note) <= 2000);
+alter table public.deals drop constraint if exists deals_property_label_not_too_long;
+alter table public.deals add constraint deals_property_label_not_too_long check (char_length(property_label) <= 300);
+alter table public.handover_routes drop constraint if exists handover_routes_address_not_too_long;
+alter table public.handover_routes add constraint handover_routes_address_not_too_long check (char_length(address) <= 254);
+alter table public.handover_routes drop constraint if exists handover_routes_note_not_too_long;
+alter table public.handover_routes add constraint handover_routes_note_not_too_long check (char_length(note) <= 2000);
+alter table public.vat_rates drop constraint if exists vat_rates_note_not_too_long;
+alter table public.vat_rates add constraint vat_rates_note_not_too_long check (char_length(note) <= 2000);
+alter table public.review_score_rules drop constraint if exists review_score_rules_note_not_too_long;
+alter table public.review_score_rules add constraint review_score_rules_note_not_too_long check (char_length(note) <= 2000);
+alter table public.document_types drop constraint if exists document_types_description_not_too_long;
+alter table public.document_types add constraint document_types_description_not_too_long check (char_length(description) <= 500);
+alter table public.payment_settings drop constraint if exists payment_settings_label_not_too_long;
+alter table public.payment_settings add constraint payment_settings_label_not_too_long check (char_length(label) <= 200);
+alter table public.payment_settings drop constraint if exists payment_settings_payer_name_not_too_long;
+alter table public.payment_settings add constraint payment_settings_payer_name_not_too_long check (char_length(payer_name) <= 200);
+alter table public.filing_placements drop constraint if exists filing_placements_note_not_too_long;
+alter table public.filing_placements add constraint filing_placements_note_not_too_long check (char_length(note) <= 2000);
+alter table public.customers drop constraint if exists customers_email_not_too_long;
+alter table public.customers add constraint customers_email_not_too_long check (char_length(email) <= 254);
+alter table public.suppliers drop constraint if exists suppliers_email_not_too_long;
+alter table public.suppliers add constraint suppliers_email_not_too_long check (char_length(email) <= 254);
+alter table public.app_users drop constraint if exists app_users_email_not_too_long;
+alter table public.app_users add constraint app_users_email_not_too_long check (char_length(email) <= 254);
+alter table public.marketplace_platforms drop constraint if exists marketplace_platforms_collective_contact_name_not_too_long;
+alter table public.marketplace_platforms add constraint marketplace_platforms_collective_contact_name_not_too_long check (char_length(collective_contact_name) <= 200);
+
+drop trigger if exists assignment_rules_trim_text on public.assignment_rules;
+create trigger assignment_rules_trim_text before insert or update on public.assignment_rules
+    for each row execute function public.trim_text_columns('delete_reason', 'note', 'reference_pattern', 'target');
+drop trigger if exists deal_costs_trim_text on public.deal_costs;
+create trigger deal_costs_trim_text before insert or update on public.deal_costs
+    for each row execute function public.trim_text_columns('description');
+drop trigger if exists deal_donations_trim_text on public.deal_donations;
+create trigger deal_donations_trim_text before insert or update on public.deal_donations
+    for each row execute function public.trim_text_columns('contact_person', 'contact_reachability', 'organisation');
+drop trigger if exists deals_trim_text on public.deals;
+create trigger deals_trim_text before insert or update on public.deals
+    for each row execute function public.trim_text_columns('note', 'property_label');
+drop trigger if exists handover_routes_trim_text on public.handover_routes;
+create trigger handover_routes_trim_text before insert or update on public.handover_routes
+    for each row execute function public.trim_text_columns('address', 'note');
+drop trigger if exists vat_rates_trim_text on public.vat_rates;
+create trigger vat_rates_trim_text before insert or update on public.vat_rates
+    for each row execute function public.trim_text_columns('note');
+drop trigger if exists review_score_rules_trim_text on public.review_score_rules;
+create trigger review_score_rules_trim_text before insert or update on public.review_score_rules
+    for each row execute function public.trim_text_columns('note');
+drop trigger if exists document_types_trim_text on public.document_types;
+create trigger document_types_trim_text before insert or update on public.document_types
+    for each row execute function public.trim_text_columns('description', 'label');
+drop trigger if exists payment_settings_trim_text on public.payment_settings;
+create trigger payment_settings_trim_text before insert or update on public.payment_settings
+    for each row execute function public.trim_text_columns('label', 'payer_name');
+drop trigger if exists filing_placements_trim_text on public.filing_placements;
+create trigger filing_placements_trim_text before insert or update on public.filing_placements
+    for each row execute function public.trim_text_columns('note');
+drop trigger if exists customers_trim_text on public.customers;
+create trigger customers_trim_text before insert or update on public.customers
+    for each row execute function public.trim_text_columns('address_city', 'address_street', 'address_zip', 'contact_person', 'customer_number', 'delete_reason', 'email', 'name', 'normalized_name', 'phone', 'salutation', 'tax_number');
+drop trigger if exists suppliers_trim_text on public.suppliers;
+create trigger suppliers_trim_text before insert or update on public.suppliers
+    for each row execute function public.trim_text_columns('address', 'bank_name', 'contact_person', 'delete_reason', 'email', 'fax', 'name', 'normalized_name', 'phone', 'trade', 'website');
+drop trigger if exists app_users_trim_text on public.app_users;
+create trigger app_users_trim_text before insert or update on public.app_users
+    for each row execute function public.trim_text_columns('area', 'email', 'name');
+drop trigger if exists marketplace_platforms_trim_text on public.marketplace_platforms;
+create trigger marketplace_platforms_trim_text before insert or update on public.marketplace_platforms
+    for each row execute function public.trim_text_columns('collective_contact_name', 'name');
+
+commit;

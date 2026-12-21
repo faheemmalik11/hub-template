@@ -193,7 +193,8 @@ export function buildPracticeInvoiceTask(t: PracticeTranslate): OnboardingTask {
         role: "payer",
         instruction: t("onboarding.practice.bankInstruction"),
         expectedOutcome: t("onboarding.practice.bankOutcome"),
-        target: "invoice-detail-payment-status|invoice-detail-tab-payment",
+        target:
+          "invoice-detail-payment-status|invoice-detail-tab-payment|invoice-detail-tabs-select",
         path: INVOICE_DETAIL_PATH,
         pageLabel: pageInvoice,
         helpText: t("onboarding.practice.bankHelp"),

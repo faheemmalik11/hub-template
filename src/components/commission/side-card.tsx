@@ -87,6 +87,7 @@ export function SideCard({
   createCustomer,
   disabled,
   shareInvalid,
+  errors = {},
   stepLabelSuffix,
 }: {
   side: CommissionSide;
@@ -98,12 +99,21 @@ export function SideCard({
   /** Draws every payer's Share % input in the error colour, for a side whose shares don't sum to
    *  100 (or are still incomplete). Persistent, unlike the "Go to field" scroll-and-flash. */
   shareInvalid?: boolean;
+  /** Field messages from `dealFormErrors`, keyed `rate`, `amount` and `parties.N.share|discount|discountReason`. */
+  errors?: Record<string, string>;
   /** Appended to the step headings, only needed when buyer and seller are both shown at once. */
   stepLabelSuffix?: string;
 }) {
   const { t } = useTranslation();
   const { expectedChoice } = useOnboardingPractice();
   const [creatingIndex, setCreatingIndex] = useState<number | null>(null);
+  const partyMessages = [
+    ...new Set(
+      Object.entries(errors)
+        .filter(([key]) => key.startsWith("parties."))
+        .map(([, message]) => message),
+    ),
+  ];
   const set = (patch: Partial<SideForm>) => onChange({ ...value, ...patch });
   const setParty = (index: number, patch: Partial<SideForm["parties"][number]>) =>
     set({
@@ -236,12 +246,18 @@ export function SideCard({
                   onChange={(event) => set({ rate: sanitizeAmountInput(event.target.value) })}
                   placeholder={t("commissionDeals.side.ratePlaceholder")}
                   disabled={disabled}
+                  aria-invalid={Boolean(errors.rate)}
                   className="pr-24"
                 />
                 <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted-foreground">
                   {t("commissionDeals.side.beforeVat")}
                 </span>
               </div>
+              {errors.rate && (
+                <p role="alert" className="text-xs text-destructive">
+                  {errors.rate}
+                </p>
+              )}
             </Field>
           ) : (
             <Field className="space-y-1.5">
@@ -251,7 +267,13 @@ export function SideCard({
                 value={value.amount}
                 onChange={(event) => set({ amount: sanitizeAmountInput(event.target.value) })}
                 disabled={disabled}
+                aria-invalid={Boolean(errors.amount)}
               />
+              {errors.amount && (
+                <p role="alert" className="text-xs text-destructive">
+                  {errors.amount}
+                </p>
+              )}
             </Field>
           )}
         </div>
@@ -326,7 +348,7 @@ export function SideCard({
                         }
                         placeholder={t("commissionDeals.side.sharePlaceholder")}
                         aria-label={t("commissionDeals.side.share")}
-                        aria-invalid={shareInvalid}
+                        aria-invalid={shareInvalid || Boolean(errors[`parties.${index}.share`])}
                         title={
                           value.parties.length <= 1
                             ? t("commissionDeals.side.shareLockedTooltip")
@@ -353,6 +375,7 @@ export function SideCard({
                         }
                         placeholder={t("commissionDeals.side.discountPlaceholder")}
                         aria-label={t("commissionDeals.side.discount")}
+                        aria-invalid={Boolean(errors[`parties.${index}.discount`])}
                         title={t("commissionDeals.side.discountTooltip")}
                         className="pl-2"
                         disabled={disabled}
@@ -373,6 +396,17 @@ export function SideCard({
                   {reasonRow(party, index, 4)}
                 </Fragment>
               ))}
+              {partyMessages.length > 0 && (
+                <TableRow>
+                  <TableCell colSpan={4} className="space-y-0.5 text-xs text-destructive">
+                    {partyMessages.map((message) => (
+                      <p key={message} role="alert">
+                        {message}
+                      </p>
+                    ))}
+                  </TableCell>
+                </TableRow>
+              )}
               {shareInvalid && (
                 <TableRow>
                   <TableCell colSpan={4} className="text-xs text-destructive">
@@ -436,7 +470,7 @@ export function SideCard({
                     }
                     placeholder={t("commissionDeals.side.sharePlaceholder")}
                     aria-label={t("commissionDeals.side.share")}
-                    aria-invalid={shareInvalid}
+                    aria-invalid={shareInvalid || Boolean(errors[`parties.${index}.share`])}
                     className={cn(
                       shareInvalid && "border-destructive focus-visible:ring-destructive/30",
                     )}
@@ -460,6 +494,7 @@ export function SideCard({
                     }
                     placeholder={t("commissionDeals.side.discountPlaceholder")}
                     aria-label={t("commissionDeals.side.discount")}
+                    aria-invalid={Boolean(errors[`parties.${index}.discount`])}
                     disabled={disabled}
                   />
                 </div>
@@ -479,11 +514,17 @@ export function SideCard({
                     onChange={(event) => setParty(index, { discountReason: event.target.value })}
                     placeholder={t("commissionDeals.side.discountReasonEmpty")}
                     aria-label={t("commissionDeals.side.discountReason")}
+                    aria-invalid={Boolean(errors[`parties.${index}.discountReason`])}
                     disabled={disabled}
                   />
                 </div>
               )}
             </div>
+          ))}
+          {partyMessages.map((message) => (
+            <p key={message} role="alert" className="text-xs text-destructive">
+              {message}
+            </p>
           ))}
           {shareInvalid && (
             <p className="text-xs text-destructive">

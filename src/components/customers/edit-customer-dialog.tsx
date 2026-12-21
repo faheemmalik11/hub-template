@@ -28,8 +28,11 @@ import {
 } from "@/components/ui/dialog";
 import { useUpdateCustomer } from "@/data";
 import type { Customer } from "@/lib/data/types";
+import { useAuth } from "@/lib/auth";
+import { PERMISSIONS } from "@/config/permissions";
 import { useTranslation } from "@/lib/i18n";
 import { errorText } from "@/lib/data/format";
+import { customerSchema, fieldError } from "@/lib/forms/customer-schema";
 
 export function EditCustomerDialog({
   open,
@@ -54,7 +57,7 @@ export function EditCustomerDialog({
   const [vatId, setVatId] = useState(customer.vat_id ?? "");
   const [taxNumber, setTaxNumber] = useState(customer.tax_number ?? "");
   const [customerNumber, setCustomerNumber] = useState(customer.customer_number ?? "");
-  const [nameError, setNameError] = useState("");
+  const [attempted, setAttempted] = useState(false);
 
   // Reopening after a cancelled edit must show what is stored, not the abandoned draft. Compared
   // against updated_at rather than an effect on `open`, so a save made elsewhere also refreshes it.
@@ -72,15 +75,29 @@ export function EditCustomerDialog({
     setVatId(customer.vat_id ?? "");
     setTaxNumber(customer.tax_number ?? "");
     setCustomerNumber(customer.customer_number ?? "");
-    setNameError("");
+    setAttempted(false);
   }
 
+  const checked = customerSchema(t, { addressRequired: false })
+    .omit({ companyId: true })
+    .safeParse({
+      name,
+      salutation,
+      contactPerson,
+      customerNumber,
+      addressStreet: street,
+      addressZip: zip,
+      addressCity: city,
+      phone,
+      email,
+      vatId,
+      taxNumber,
+    });
+  const errors = attempted && !checked.success ? fieldError(checked.error) : {};
+
   function save() {
-    if (!name.trim()) {
-      setNameError(t("customers.validation.name"));
-      return;
-    }
-    setNameError("");
+    setAttempted(true);
+    if (!checked.success) return;
     update.mutate(
       {
         name: name.trim(),
@@ -125,13 +142,10 @@ export function EditCustomerDialog({
             </Label>
             <Input
               value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                if (nameError) setNameError("");
-              }}
-              aria-invalid={!!nameError}
+              onChange={(e) => setName(e.target.value)}
+              aria-invalid={!!errors.name}
             />
-            <FieldErrorText text={nameError} />
+            <FieldErrorText text={errors.name} />
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
@@ -140,6 +154,7 @@ export function EditCustomerDialog({
               </Label>
               <Input
                 value={salutation}
+                aria-invalid={!!errors.salutation}
                 onChange={(e) => setSalutation(e.target.value)}
                 placeholder={t("customers.detail.field.salutationPlaceholder")}
               />
@@ -148,33 +163,56 @@ export function EditCustomerDialog({
               <Label className="text-xs text-muted-foreground">
                 {t("customers.detail.field.contact")}
               </Label>
-              <Input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} />
+              <Input
+                value={contactPerson}
+                aria-invalid={!!errors.contactPerson}
+                onChange={(e) => setContactPerson(e.target.value)}
+              />
             </div>
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">
               {t("customers.detail.field.customerNumber")}
             </Label>
-            <Input value={customerNumber} onChange={(e) => setCustomerNumber(e.target.value)} />
+            <Input
+              value={customerNumber}
+              aria-invalid={!!errors.customerNumber}
+              onChange={(e) => setCustomerNumber(e.target.value)}
+            />
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-muted-foreground">
               {t("customers.detail.field.street")}
             </Label>
-            <Input value={street} onChange={(e) => setStreet(e.target.value)} />
+            <Input
+              value={street}
+              aria-invalid={!!errors.addressStreet}
+              onChange={(e) => setStreet(e.target.value)}
+            />
+            <FieldErrorText text={errors.addressStreet} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
                 {t("customers.detail.field.zip")}
               </Label>
-              <Input value={zip} onChange={(e) => setZip(e.target.value)} />
+              <Input
+                value={zip}
+                aria-invalid={!!errors.addressZip}
+                onChange={(e) => setZip(e.target.value)}
+              />
+              <FieldErrorText text={errors.addressZip} />
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
                 {t("customers.detail.field.city")}
               </Label>
-              <Input value={city} onChange={(e) => setCity(e.target.value)} />
+              <Input
+                value={city}
+                aria-invalid={!!errors.addressCity}
+                onChange={(e) => setCity(e.target.value)}
+              />
+              <FieldErrorText text={errors.addressCity} />
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -182,13 +220,23 @@ export function EditCustomerDialog({
               <Label className="text-xs text-muted-foreground">
                 {t("customers.detail.field.phone")}
               </Label>
-              <Input value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <Input
+                value={phone}
+                aria-invalid={!!errors.phone}
+                onChange={(e) => setPhone(e.target.value)}
+              />
+              <FieldErrorText text={errors.phone} />
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
                 {t("customers.detail.field.email")}
               </Label>
-              <Input value={email} onChange={(e) => setEmail(e.target.value)} />
+              <Input
+                value={email}
+                aria-invalid={!!errors.email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+              <FieldErrorText text={errors.email} />
             </div>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -196,13 +244,23 @@ export function EditCustomerDialog({
               <Label className="text-xs text-muted-foreground">
                 {t("customers.detail.field.vatId")}
               </Label>
-              <Input value={vatId} onChange={(e) => setVatId(e.target.value)} />
+              <Input
+                value={vatId}
+                aria-invalid={!!errors.vatId}
+                onChange={(e) => setVatId(e.target.value)}
+              />
+              <FieldErrorText text={errors.vatId} />
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
                 {t("customers.detail.field.taxNumber")}
               </Label>
-              <Input value={taxNumber} onChange={(e) => setTaxNumber(e.target.value)} />
+              <Input
+                value={taxNumber}
+                aria-invalid={!!errors.taxNumber}
+                onChange={(e) => setTaxNumber(e.target.value)}
+              />
+              <FieldErrorText text={errors.taxNumber} />
             </div>
           </div>
         </div>
@@ -222,7 +280,9 @@ export function EditCustomerDialog({
 
 export function EditCustomerButton({ customer }: { customer: Customer }) {
   const { t } = useTranslation();
+  const { can } = useAuth();
   const [open, setOpen] = useState(false);
+  if (!can(PERMISSIONS.masterDataWrite)) return null;
   return (
     <>
       <Button

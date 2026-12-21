@@ -35,7 +35,8 @@ function PropertiesPage() {
 function ManualPropertiesPage() {
   const navigate = useNavigate();
   const search = Route.useSearch();
-  const { user } = useAuth();
+  const { user, can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const setCompanies = useSetPropertyCompanies();
 
   // Every property here belongs to at least one company, and that is enforced at creation rather
@@ -54,7 +55,9 @@ function ManualPropertiesPage() {
       // Archiving is supported; the review date, ownership type and drive-folder link are not
       // columns here. See the capability table in features/properties/PORTING.md.
       masterDataCheck: false,
-      archiving: true,
+      archiving: canWriteMasterData,
+      creating: canWriteMasterData,
+      editing: canWriteMasterData,
       ownership: false,
       driveFolder: false,
       createField: {
@@ -70,7 +73,7 @@ function ManualPropertiesPage() {
         reset: () => setCompanyIds([]),
       },
     }),
-    [navigate, companyIds, setCompanies, user?.email],
+    [navigate, companyIds, setCompanies, user?.email, canWriteMasterData],
   );
 
   return <PropertiesList config={config} search={search} />;

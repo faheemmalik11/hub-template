@@ -174,7 +174,7 @@ const en = {
       },
       permissionRow: {
         title: "How to read a row",
-        text: "Each row is one permission and each column is a role. A tick means that role has it, and clicking the box turns it on or off straight away.",
+        text: "Each row is a group of rights and each column is a role. A tick means the role has all of them. A dash means it has only some. Save to apply your changes.",
         hint: "A change reaches everyone with that role at once, except anyone given their own exception under People.",
       },
       permissionGroup: {
@@ -184,7 +184,7 @@ const en = {
       },
       roles: {
         title: "What each role can do",
-        text: "Each row is one permission, each column is a role. A checkmark grants that role the permission, and clicking the box toggles it.",
+        text: "Each row is a group of rights, each column is a role. A tick gives the role the whole group, and clicking the box changes it.",
         hint: 'A change applies immediately to everyone with that role, except people who have their own exception set under "People".',
       },
     },
@@ -789,6 +789,7 @@ const en = {
       rate_limited: "Too many attempts. Please wait a moment.",
       account_deactivated: "This account is deactivated. Please contact an administrator.",
       password_too_short: "The password must be at least 8 characters long.",
+      password_too_long: "The password can be at most 72 characters long.",
     },
     login: {
       heading: "Sign in",
@@ -812,7 +813,7 @@ const en = {
       hint: "{{email}}. The one-time password must be replaced with your own before first use.",
       newPassword: "New password",
       confirmPassword: "Confirm password",
-      minLengthNote: "At least 8 characters.",
+      minLengthNote: "Between 8 and 72 characters.",
       submit: "Save password",
       submitting: "Saving …",
       mismatch: "The passwords do not match.",
@@ -1114,7 +1115,9 @@ const en = {
       unmaintainedCrmFields_other: "{{count}} sales are missing fields from PropStack",
       demoCleanupFailed: "The nightly demo-data cleanup failed: {{error}}",
       lexwareSyncFailed: "The Lexware payment sync failed.",
+      lexwareSyncFailedWithReason: "The Lexware payment sync failed: {{error}}",
       crmSyncFailed: "The CRM sync failed.",
+      crmSyncFailedWithReason: "The CRM sync failed: {{error}}",
       unknownReferrer: "Referrer",
     },
     dateRange: {
@@ -1241,9 +1244,9 @@ const en = {
       standInPay:
         "Your account can't book payments. We've confirmed it for you. Click \"Next step\" to continue.",
       standInPaySynced:
-        'Approving an invoice sends it to Lexoffice automatically, with no extra click. Lexoffice tracks the real bank payment and tells your Hub once it arrives, so the invoice here shows as paid on its own. For this practice invoice, we\'ve already confirmed that payment for you. Click on the "Payment & reconciliation" tab to see it, then click "Next step" to continue.',
-      lexofficePushToast: "Sending to Lexoffice…",
-      lexofficeConfirmedToast: "Lexoffice confirmed the payment",
+        'Once an invoice is approved and sent to Lexware, Lexware tracks the real bank payment and tells your Hub when it arrives, so the invoice here shows as paid on its own. For this practice invoice, we\'ve already confirmed that payment for you. Click on the "Payment & reconciliation" tab to see it, then click "Next step" to continue.',
+      lexofficePushToast: "Sending to Lexware…",
+      lexofficeConfirmedToast: "Lexware confirmed the payment",
       standInViewCalculation:
         "Your account can't see commission figures. That's normal for your role. Click \"Next step\" to continue.",
       rolePay: "Payment step",
@@ -1312,6 +1315,8 @@ const en = {
       reviewOutcome:
         "This click says the data is right. Now a second person checks it before any money moves.",
       reviewDeviation: "From what amount does an invoice need approval at your company?",
+      approveBothLevelsInstruction:
+        'Your account can give both approvals in one click. Click "Approved (supervisor)". This approves the invoice and gives the final approval together.',
       approveInstruction: "Check the invoice and approve it.",
       approveOutcome:
         "Money is involved, so a person decides. Without approval, the invoice cannot be paid.",
@@ -3019,6 +3024,10 @@ const en = {
         prozent: "AI confidence: {{percent}} %",
         hint: "How sure the AI is that it read the fields right. This is separate from the checks. A document can be read with full confidence and still need a review.",
       },
+      paymentStatus: {
+        paidByLexware:
+          "Lexware tells the Hub when this invoice is paid. The status changes once Lexware reports the payment.",
+      },
       zahlung: {
         keineZahlBerechtigung:
           "You do not have permission for this. Only accounts cleared for payments may trigger one.",
@@ -3339,6 +3348,12 @@ const en = {
   },
 
   suppliers: {
+    validation: {
+      name: "Please enter a name, for example Muster GmbH.",
+      phone: "Please enter a valid phone number, for example +49 40 123456.",
+      email: "Please enter a valid e-mail address, for example name@firma.de.",
+      tooLong: "This entry is too long. Please shorten it.",
+    },
     list: {
       title: "Suppliers",
       subtitle: "Creditor master data from the pipeline: basis for transfers and reports.",
@@ -3518,6 +3533,7 @@ const en = {
         },
       },
       bankAccounts: {
+        bicInvalid: "Please enter a valid BIC, for example COBADEFFXXX, or leave it empty.",
         new: {
           badge: "New",
           header: "New IBAN",
@@ -3617,6 +3633,9 @@ const en = {
       zip: "Please enter a valid postcode, for example 20095.",
       city: "Please enter a town, for example Hamburg.",
       email: "Please enter a valid e-mail address, for example name@firma.de.",
+      phone: "Please enter a valid phone number, for example +49 40 123456.",
+      taxNumber: "Please enter a valid tax number, for example 12/345/67890.",
+      tooLong: "This entry is too long. Please shorten it.",
     },
     list: {
       filter: {
@@ -3742,6 +3761,7 @@ const en = {
     validation: {
       code: "Please enter a code, e.g. IMKO.",
       codeFormat: "Letters and digits only, no spaces or special characters.",
+      nameLength: "The name can be at most 200 characters long.",
       codeLength: "The code may be at most 16 characters long.",
       name: "Please enter a name, e.g. Muster GmbH.",
     },
@@ -4261,7 +4281,7 @@ const en = {
       deleteDesc:
         'The rule "{{value}}" will no longer apply. It stays stored audit-proof because it shaped existing assignments. Values already set on documents remain unchanged.',
       deleteConfirm: "Delete rule",
-      reasonPlaceholder: "Reason (optional)",
+      reasonPlaceholder: "Reason",
       apply: "Apply now",
       applyTitle: "Apply this rule to existing documents?",
       applyDesc:
@@ -4599,6 +4619,7 @@ const en = {
     title: "My profile",
     subtitle: "Your name, your sign-in details and what your account may do.",
     picture: {
+      unreadable: "This file is not a picture that can be opened.",
       title: "Profile picture",
       desc: "Shown next to your name across the app.",
       choose: "Upload a picture",
@@ -4617,6 +4638,8 @@ const en = {
       cancel: "Cancel",
     },
     details: {
+      discard: "Discard",
+      nameTooLong: "Use at most {{max}} characters.",
       title: "Name and email",
       desc: "How you appear to your colleagues and how you sign in.",
       name: "Name",
@@ -4632,6 +4655,9 @@ const en = {
       error: "Saving failed: {{error}}",
     },
     password: {
+      discard: "Discard",
+      currentRequired: "Enter your current password.",
+      repeatRequired: "Enter the new password again.",
       title: "Password",
       desc: "Choose a password you do not use anywhere else.",
       current: "Current password",
@@ -4649,12 +4675,13 @@ const en = {
       locked: "Your password is managed outside this app.",
     },
     access: {
-      title: "Role and permissions",
-      desc: "What your account may do.",
+      title: "What you can do",
+      desc: "Your rights in the Hub.",
       role: "Role",
       permissions: "Permissions",
       readOnly: "This list shows what you hold. Ask an administrator for a change.",
-      readOnlyOwner: "The owner account always holds every permission.",
+      openTeam: "Open Team & roles",
+      readOnlyOwner: "The rights of the owner account cannot be changed here.",
       readOnlyAdmin: "This list shows what you hold. You change it under Team & Roles.",
       empty: "No permissions are set for your account.",
     },
@@ -5438,6 +5465,24 @@ const en = {
       yes: "Yes",
       no: "No",
     },
+    validation: {
+      notANumber: "Enter a number, for example 1250.50.",
+      moneyDecimals: "Use at most two digits after the comma, for example 1250,50.",
+      percentDecimals: "Use at most three digits after the comma, for example 3,57.",
+      dateInvalid: "Enter a real date between 2000 and 2100.",
+      dueBeforeNotary: "The due date cannot be before the notary date.",
+      priceRange: "The purchase price must be more than 0 and at most 1,000,000,000.",
+      vatRange: "The VAT rate must be between 0 and 100.",
+      rateRange: "The commission rate must be more than 0 and at most 100.",
+      feeAmountRange: "The fixed commission must be more than 0 and at most 1,000,000,000.",
+      shareRange: "The share must be more than 0 and at most 100.",
+      discountRange: "The discount must be 0 or more and at most 1,000,000,000.",
+      discountReasonTooLong: "Keep the reason under 500 characters.",
+      noteTooLong: "Keep the note under 2,000 characters.",
+      costAmountRange: "The cost must be more than 0 and at most 1,000,000,000.",
+      costDescriptionTooLong: "Keep the description under 200 characters.",
+      fixBeforeSaving: "Fix the marked fields before you save.",
+    },
     sale: {
       title: "Sale",
       property: "Property",
@@ -5806,6 +5851,12 @@ const en = {
       createInvoicesConfirmTitle: "Create invoices?",
       createInvoicesConfirmDesc:
         "This creates the invoices and sends them to Lexware right away, with no extra step. Once an invoice exists in Lexware, it cannot be deleted. It can only be cancelled, which stays visible there forever. Make sure the numbers are correct before you continue.",
+      createInvoicesConfirmDescChecked:
+        "This creates the invoices in the Hub. They are not sent to Lexware yet. Someone must first mark them as checked on the Outgoing invoices page. Make sure the numbers are correct before you continue.",
+      createInvoicesConfirmDescDraft:
+        "This creates the invoices and sends them to Lexware as drafts. Someone must release them in Lexware. Make sure the numbers are correct before you continue.",
+      invoicedCheckNote:
+        "The invoices were created. They go to Lexware after someone marks them as checked on the",
       createInvoicesConfirmCancel: "Not yet",
       createInvoicesConfirmAction: "Create invoices",
       discardConfirmBody:
@@ -6200,6 +6251,11 @@ const en = {
     },
   },
 
+  noticeFocus: {
+    showAll: "Show all",
+    sales: "These sales need a payment date. Open a sale to add it.",
+    bonuses: "Showing the bonus from your notification.",
+  },
   openItems: {
     due: {
       // Short forms for the list's Fällig column, where the row already carries the date.
@@ -6229,7 +6285,7 @@ const en = {
     title: "Bank reconciliation",
     subtitle: "Match invoices with their bank payments.",
     titleExternal: "Open items",
-    subtitleExternal: "What is still unpaid. Payment status comes from Lexware automatically.",
+    subtitleExternal: "Bills that are not paid yet.",
     subtitleMissing: "Match bank payments with their invoices.",
     noCompany: "No company",
     filterReset: "Reset filters",
@@ -6241,7 +6297,18 @@ const en = {
     },
     emptyTitle: "No open items",
     emptyHint: "All invoices are fully covered by bank matches, or there are none yet.",
+    notInLexware: "Not in Lexware",
+    updatesFromLexware: "Updates from Lexware",
+    markPaid: {
+      button: "Mark as paid",
+      title: "Mark as paid?",
+      text: "Bill {{name}} will be removed from this list. Only do this if it is really paid.",
+      cancel: "Cancel",
+      done: "Marked as paid",
+      failed: "Could not mark as paid: {{error}}",
+    },
     tab: {
+      unpaidBills: "Unpaid bills",
       invoices: "Invoices to match",
       missing: "Payments to match",
     },
@@ -6894,8 +6961,8 @@ const en = {
       delete: {
         button: "Delete",
         title: "Delete outgoing invoice?",
-        desc: "The invoice is hidden but kept audit-proof (recoverable from the trash). Reason optional:",
-        reasonPlaceholder: "Reason (optional), e.g. created twice by mistake",
+        desc: "The invoice is hidden but kept audit-proof (recoverable from the trash). Please give a reason:",
+        reasonPlaceholder: "Reason, e.g. created twice by mistake",
         cancel: "Cancel",
         confirm: "Delete",
         toastOk: "Outgoing invoice deleted (recoverable from the trash).",
@@ -6995,7 +7062,7 @@ const en = {
     recurring: "recurring",
     empty: "No manual bookings in this period.",
     field: {
-      reason: "Reason (optional)",
+      reason: "Reason",
       company: "Company",
       year: "Year",
       category: "BWA line / category",
@@ -8267,7 +8334,6 @@ const en = {
       superAdminCannotBeDeactivated: "The super admin cannot be deactivated.",
     },
     list: {
-      rightsCount: "{{n}} of {{total}}",
       rightsAll: "all",
       search: "Search name, email or role …",
       inactiveOnly: "Inactive only",
@@ -8350,7 +8416,73 @@ const en = {
     permissions: {
       title: "What this person may do",
       hint: "Their role decides by default. Here you set exceptions for this one person — tick to add, untick to take away.",
+      partly: "only some",
+      without: "Not allowed: {{list}}",
+      partlyHint: "A dash means: only a part of this is allowed. The line below says what is not.",
+      group: {
+        basics: {
+          topic: "Basic pages",
+          label: "See the Overview page, My profile and notifications",
+          desc: "Overview, own profile, first steps and notifications.",
+        },
+        invoicesView: {
+          topic: "Looking at invoices",
+          label: "See invoices",
+          desc: "See incoming and outgoing invoices and where they come from.",
+        },
+        invoicesEdit: {
+          topic: "Changing invoices",
+          label: "Add and change invoices",
+          desc: "Change and upload invoices, file them and send them to accounting.",
+        },
+        invoicesApprove: {
+          topic: "Approving invoices",
+          label: "Approve invoices",
+          desc: "Check invoices, give the final approval and set a status by hand.",
+        },
+        commissionsOwn: {
+          topic: "Your own commissions",
+          label: "Add and see own commissions",
+          desc: "Enter and see your own commissions and bonuses.",
+        },
+        commissionsAll: {
+          topic: "Commission follow-up tasks",
+          label: "See and check everyone's commissions",
+          desc: "See everyone, check their bonuses and send amounts back to your property software.",
+        },
+        masterData: {
+          topic: "Suppliers, customers and properties",
+          label: "Manage suppliers, customers and properties",
+          desc: "Suppliers, customers, companies, properties and categories.",
+        },
+        banking: {
+          topic: "Bank accounts and transactions",
+          label: "See bank transactions and match them to invoices",
+          desc: "Bank accounts, transactions and open items.",
+        },
+        payments: {
+          topic: "Payments",
+          label: "Start payments",
+          desc: "Start a payment.",
+        },
+        reports: {
+          topic: "Reports and tax figures",
+          label: "See reports and tax figures",
+          desc: "Reports, data export, tax reserve and handover to the accountant.",
+        },
+        settings: {
+          topic: "Settings and rules",
+          label: "Change settings and rules",
+          desc: "Rules, VAT, file names and the setup of the Hub.",
+        },
+        team: {
+          topic: "Team members and changes",
+          label: "Manage team members and see what was changed",
+          desc: "Manage people and see the activity log and the trash.",
+        },
+      },
       category: {
+        rights: "Rights",
         access: "Access",
         approval: "Approval",
         bank: "Bank",
@@ -8460,6 +8592,7 @@ const en = {
         companies: "Companies",
         companiesAll: "All companies",
         companiesChoose: "Choose companies …",
+        companiesRequired: "Choose at least one company, or tick All companies.",
         companiesEmptyHint: "No selection = unrestricted access to all companies.",
       },
       cancel: "Cancel",
@@ -8845,6 +8978,8 @@ const en = {
 
   errors: {
     serviceNotConfigured: "This feature isn't available right now. Please try again later.",
+    valueRefused:
+      "One of the values is too long or not allowed. Please shorten or correct it and try again.",
     noPermission: "You don't have permission to do that.",
     dealLocked: "This deal can no longer be edited. Invoices have already been created for it.",
   },

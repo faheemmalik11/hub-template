@@ -1,5 +1,6 @@
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { asUuid, readJsonObject } from "../_shared/request-body.ts";
 import { callerEmailFromAuthHeader } from "../_shared/payment-auth.ts";
 import { requirePermission } from "../_shared/permission.ts";
 import { TABLE } from "../_shared/tables.ts";
@@ -40,9 +41,9 @@ Deno.serve(async (req) => {
     const callerEmail = callerEmailFromAuthHeader(req);
     await requirePermission(db, callerEmail, PERMISSION);
 
-    const body = await req.json().catch(() => ({}));
-    const propertyId = body.property_id as string | undefined;
-    if (!propertyId) return jsonResponse({ error: "property_id is required" }, 400);
+    const body = await readJsonObject(req);
+    const propertyId = asUuid(body.property_id);
+    if (!propertyId) return jsonResponse({ error: "property_id must be a valid id" }, 400);
 
     const property = await loadProperty(db, propertyId);
     if (!property) return jsonResponse({ error: "property not found" }, 404);

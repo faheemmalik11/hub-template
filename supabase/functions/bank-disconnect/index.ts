@@ -26,6 +26,7 @@
 import { resolveBankingAdapter } from "../_shared/tenant-config.ts";
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { asUuid, readJsonObject } from "../_shared/request-body.ts";
 import { callerEmailFromAuthHeader } from "../_shared/payment-auth.ts";
 import { requirePermission } from "../_shared/permission.ts";
 import { TABLE } from "../_shared/tables.ts";
@@ -51,9 +52,9 @@ Deno.serve(async (req) => {
     // has to happen before the access is deleted at BANKSapi, not after.
     const caller = await requirePermission(db, callerEmailFromAuthHeader(req), PERMISSION);
 
-    const body = await req.json().catch(() => ({}));
-    const connectionId = typeof body.connectionId === "string" ? body.connectionId : "";
-    if (!connectionId) return jsonResponse({ error: "connectionId is required" }, 400);
+    const body = await readJsonObject(req);
+    const connectionId = asUuid(body.connectionId);
+    if (!connectionId) return jsonResponse({ error: "connectionId must be a valid id" }, 400);
 
     const { data: conn, error: readErr } = await db
       .from(TABLE.bankConnections)

@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { UnsavedDealChangesNote } from "./unsaved-deal-changes-note";
 import {
@@ -89,6 +90,7 @@ export function DealDonationCard({
         <div className="mt-3 space-y-2">
           <Input
             value={organisation}
+            maxLength={200}
             onChange={(event) => setOrganisation(event.target.value)}
             placeholder={t("commissionDeals.donation.organisation")}
             aria-label={t("commissionDeals.donation.organisation")}
@@ -97,6 +99,7 @@ export function DealDonationCard({
             <Input
               className="w-32"
               inputMode="decimal"
+              maxLength={14}
               value={amount || String(settingsQ.data.donation_amount)}
               onChange={(event) => setAmount(sanitizeAmountInput(event.target.value))}
               placeholder={t("commissionDeals.donation.amount")}
@@ -105,6 +108,7 @@ export function DealDonationCard({
             <Input
               className="min-w-48 flex-1"
               value={iban}
+              maxLength={34}
               onChange={(event) => setIban(event.target.value)}
               placeholder={t("commissionDeals.donation.iban")}
               aria-label={t("commissionDeals.donation.iban")}
@@ -114,6 +118,7 @@ export function DealDonationCard({
             <Input
               className="min-w-48 flex-1"
               value={contactPerson}
+              maxLength={200}
               onChange={(event) => setContactPerson(event.target.value)}
               placeholder={t("commissionDeals.donation.contactPerson")}
               aria-label={t("commissionDeals.donation.contactPerson")}
@@ -125,12 +130,11 @@ export function DealDonationCard({
               placeholder={t("commissionDeals.donation.contactReachability")}
               aria-label={t("commissionDeals.donation.contactReachability")}
             />
-            <Input
-              className="w-40"
-              type="date"
+            <DatePicker
+              className="w-44"
               value={handoverDate}
-              onChange={(event) => setHandoverDate(event.target.value)}
-              aria-label={t("commissionDeals.donation.handoverDate")}
+              onChange={setHandoverDate}
+              ariaLabel={t("commissionDeals.donation.handoverDate")}
             />
           </div>
           <Button size="sm" disabled={suggest.isPending || unsavedChanges} onClick={create}>
@@ -183,6 +187,7 @@ export function DealDonationCard({
               <Input
                 className="min-w-48 flex-1"
                 value={cancelReason}
+                maxLength={2000}
                 onChange={(event) => setCancelReason(event.target.value)}
                 placeholder={t("commissionDeals.donation.cancelReason")}
                 aria-label={t("commissionDeals.donation.cancelReason")}

@@ -20,6 +20,7 @@ import { applyPaymentStatus } from "../_shared/payment-status.ts";
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { TABLE } from "../_shared/tables.ts";
+import { asUuid } from "../_shared/request-body.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -72,7 +73,7 @@ Deno.serve(async (req) => {
   const hubBase = url.searchParams.get("hubBase");
 
   try {
-    const orderId = url.searchParams.get("orderId");
+    const orderId = asUuid(url.searchParams.get("orderId"));
     if (!orderId) {
       console.warn("payment-callback: request carried no orderId");
       return new Response(null, {

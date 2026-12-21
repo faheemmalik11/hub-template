@@ -42,6 +42,8 @@ import { TablePagination } from "@/components/data-table/table-pagination";
 import { useTableView } from "@/lib/use-table-view";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useTranslation } from "@/lib/i18n";
+import { PERMISSIONS } from "@/config/permissions";
+import { useAuth } from "@/lib/auth";
 import { pageTitle } from "@/config/brand";
 
 /** "Any company", the neutral value of the company filter. */
@@ -54,6 +56,8 @@ export const Route = createFileRoute("/customers/")({
 });
 
 function CustomersPage() {
+  const { can } = useAuth();
+  const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
@@ -239,7 +243,7 @@ function CustomersPage() {
                 }}
                 mobileExtra={mobileSortField}
               />
-              <NewerCustomerDialog />
+              {canWriteMasterData && <NewerCustomerDialog />}
             </>
           }
         />

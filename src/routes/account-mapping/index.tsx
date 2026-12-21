@@ -3,6 +3,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 
+import { useAuth } from "@/lib/auth";
+import { PERMISSIONS } from "@/config/permissions";
+
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
@@ -81,6 +84,8 @@ function AccountMappingTable() {
   const categoriesQ = useCostAnalysisCategories();
   const [search, setSearch] = useState("");
   const [edit, setEdit] = useState<EditState | null>(null);
+  const { can } = useAuth();
+  const canWrite = can(PERMISSIONS.rulesWrite);
   const updateMapping = useUpdateAccountMapping();
   const setConfirmed = useSetAccountMappingConfirmed();
 
@@ -175,11 +180,13 @@ function AccountMappingTable() {
             </div>
           </div>
         </div>
-        <AiImportChartOfAccountsDialog
-          companies={companies}
-          categories={categoriesQ.data ?? []}
-          defaultCompanyId={companyId}
-        />
+        {canWrite && (
+          <AiImportChartOfAccountsDialog
+            companies={companies}
+            categories={categoriesQ.data ?? []}
+            defaultCompanyId={companyId}
+          />
+        )}
       </div>
 
       <p className="mt-4 max-w-3xl rounded-lg border border-border bg-muted/40 p-3 text-xs text-muted-foreground">
@@ -279,7 +286,7 @@ function AccountMappingTable() {
                           <Switch
                             checked={!!m.confirmed_at}
                             onCheckedChange={() => toggleConfirmed(m)}
-                            disabled={setConfirmed.isPending}
+                            disabled={setConfirmed.isPending || !canWrite}
                           />
                           <span
                             className={
@@ -298,9 +305,11 @@ function AccountMappingTable() {
                             mapping={m}
                             categoryName={categoryById.get(m.category_id)?.name ?? "—"}
                           />
-                          <Button variant="ghost" size="sm" onClick={() => startEdit(m)}>
-                            {t("chartOfAccounts.edit")}
-                          </Button>
+                          {canWrite && (
+                            <Button variant="ghost" size="sm" onClick={() => startEdit(m)}>
+                              {t("chartOfAccounts.edit")}
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -329,7 +338,7 @@ function AccountMappingTable() {
                     <Switch
                       checked={!!m.confirmed_at}
                       onCheckedChange={() => toggleConfirmed(m)}
-                      disabled={setConfirmed.isPending}
+                      disabled={setConfirmed.isPending || !canWrite}
                     />
                     <span
                       className={
@@ -346,9 +355,11 @@ function AccountMappingTable() {
                       mapping={m}
                       categoryName={categoryById.get(m.category_id)?.name ?? "—"}
                     />
-                    <Button variant="ghost" size="sm" onClick={() => startEdit(m)}>
-                      {t("chartOfAccounts.edit")}
-                    </Button>
+                    {canWrite && (
+                      <Button variant="ghost" size="sm" onClick={() => startEdit(m)}>
+                        {t("chartOfAccounts.edit")}
+                      </Button>
+                    )}
                   </div>
                 </div>
               </div>

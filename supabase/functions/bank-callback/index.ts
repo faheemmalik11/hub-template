@@ -10,6 +10,7 @@
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { TABLE } from "../_shared/tables.ts";
+import { asIdentifier } from "../_shared/request-body.ts";
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -84,14 +85,21 @@ Deno.serve(async (req) => {
         run_id: crypto.randomUUID(),
         event: "callback_received",
         level: "info",
-        message: `bank-callback query: ${url.search || "(none)"}`,
-        counts: Object.fromEntries(url.searchParams.entries()),
+        message: `bank-callback query: ${url.search.slice(0, 500) || "(none)"}`,
+        counts: Object.fromEntries(
+          [...url.searchParams.entries()]
+            .slice(0, 20)
+            .map(([key, value]) => [key.slice(0, 50), value.slice(0, 200)]),
+        ),
       });
     } catch {
       /* diagnostics must never break the redirect */
     }
-    const accessId = url.searchParams.get("bankzugang") ?? url.searchParams.get("accessId");
-    const reentry = url.searchParams.get("baReentry");
+    const accessId = asIdentifier(
+      url.searchParams.get("bankzugang") ?? url.searchParams.get("accessId"),
+      200,
+    );
+    const reentry = asIdentifier(url.searchParams.get("baReentry"), 50);
     // Only FINISHED/ACCOUNT_CREATED mean success -- everything else is a documented
     // failure reason (USER_CANCELLED, INVALID_CREDENTIALS, INVALID_TAN, SESSION_TIMEOUT,
     // an unrecognized/missing value, ...), not just the literal "ERROR" this used to check.

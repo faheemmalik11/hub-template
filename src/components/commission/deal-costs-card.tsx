@@ -35,12 +35,14 @@ export function DealCostsCard({
   disabled,
   costsClosed,
   onJumpToField,
+  errors = {},
 }: {
   costs: CostForm[];
   onChange: (next: CostForm[]) => void;
   disabled: boolean;
   costsClosed?: boolean;
   onJumpToField?: (tab: string, id: string) => void;
+  errors?: Record<string, string>;
 }) {
   const { t } = useTranslation();
   const setCost = (index: number, patch: Partial<CostForm>) =>
@@ -106,20 +108,24 @@ export function DealCostsCard({
             <Input
               className="min-w-40 flex-1"
               value={cost.description}
+              maxLength={500}
               onChange={(event) => setCost(index, { description: event.target.value })}
               placeholder={t("commissionDeals.costs.description")}
               aria-label={t("commissionDeals.costs.description")}
+              aria-invalid={Boolean(errors[`costs.${index}.description`])}
               disabled={disabled}
             />
             <Input
               className="w-28"
               inputMode="decimal"
+              maxLength={14}
               value={cost.amount}
               onChange={(event) =>
                 setCost(index, { amount: sanitizeAmountInput(event.target.value) })
               }
               placeholder={t("commissionDeals.costs.amount")}
               aria-label={t("commissionDeals.costs.amount")}
+              aria-invalid={Boolean(errors[`costs.${index}.amount`])}
               disabled={disabled}
             />
             <DatePicker

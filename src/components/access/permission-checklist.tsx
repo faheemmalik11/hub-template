@@ -1,7 +1,5 @@
 import { useMemo } from "react";
 
-import { HintTooltip } from "@/kit/components/data-table";
-
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import type { AccessPermission, AccessToggle } from "./types";
@@ -18,6 +16,9 @@ import type { AccessPermission, AccessToggle } from "./types";
 export function PermissionChecklist({
   permissions,
   held,
+  partialKeys,
+  partialNotes,
+  partialHint,
   onToggle,
   disabled = false,
   readOnlyNote,
@@ -29,6 +30,9 @@ export function PermissionChecklist({
   permissions: AccessPermission[];
   /** Keys currently in force for this subject. */
   held: string[];
+  partialKeys?: string[];
+  partialNotes?: Record<string, string>;
+  partialHint?: string;
   onToggle: AccessToggle;
   /** Locks every box — used for a subject whose access is not editable (e.g. an owner account). */
   disabled?: boolean;
@@ -52,6 +56,8 @@ export function PermissionChecklist({
   const heldSet = useMemo(() => new Set(held), [held]);
   const lockedKeySet = useMemo(() => new Set(lockedKeys ?? []), [lockedKeys]);
 
+  const partialSet = new Set(partialKeys ?? []);
+
   if (groups.length === 0) return null;
 
   return (
@@ -60,35 +66,44 @@ export function PermissionChecklist({
       {!disabled && lockedNote && lockedKeySet.size > 0 && (
         <p className="text-sm text-muted-foreground">{lockedNote}</p>
       )}
+      {partialSet.size > 0 && partialHint && (
+        <p className="text-sm text-muted-foreground">{partialHint}</p>
+      )}
       {groups.map(([category, entries]) => (
         <div key={category}>
-          <div className="text-sm font-semibold text-foreground">{categoryLabel(category)}</div>
-          <div className="mt-1.5 grid gap-x-3 gap-y-0.5 sm:grid-cols-2">
+          {groups.length > 1 && (
+            <div className="text-sm font-semibold text-foreground">{categoryLabel(category)}</div>
+          )}
+          <div className="mt-1.5 grid gap-y-0.5">
             {entries.map((p) => {
               const locked = disabled || lockedKeySet.has(p.key);
               return (
                 <label
                   key={p.key}
                   className={cn(
-                    "flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm",
+                    "flex items-start gap-2.5 rounded-md px-2 py-1.5 text-sm",
                     locked ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/50",
                   )}
                 >
                   <Checkbox
-                    checked={heldSet.has(p.key)}
+                    checked={partialSet.has(p.key) ? "indeterminate" : heldSet.has(p.key)}
                     disabled={locked}
                     onCheckedChange={(checked) => onToggle(p.key, checked === true)}
                     aria-label={p.label}
                   />
-                  {/* Label only. The description is a two-line block per row, and at seventeen rows
-                    it turned a checklist into a wall of prose — the labels are written to stand on
-                    their own. Still one hover away, and still rendered in full by PermissionMatrix,
-                    which has the room for it. */}
-                  <HintTooltip onlyWhenClipped={false} label={p.description ?? undefined}>
-                    <span className="min-w-0 text-sm font-medium leading-snug text-foreground">
-                      {p.label}
-                    </span>
-                  </HintTooltip>
+                  <span className="min-w-0 text-sm font-medium leading-snug text-foreground">
+                    {p.label}
+                    {p.description && (
+                      <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
+                        {p.description}
+                      </span>
+                    )}
+                    {partialSet.has(p.key) && partialNotes?.[p.key] && (
+                      <span className="mt-0.5 block text-xs font-normal text-foreground">
+                        {partialNotes[p.key]}
+                      </span>
+                    )}
+                  </span>
                 </label>
               );
             })}

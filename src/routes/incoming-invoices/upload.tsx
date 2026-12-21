@@ -249,7 +249,9 @@ function UploadPage() {
           <Button variant="outline" onClick={() => inputRef.current?.click()}>
             {t("upload.chooseFiles")}
           </Button>
-          {hasVoiceDictation && <DictateDocumentButton onCreated={() => navigate({ to: "/incoming-invoices" })} />}
+          {hasVoiceDictation && (
+            <DictateDocumentButton onCreated={() => navigate({ to: "/incoming-invoices" })} />
+          )}
         </div>
         <input
           ref={inputRef}

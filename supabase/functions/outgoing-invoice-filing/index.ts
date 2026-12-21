@@ -1,5 +1,6 @@
 import { serviceClient } from "../_shared/supabase.ts";
 import { corsHeaders, jsonResponse } from "../_shared/cors.ts";
+import { asUuid, readJsonObject } from "../_shared/request-body.ts";
 import { callerEmailFromAuthHeader, isServiceRoleRequest } from "../_shared/payment-auth.ts";
 import { requirePermission } from "../_shared/permission.ts";
 import { TABLE } from "../_shared/tables.ts";
@@ -183,11 +184,12 @@ Deno.serve(async (req) => {
       await requirePermission(db, callerEmailFromAuthHeader(req), PERMISSION);
     }
 
-    const body = await req.json().catch(() => ({}));
-    outgoingInvoiceId = (body.outgoing_invoice_id as string | undefined) ?? "unknown";
-    if (outgoingInvoiceId === "unknown") {
-      return jsonResponse({ error: "outgoing_invoice_id is required" }, 400);
+    const body = await readJsonObject(req);
+    const validInvoiceId = asUuid(body.outgoing_invoice_id);
+    if (!validInvoiceId) {
+      return jsonResponse({ error: "outgoing_invoice_id must be a valid id" }, 400);
     }
+    outgoingInvoiceId = validInvoiceId;
 
     const invoice = await loadInvoice(db, outgoingInvoiceId);
     if (!invoice) return jsonResponse({ error: "outgoing invoice not found" }, 404);

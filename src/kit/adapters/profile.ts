@@ -1,5 +1,4 @@
 import type { QueryResult } from "../lib/query-result";
-import type { AccessPermission } from "../components/access/types";
 
 /** The signed-in person, as the profile page needs them. */
 export interface ProfileUser {
@@ -14,10 +13,17 @@ export interface ProfileUser {
   pictureUrl: string | null;
 }
 
+export interface AccessRow {
+  key: string;
+  label: string;
+  description?: string;
+}
+
+export class WrongPasswordError extends Error {}
+
 export interface ProfileAdapter {
   useProfile(): QueryResult<ProfileUser>;
-  /** Every grantable permission, so the page can show what is held and what is not. */
-  usePermissionCatalogue(): QueryResult<AccessPermission[]>;
+  useAccessRows(held: string[]): QueryResult<AccessRow[]>;
   updateName(input: { name: string }): Promise<void>;
   /** Left out when a project keeps the sign-in email in an administrator's hands. */
   updateEmail?(input: { email: string }): Promise<void>;
@@ -28,6 +34,9 @@ export interface ProfileAdapter {
   removePicture(): Promise<void>;
   /** Shortest password the project accepts. */
   passwordMinLength: number;
+  /** Longest password the project accepts. */
+  passwordMaxLength?: number;
+  nameMaxLength: number;
   /** Largest picture the project accepts, in bytes. */
   maxPictureSizeBytes: number;
   /** Image types the project accepts, e.g. ["image/png", "image/jpeg"]. */
