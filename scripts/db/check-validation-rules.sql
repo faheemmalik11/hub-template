@@ -75,6 +75,15 @@ select pg_temp.expect_refused('typed bic with a wrong shape', $q$insert into pub
 select pg_temp.expect_accepted('typed bic is normalised', $q$insert into public.supplier_bank_accounts (supplier_id, iban, bic, source, is_payable) values ((select id from public.suppliers limit 1), 'GB82WEST12345698765432', 'cobadeffxxx', 'human', true)$q$);
 select pg_temp.expect_value('typed bic stored upper case', $q$select bic from public.supplier_bank_accounts where iban = 'GB82WEST12345698765432' and source = 'human'$q$, 'COBADEFFXXX');
 
+select pg_temp.expect_refused('deal note over 2000', $q$update public.deals set note = repeat('x', 2001) where id = (select id from public.deals limit 1)$q$);
+select pg_temp.expect_accepted('deal note padding is trimmed', $q$update public.deals set note = '  kept  ' where id = (select id from public.deals limit 1)$q$);
+select pg_temp.expect_value('deal note trimmed value', $q$select note from public.deals where note = 'kept'$q$, 'kept');
+select pg_temp.expect_refused('deal property label over 300', $q$update public.deals set property_label = repeat('x', 301) where id = (select id from public.deals limit 1)$q$);
+select pg_temp.expect_refused('customer email over 254', $q$update public.customers set email = repeat('a', 250) || '@b.de' where id = (select id from public.customers limit 1)$q$);
+select pg_temp.expect_refused('supplier email over 254', $q$update public.suppliers set email = repeat('a', 250) || '@b.de' where id = (select id from public.suppliers limit 1)$q$);
+select pg_temp.expect_refused('vat rate note over 2000', $q$update public.vat_rates set note = repeat('x', 2001) where ctid = (select ctid from public.vat_rates limit 1)$q$);
+select pg_temp.expect_refused('marketplace contact over 200', $q$update public.marketplace_platforms set collective_contact_name = repeat('x', 201) where id = (select id from public.marketplace_platforms limit 1)$q$);
+
 do $$
 declare
   failed text;
