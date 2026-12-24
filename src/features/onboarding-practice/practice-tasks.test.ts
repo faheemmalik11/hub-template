@@ -22,4 +22,22 @@ describe("buildPracticeTasks", () => {
     const tasks = buildPracticeTasks(t, can);
     assert.ok(!tasks.some((task) => task.id === "payment-file"));
   });
+
+  it("excludes the commission task when the commissions page is switched off", () => {
+    const can = (permission: string) => permission !== "page.commission_deals";
+    const tasks = buildPracticeTasks(t, can);
+    assert.equal(
+      tasks.some((task) => task.id === "commission-deal"),
+      false,
+    );
+  });
+
+  it("excludes the commission task for a role that cannot submit a deal", () => {
+    const can = (permission: string) => permission !== "deals.submit";
+    const tasks = buildPracticeTasks(t, can);
+    assert.equal(
+      tasks.some((task) => task.id === "commission-deal"),
+      false,
+    );
+  });
 });

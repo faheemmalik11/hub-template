@@ -1,3 +1,9 @@
+import { amountProblem, amountProblemMessageKey } from "@/lib/data/amount-problem";
+import {
+  currentNumberLocale,
+  formatDecimalInput,
+  parsePercentText,
+} from "@/lib/data/decimal-input";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import {
@@ -11,6 +17,7 @@ import {
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Label } from "@/components/ui/label";
@@ -112,6 +119,7 @@ type FieldError = Partial<
     | "customer"
     | "voucherNumber"
     | "voucherDate"
+    | "dueDate"
     | "amountNet"
     | "amountGross"
     | "vatRate",
@@ -178,7 +186,7 @@ function UploadPage() {
     setPhase("analyzing");
 
     extract.mutate(
-      { filename: picked.name, mime, fileBase64: base64 },
+      { filename: picked.name, mime, fileBase64: base64, language: currentNumberLocale() },
       {
         onSuccess: (result) => {
           if (!result.isOutgoingInvoice) {
@@ -196,9 +204,9 @@ function UploadPage() {
             voucherNumber: e.voucherNumber ?? "",
             voucherDate: e.voucherDate ?? "",
             dueDate: e.dueDate ?? "",
-            amountNet: e.amountNet != null ? String(e.amountNet).replace(".", ",") : "",
-            amountGross: e.amountGross != null ? String(e.amountGross).replace(".", ",") : "",
-            vatRate: e.vatRate != null ? String(e.vatRate) : "",
+            amountNet: formatDecimalInput(e.amountNet),
+            amountGross: formatDecimalInput(e.amountGross),
+            vatRate: formatDecimalInput(e.vatRate),
           });
           setError({});
           setPhase("preview");
@@ -237,7 +245,7 @@ function UploadPage() {
   // is not — parseDecimalInput only returns null for an empty string, so a non-empty unparsable
   // value surfaces as NaN and must block submit here, same as amountGross already does.
   const amountNetParsed = parseDecimalInput(form.amountNet);
-  const vatRateParsed = parseDecimalInput(form.vatRate);
+  const vatRateParsed = parsePercentText(form.vatRate);
   // Everything the save needs, as a message naming the fix, per field. One function so the fields,
   // the toast and the save all read from the same list instead of each keeping its own idea of
   // "complete".
@@ -255,6 +263,9 @@ function UploadPage() {
     if (form.voucherDate.trim() === "") {
       f.voucherDate = t("outgoingInvoices.upload.validation.date");
     }
+    if (form.dueDate && form.voucherDate && form.dueDate < form.voucherDate) {
+      f.dueDate = t("outgoingInvoices.upload.validation.dueBeforeInvoice");
+    }
     // Three separate messages, because "Bruttobetrag ungültig" on an empty field and on "12,3,4"
     // sends the reader looking for two very different things.
     if (amountGrossParsed == null) {
@@ -271,6 +282,14 @@ function UploadPage() {
     if (Number.isNaN(vatRateParsed ?? 0)) {
       f.vatRate = t("outgoingInvoices.upload.validation.number");
     }
+    const grossProblem = amountProblem("money", form.amountGross);
+    if (!f.amountGross && grossProblem) {
+      f.amountGross = t(amountProblemMessageKey("money", grossProblem));
+    }
+    const netProblem = amountProblem("money", form.amountNet);
+    if (!f.amountNet && netProblem) f.amountNet = t(amountProblemMessageKey("money", netProblem));
+    const vatProblem = amountProblem("percent", form.vatRate);
+    if (!f.vatRate && vatProblem) f.vatRate = t(amountProblemMessageKey("percent", vatProblem));
     return f;
   }
 
@@ -304,7 +323,7 @@ function UploadPage() {
         mime: file.mime,
       });
     } catch (e) {
-      toast.error(errorText(e));
+      toast.error(errorText(e), { duration: 10000 });
       setUploading(false);
       return;
     }
@@ -452,7 +471,9 @@ function UploadPage() {
           <p className="mt-3 text-sm font-medium text-foreground">
             {t("outgoingInvoices.upload.rejected.title")}
           </p>
-          {rejectReason && <p className="mt-1 text-sm text-muted-foreground">{rejectReason}</p>}
+          <p className="mt-1 text-sm text-muted-foreground">
+            {rejectReason ?? t("outgoingInvoices.upload.rejected.reasonFallback")}
+          </p>
           <Button variant="outline" className="mt-5" onClick={reset}>
             {t("outgoingInvoices.upload.rejected.differentFile")}
           </Button>
@@ -584,18 +605,29 @@ function UploadPage() {
             </div>
             <div className="space-y-1.5">
               <Label>{t("outgoingInvoices.upload.field.dueDate")}</Label>
-              <DatePicker value={form.dueDate} onChange={(v) => patchForm({ dueDate: v })} />
+              <DatePicker
+                value={form.dueDate}
+                min={form.voucherDate || undefined}
+                onChange={(v) => {
+                  patchForm({ dueDate: v });
+                  deleteError("dueDate");
+                }}
+                invalid={!!error.dueDate}
+              />
+              <FieldErrorText text={error.dueDate} />
             </div>
 
             <div className="space-y-1.5">
               <Label>{t("outgoingInvoices.upload.field.netAmount")}</Label>
-              <Input
+              <AmountInput
+                kind="money"
+                hideProblem
                 value={form.amountNet}
-                onChange={(e) => {
-                  patchForm({ amountNet: e.target.value });
+                onValueChange={(next) => {
+                  patchForm({ amountNet: next });
                   deleteError("amountNet");
                 }}
-                placeholder="0,00"
+                placeholder={t("amountField.placeholder")}
                 aria-invalid={!!error.amountNet}
                 className={cn(error.amountNet && "border-destructive")}
               />
@@ -605,13 +637,15 @@ function UploadPage() {
               <Label>
                 {t("outgoingInvoices.upload.field.grossAmount")} <RequiredStern />
               </Label>
-              <Input
+              <AmountInput
+                kind="money"
+                hideProblem
                 value={form.amountGross}
-                onChange={(e) => {
-                  patchForm({ amountGross: e.target.value });
+                onValueChange={(next) => {
+                  patchForm({ amountGross: next });
                   deleteError("amountGross");
                 }}
-                placeholder="0,00"
+                placeholder={t("amountField.placeholder")}
                 aria-invalid={!!error.amountGross}
                 className={cn(error.amountGross && "border-destructive")}
               />
@@ -619,10 +653,12 @@ function UploadPage() {
             </div>
             <div className="space-y-1.5">
               <Label>{t("outgoingInvoices.upload.field.vat")}</Label>
-              <Input
+              <AmountInput
+                kind="percent"
+                hideProblem
                 value={form.vatRate}
-                onChange={(e) => {
-                  patchForm({ vatRate: e.target.value });
+                onValueChange={(next) => {
+                  patchForm({ vatRate: next });
                   deleteError("vatRate");
                 }}
                 placeholder="19"

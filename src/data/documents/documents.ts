@@ -62,6 +62,7 @@ import type {
   DocumentHistory,
   DocumentLinkKind,
   LinkedDocument,
+  OpenItemBlocker,
   OpenItemRow,
 } from "@/lib/data/types";
 
@@ -97,7 +98,7 @@ function invalidateDocumentListQueries(qc: QueryClient) {
 
 /** What a company's and a supplier's invoice table render. */
 const DOCUMENT_ROW_COLUMNS =
-  "id,invoice_number,issuer,supplier_id,company_code,property_code,document_date,amount_gross,status,payment_method";
+  "id,invoice_number,issuer,supplier_id,company_code,property_code,business_line_id,document_date,amount_gross,status,payment_method";
 
 /** The property page additionally shows a VAT badge, which needs the rate and the tax lines. */
 const DOCUMENT_ROW_COLUMNS_VAT = `${DOCUMENT_ROW_COLUMNS},vat_rate,tax`;
@@ -342,38 +343,45 @@ export function useDocumentsForPropertyPages(
   });
 }
 
-/** The narrow, complete set a property's page-level figures are computed from. */
-export function usePropertyDocumentAggregate(
+export type PropertyDetailTotals = {
+  allTimeCount: number;
+  periodCount: number;
+  periodTotal: number;
+  periodCompanyMismatchCount: number;
+};
+
+export function usePropertyDetailTotals(
   propertyId: string | null,
   propertyCode: string,
-  /** See useBelegeFuerObjektSeiten. */
+  range: { fromDate?: string | null; toDate?: string | null },
+  assignedCompanyCodes: string[],
   ready = true,
 ) {
+  const fromDate = range.fromDate || null;
+  const toDate = range.toDate || null;
+  const codes = [...assignedCompanyCodes].sort();
   return useQuery({
-    queryKey: ["belege-objekt-aggregat", propertyId, propertyCode],
+    queryKey: ["belege-objekt-aggregat", propertyId, propertyCode, fromDate, toDate, codes],
     enabled: !!propertyCode && ready,
     staleTime: STALE,
-    queryFn: async (): Promise<DocumentAggregateRow[]> =>
-      fetchAllRows<DocumentAggregateRow>(
-        (from, to, withCount) =>
-          sb
-            .from(TABLE.documents)
-            .select(DOCUMENT_AGGREGATE_COLUMNS, withCount ? { count: "exact" } : undefined)
-            .is("deleted_at", null)
-            .is("archived_at", null)
-            .is("not_relevant_at", null)
-            .neq("status", "split")
-            .or(propertyDocumentFilter(propertyId, propertyCode))
-            // Same reason as the paged query: fetchAllRows issues parallel ranges, so without a
-            // unique tie-breaker rows can repeat and go missing across a page boundary.
-            .order("document_date", { ascending: false })
-            .order("id", { ascending: true })
-            .range(from, to) as unknown as Promise<{
-            data: DocumentAggregateRow[] | null;
-            error: unknown;
-            count?: number | null;
-          }>,
-      ),
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<PropertyDetailTotals> => {
+      const { data, error } = await sb.rpc("property_detail_totals", {
+        p_property_id: propertyId,
+        p_property_code: propertyCode,
+        p_from: fromDate,
+        p_to: toDate,
+        p_assigned_company_codes: codes,
+      });
+      if (error) throw error;
+      const row = ((data ?? []) as Record<string, number | string | null>[])[0] ?? {};
+      return {
+        allTimeCount: Number(row.all_time_count ?? 0),
+        periodCount: Number(row.period_count ?? 0),
+        periodTotal: Number(row.period_total ?? 0),
+        periodCompanyMismatchCount: Number(row.period_company_mismatch_count ?? 0),
+      };
+    },
   });
 }
 
@@ -514,6 +522,153 @@ export function useOpenDocuments() {
           .order("created_at", { ascending: false })
           .range(from, to),
       ),
+  });
+}
+
+export type OpenInvoiceListSort = "counterparty" | "amount" | "received" | "invoiceDate" | "due";
+
+export interface OpenInvoiceListFilter {
+  companyId?: string;
+  withoutCompany?: boolean;
+  type?: "incoming" | "outgoing";
+  due?: string;
+  fromDate?: string;
+  toDate?: string;
+  search?: string;
+  closingDiscount?: boolean;
+  blocked?: boolean;
+  sort: OpenInvoiceListSort;
+  dir: "asc" | "desc";
+  page: number;
+  pageSize: number;
+}
+
+export interface OpenInvoiceListRow {
+  type: "incoming" | "outgoing";
+  id: string;
+  companyId: string | null;
+  supplierId: string | null;
+  counterparty: string;
+  nr: string | null;
+  amount: number | null;
+  matched: number;
+  datum: string | null;
+  invoiceDate: string | null;
+  due: string | null;
+  blocker: OpenItemBlocker | null;
+  earlyPaymentDeadline: string | null;
+  earlyPaymentDiscountPercent: number | null;
+  earlyPaymentDiscountAmount: number | null;
+}
+
+interface OpenInvoicePageRecord {
+  row_type: "incoming" | "outgoing";
+  id: string;
+  company_id: string | null;
+  supplier_id: string | null;
+  counterparty: string;
+  invoice_number: string | null;
+  amount_gross: number | string | null;
+  matched: number | string;
+  created_at: string | null;
+  invoice_date: string | null;
+  due_date: string | null;
+  blocker: OpenItemBlocker | null;
+  early_payment_deadline: string | null;
+  early_payment_discount_percent: number | string | null;
+  early_payment_discount_amount: number | string | null;
+  total_count: number | string;
+}
+
+const numberOrNull = (value: number | string | null) => (value == null ? null : Number(value));
+
+export function useOpenInvoicePage(filter: OpenInvoiceListFilter, opts?: { enabled?: boolean }) {
+  const today = todayLocal();
+  const search = (filter.search ?? "").trim();
+  return useQuery({
+    queryKey: ["open_items", "invoice_page", { ...filter, search, today }],
+    staleTime: STALE,
+    enabled: opts?.enabled ?? true,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<{ rows: OpenInvoiceListRow[]; total: number }> => {
+      const { data, error } = await sb.rpc("open_invoice_page", {
+        p_company: filter.companyId ?? null,
+        p_without_company: filter.withoutCompany ?? false,
+        p_type: filter.type ?? "all",
+        p_due: filter.due ?? "all",
+        p_from: filter.fromDate ?? null,
+        p_to: filter.toDate ?? null,
+        p_search: search,
+        p_closing_discount: filter.closingDiscount ?? false,
+        p_blocked: filter.blocked ?? false,
+        p_sort: filter.sort,
+        p_dir: filter.dir,
+        p_limit: filter.pageSize,
+        p_offset: (filter.page - 1) * filter.pageSize,
+        p_today: today,
+      });
+      if (error) throw error;
+      const records = (data ?? []) as OpenInvoicePageRecord[];
+      return {
+        total: Number(records[0]?.total_count ?? 0),
+        rows: records.map((r) => ({
+          type: r.row_type,
+          id: r.id,
+          companyId: r.company_id,
+          supplierId: r.supplier_id,
+          counterparty: r.counterparty,
+          nr: r.invoice_number,
+          amount: numberOrNull(r.amount_gross),
+          matched: Number(r.matched),
+          datum: r.created_at,
+          invoiceDate: r.invoice_date,
+          due: r.due_date,
+          blocker: r.blocker,
+          earlyPaymentDeadline: r.early_payment_deadline,
+          earlyPaymentDiscountPercent: numberOrNull(r.early_payment_discount_percent),
+          earlyPaymentDiscountAmount: numberOrNull(r.early_payment_discount_amount),
+        })),
+      };
+    },
+  });
+}
+
+export function useOpenInvoiceBlockedCount() {
+  return useQuery({
+    queryKey: ["open_items", "blocked_count"],
+    staleTime: STALE,
+    queryFn: async (): Promise<number> => {
+      const { data, error } = await sb.rpc("open_invoice_blocked_count");
+      if (error) throw error;
+      return Number(data ?? 0);
+    },
+  });
+}
+
+export function useConfirmedAllocationsForTransactions(ids: string[]) {
+  const key = [...ids].sort().join(",");
+  return useQuery({
+    queryKey: ["open_items", "transaction_allocations", key],
+    staleTime: STALE,
+    enabled: ids.length > 0,
+    queryFn: async (): Promise<Map<string, { incoming: number; outgoing: number }>> => {
+      const { data, error } = await sb.rpc("confirmed_allocations_for_transactions", {
+        p_ids: ids,
+      });
+      if (error) throw error;
+      return new Map(
+        (
+          (data ?? []) as {
+            transaction_id: string;
+            incoming_allocated: number | string;
+            outgoing_allocated: number | string;
+          }[]
+        ).map((r) => [
+          r.transaction_id,
+          { incoming: Number(r.incoming_allocated), outgoing: Number(r.outgoing_allocated) },
+        ]),
+      );
+    },
   });
 }
 
@@ -761,6 +916,7 @@ const DOCUMENTS_LIST_COLUMNS = [
   "issuer_sort",
   "supplier_id",
   "company_code",
+  "business_line_id",
   // Both halves of the cost centre the list shows under the company: the property/company pairing
   // carries the number, Gemeinkosten resolves to the company's own. Neither is stored on the row.
   "property_code",
@@ -899,6 +1055,7 @@ function applyDocumentsFilter(query: any, f: DocumentsFilter) {
   }
   if (f.lexofficeError) query = query.not("lexoffice_sync_error", "is", null);
   if (f.catchallOnly) query = query.eq("cost_category_source", "catchall");
+  if (f.businessLineId) query = query.eq("business_line_id", f.businessLineId);
   // Only ever meaningful alongside private_hold rows: RLS already keeps every other row's
   // private_owner_user_id out of reach, so this cannot be used to probe who owns what.
   if (f.privateOwner === PRIVATE_OWNER_UNASSIGNED) {
@@ -1162,6 +1319,7 @@ export function useDocumentsKpis(filter: Omit<DocumentsFilter, "status">) {
             : filter.paymentType === "transfer"
               ? false
               : null,
+        ...(filter.businessLineId ? { p_business_line_id: filter.businessLineId } : {}),
       };
       const { data, error } = await sb.rpc("invoices_kpis", { ...args, ...lateFilters });
       if (!error) return { ...readKpiRow(data), partial: false };

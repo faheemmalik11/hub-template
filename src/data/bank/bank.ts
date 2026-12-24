@@ -110,6 +110,7 @@ export function useBankConnections() {
         .select(
           `*, connected_by_user:${TABLE.appUsers}!bank_connections_connected_by_fkey(name, email)`,
         )
+        .is("deleted_at", null)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return (data ?? []) as unknown as BankConnection[];

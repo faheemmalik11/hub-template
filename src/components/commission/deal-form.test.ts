@@ -64,6 +64,29 @@ const form: DealForm = {
 };
 
 describe("deal form", () => {
+  test("a rate and a share with three decimals stay percentages", () => {
+    const threeDecimals: DealForm = {
+      ...form,
+      vatRate: "19.000",
+      buyer: {
+        ...form.buyer,
+        rate: "3.571",
+        parties: [
+          { customerId: "b1", share: "33.333", discount: "", discountReason: "" },
+          { customerId: "b2", share: "66.667", discount: "", discountReason: "" },
+        ],
+      },
+    };
+    const saved = saveInputOf(threeDecimals);
+    assert.equal(saved.deal.vat_rate, 19);
+    const buyer = saved.sides.find((side) => side.side === "buyer");
+    assert.equal(buyer?.fee_net_rate, 3.571);
+    assert.deepEqual(
+      buyer?.parties.map((party) => party.share_percent),
+      [33.333, 66.667],
+    );
+  });
+
   test("calculates the same invoices as the issued ones", () => {
     const result = calculateDealForm(form);
     assert.equal(result.ok, true);

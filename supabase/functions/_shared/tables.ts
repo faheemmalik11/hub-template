@@ -27,6 +27,8 @@ export const TABLE = {
   filingFailures: "filing_failures",
   invoiceKindLabels: "invoice_kind_labels",
   invoiceSettings: "invoice_settings",
+  lexofficeCompanySettings: "lexoffice_company_settings",
+  lexofficeSyncLog: "lexoffice_sync_log",
   lexwareOrganization: "lexware_organization",
   lexwareWebhookEvents: "lexware_webhook_events",
   marketplacePlatforms: "marketplace_platforms",

@@ -1,5 +1,7 @@
 import { z } from "zod";
-import { parseDecimal, type DealForm, type SideForm } from "@/components/commission/deal-form";
+import type { DealForm, SideForm } from "@/components/commission/deal-form";
+import { parseAmountText, type AmountKind } from "@/lib/data/amount-problem";
+import { hasAtMostDecimals } from "@/lib/data/decimal-input";
 
 type Translate = (key: string) => string;
 
@@ -11,13 +13,6 @@ export const DEAL_NOTE_MAX_LENGTH = 2000;
 export const DEAL_DISCOUNT_REASON_MAX_LENGTH = 500;
 export const DEAL_COST_DESCRIPTION_MAX_LENGTH = 200;
 
-function decimalPlaces(value: number): number {
-  const fixed = value.toString();
-  if (fixed.includes("e")) return 99;
-  const dot = fixed.indexOf(".");
-  return dot === -1 ? 0 : fixed.length - dot - 1;
-}
-
 export function isRealDate(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   if (!match) return false;
@@ -28,6 +23,7 @@ export function isRealDate(value: string): boolean {
 }
 
 interface NumberRule {
+  kind: AmountKind;
   min: number;
   minIsAllowed: boolean;
   max: number;
@@ -38,13 +34,14 @@ interface NumberRule {
 const optionalNumber = (rule: NumberRule) =>
   z.string().superRefine((raw, ctx) => {
     if (raw.trim() === "") return;
-    const value = parseDecimal(raw);
-    if (value === null) return ctx.addIssue({ code: "custom", message: rule.messages.notANumber });
+    const value = parseAmountText(rule.kind, raw.replace(/\s|€|%/g, ""));
+    if (value === null || Number.isNaN(value))
+      return ctx.addIssue({ code: "custom", message: rule.messages.notANumber });
     const belowMin = rule.minIsAllowed ? value < rule.min : value <= rule.min;
     if (belowMin || value > rule.max) {
       return ctx.addIssue({ code: "custom", message: rule.messages.range });
     }
-    if (decimalPlaces(value) > rule.maxDecimals) {
+    if (!hasAtMostDecimals(value, rule.maxDecimals)) {
       ctx.addIssue({ code: "custom", message: rule.messages.decimals });
     }
   });
@@ -58,6 +55,7 @@ export function dealFormSchema(t: Translate) {
   const v = (key: string) => t(`commissionDeals.validation.${key}`);
   const money = (rangeKey: string, minIsAllowed = false) =>
     optionalNumber({
+      kind: "money",
       min: 0,
       minIsAllowed,
       max: MAX_AMOUNT,
@@ -66,6 +64,7 @@ export function dealFormSchema(t: Translate) {
     });
   const percent = (rangeKey: string, max: number) =>
     optionalNumber({
+      kind: "percent",
       min: 0,
       minIsAllowed: rangeKey === "vatRange",
       max,

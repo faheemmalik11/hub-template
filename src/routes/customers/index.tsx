@@ -27,7 +27,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useCreateCustomer, useCustomers, useCompanies, useCustomerInvoiceTotals } from "@/data";
+import {
+  useCreateCustomer,
+  useCompanies,
+  useCustomerListFacets,
+  useCustomerPage,
+  type CustomerListSort,
+} from "@/data";
 import { errorText, formatEUR } from "@/lib/data/format";
 import { ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { EditCustomerButton } from "@/components/customers/edit-customer-dialog";
@@ -39,7 +45,6 @@ import { FilterPopover } from "@/components/data-table/filter-popover";
 import { SortableColumnHeader } from "@/components/data-table/sortable-column-header";
 import { ListToolbar } from "@/components/records/list-toolbar";
 import { TablePagination } from "@/components/data-table/table-pagination";
-import { useTableView } from "@/lib/use-table-view";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useTranslation } from "@/lib/i18n";
 import { PERMISSIONS } from "@/config/permissions";
@@ -67,8 +72,6 @@ function CustomersPage() {
   const [onlyWithoutEmail, setOnlyWithoutEmail] = useState(false);
 
   const debouncedSearch = useDebouncedValue(search, 300);
-  const customersQ = useCustomers();
-  const totalsQ = useCustomerInvoiceTotals();
   const companiesQ = useCompanies();
   const companyById = useMemo(
     () => new Map((companiesQ.data ?? []).map((g) => [g.id, g])),
@@ -79,48 +82,73 @@ function CustomersPage() {
     [companiesQ.data],
   );
   const selectedCompanyId = company === ALL ? undefined : companyIdByCode.get(company);
-  const searchedQ = useCustomers({ companyId: selectedCompanyId, search: debouncedSearch });
-
-  // Totals arrive pre-aggregated from Postgres (view v_customer_invoice_totals) instead of being
-  // grouped in the browser out of every outgoing invoice. The view applies this screen's own two
-  // rules -- cancellations and drafts are not revenue, overdue means open and past due -- so they
-  // are no longer re-derived here. `summenBereit` still gates the numbers: this query is separate
-  // from the customer list the skeleton waits on, and a fabricated 0,00 EUR reads as settled fact.
-  const totalsReady = totalsQ.data !== undefined;
-  const totals =
-    totalsQ.data ?? new Map<string, { total: number; count: number; overdue: number }>();
-
-  const filtered = useMemo(() => {
-    return (searchedQ.data ?? []).filter((k) => {
-      if (onlyWithoutEmail && k.email?.trim()) return false;
-      // Overdue is a fact about the customer's invoices, so it comes from the totals view rather
-      // than from the customer row. Until that query settles nothing is known to be overdue, and
-      // filtering on an empty map would empty the list instead of narrowing it.
-      if (onlyOverdue && (totals.get(k.id)?.overdue ?? 0) === 0) return false;
-      return true;
-    });
-  }, [searchedQ.data, onlyWithoutEmail, onlyOverdue, totals]);
-
-  const view = useTableView(filtered, {
-    initialSort: "name",
-    initialDir: "asc",
-    resetKey: `${search}|${company}|${onlyOverdue}|${onlyWithoutEmail}`,
-    sortValue: (k, key) => {
-      const s = totals.get(k.id) ?? { total: 0, count: 0, overdue: 0 };
-      switch (key) {
-        case "gesellschaft":
-          return companyById.get(k.company_id)?.code ?? "";
-        case "summe":
-          return s.total;
-        case "anzahl":
-          return s.count;
-        case "ueberfaellig":
-          return s.overdue;
-        default:
-          return k.name ?? "";
-      }
-    },
+  const [sort, setSortState] = useState<CustomerListSort>("name");
+  const [dir, setDirState] = useState<"asc" | "desc">("asc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const filterKey = `${debouncedSearch}|${company}|${onlyOverdue}|${onlyWithoutEmail}`;
+  const [seenFilterKey, setSeenFilterKey] = useState(filterKey);
+  if (filterKey !== seenFilterKey) {
+    setSeenFilterKey(filterKey);
+    setPage(1);
+  }
+  const searchedQ = useCustomerPage({
+    companyId: selectedCompanyId,
+    search: debouncedSearch,
+    onlyOverdue,
+    withoutEmail: onlyWithoutEmail,
+    sort,
+    dir,
+    page,
+    pageSize,
   });
+  const facetsQ = useCustomerListFacets();
+  const pageRows = useMemo(() => searchedQ.data?.rows ?? [], [searchedQ.data]);
+  const totals = useMemo(
+    () =>
+      new Map(
+        pageRows.map((row) => [
+          row.customer.id,
+          { total: row.invoiceTotal, count: row.invoiceCount, overdue: row.overdueCount },
+        ]),
+      ),
+    [pageRows],
+  );
+  const totalsReady = true;
+  const total = searchedQ.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const view = {
+    sort,
+    dir,
+    setSort: (key: string) => {
+      setSortState(key as CustomerListSort);
+      setPage(1);
+    },
+    setDir: (next: "asc" | "desc") => {
+      setDirState(next);
+      setPage(1);
+    },
+    toggleSort: (key: string) => {
+      if (key === sort) setDirState(dir === "asc" ? "desc" : "asc");
+      else {
+        setSortState(key as CustomerListSort);
+        setDirState("asc");
+      }
+      setPage(1);
+    },
+    pageRows: pageRows.map((row) => row.customer),
+    page,
+    setPage,
+    pageSize,
+    setPageSize: (size: number) => {
+      setPageSize(size);
+      setPage(1);
+    },
+    total,
+    totalPages,
+    from: total === 0 ? 0 : (page - 1) * pageSize + 1,
+    to: Math.min(page * pageSize, total),
+  };
 
   const sortColumns = [
     { value: "name", label: t("customers.list.col.name") },
@@ -130,25 +158,9 @@ function CustomersPage() {
     { value: "ueberfaellig", label: t("customers.list.col.overdue") },
   ];
 
-  // Every company that actually has a customer, so the filter offers the ones that can return a
-  // row rather than the whole company list.
-  const companyOptions = useMemo(() => {
-    const codes = new Set<string>();
-    for (const k of customersQ.data ?? []) {
-      const code = companyById.get(k.company_id)?.code;
-      if (code) codes.add(code);
-    }
-    return [...codes].sort((a, b) => a.localeCompare(b));
-  }, [customersQ.data, companyById]);
-
-  const overdueTotal = useMemo(
-    () => (customersQ.data ?? []).filter((k) => (totals.get(k.id)?.overdue ?? 0) > 0).length,
-    [customersQ.data, totals],
-  );
-  const withoutEmailTotal = useMemo(
-    () => (customersQ.data ?? []).filter((k) => !k.email?.trim()).length,
-    [customersQ.data],
-  );
+  const companyOptions = facetsQ.data?.companyCodes ?? [];
+  const overdueTotal = facetsQ.data?.overdueCustomers ?? 0;
+  const withoutEmailTotal = facetsQ.data?.customersWithoutEmail ?? 0;
 
   // -----------------------------------------------------------------------------------------
   // Filters, declared as data. FilterPopover itself knows nothing about customers, and the chips

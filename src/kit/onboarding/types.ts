@@ -40,6 +40,7 @@ export interface OnboardingStep {
   placement?: "top" | "bottom" | "left" | "right";
   irreversible?: boolean;
   requiresNextClick?: boolean;
+  reloadResumesAtStepId?: string;
   role?: string;
   sampleFileUrl?: string;
   sampleFileName?: string;

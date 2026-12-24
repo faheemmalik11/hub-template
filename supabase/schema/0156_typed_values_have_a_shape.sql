@@ -49,7 +49,7 @@ create trigger supplier_bank_accounts_normalise_iban
 alter table public.supplier_bank_accounts drop constraint if exists supplier_bank_accounts_typed_iban_is_valid;
 alter table public.supplier_bank_accounts
     add constraint supplier_bank_accounts_typed_iban_is_valid
-    check (source <> 'human' or public.iban_is_valid(iban));
+    check (deleted_at is not null or source <> 'human' or public.iban_is_valid(iban));
 
 alter table public.supplier_bank_accounts drop constraint if exists supplier_bank_accounts_typed_bic_has_a_shape;
 alter table public.supplier_bank_accounts

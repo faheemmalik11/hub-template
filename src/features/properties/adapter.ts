@@ -41,7 +41,7 @@ export {
   useDocumentsForPropertyPages,
   useCreateProperty,
   useSuppliers,
-  usePropertyDocumentAggregate,
+  usePropertyDetailTotals,
   usePropertyDocumentTotals,
   useProperties,
   useUnarchiveProperty,
@@ -136,10 +136,7 @@ export {
 // keeps it from ever mattering.
 // ---------------------------------------------------------------------------
 
-/** Always false: without `reviewed_at` there is no review date to have gone stale. */
-export function needsMasterDataReview(_reviewedAt: string | null | undefined): boolean {
-  return false;
-}
+export { needsMasterDataReview } from "@/lib/data/property-review";
 
 // ---------------------------------------------------------------------------
 // The relation both screens are really about: which companies a property belongs to.

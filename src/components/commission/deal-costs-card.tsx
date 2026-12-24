@@ -3,6 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -18,16 +19,6 @@ import { useTranslation } from "@/lib/i18n";
 import { parseDecimal, type CostForm } from "./deal-form";
 
 const EMPTY_COST: CostForm = { kind: "city_fee", description: "", amount: "", incurredOn: "" };
-
-function sanitizeAmountInput(raw: string): string {
-  const digitsAndSeparators = raw.replace(/[^0-9.,]/g, "");
-  const separatorIndex = digitsAndSeparators.search(/[.,]/);
-  if (separatorIndex === -1) return digitsAndSeparators;
-  return (
-    digitsAndSeparators.slice(0, separatorIndex + 1) +
-    digitsAndSeparators.slice(separatorIndex + 1).replace(/[.,]/g, "")
-  );
-}
 
 export function DealCostsCard({
   costs,
@@ -115,14 +106,12 @@ export function DealCostsCard({
               aria-invalid={Boolean(errors[`costs.${index}.description`])}
               disabled={disabled}
             />
-            <Input
+            <AmountInput
               className="w-28"
-              inputMode="decimal"
               maxLength={14}
+              limits={{ min: 0.01 }}
               value={cost.amount}
-              onChange={(event) =>
-                setCost(index, { amount: sanitizeAmountInput(event.target.value) })
-              }
+              onValueChange={(value) => setCost(index, { amount: value })}
               placeholder={t("commissionDeals.costs.amount")}
               aria-label={t("commissionDeals.costs.amount")}
               aria-invalid={Boolean(errors[`costs.${index}.amount`])}

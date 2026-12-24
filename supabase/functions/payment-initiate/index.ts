@@ -166,6 +166,9 @@ Deno.serve(async (req) => {
     // Whole cents: a float that reached here as 269.51000000000005 must not be what BANKSapi is
     // asked to move, nor what payment_orders records as having been moved.
     const amountToPay = Math.round((requestedAmount ?? invoice.amount_gross) * 100) / 100;
+    if (amountToPay < 0.01) {
+      return jsonResponse({ error: "amount must be at least 0.01" }, 400);
+    }
 
     const { data: supplier, error: supplierError } = await db
       .from(TABLE.suppliers)

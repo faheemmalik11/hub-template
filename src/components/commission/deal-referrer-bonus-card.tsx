@@ -1,8 +1,11 @@
+import { amountProblem, parseAmountText, PAYOUT_AMOUNT_LIMITS } from "@/lib/data/amount-problem";
+import { formatDecimalInput } from "@/lib/data/decimal-input";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { UnsavedDealChangesNote } from "./unsaved-deal-changes-note";
@@ -23,16 +26,6 @@ import type { BonusSettings, Deal, DealStage } from "@/data";
 import { errorText, formatEUR } from "@/lib/data/format";
 import type { OutgoingInvoice } from "@/lib/data/types";
 import { useTranslation } from "@/lib/i18n";
-
-function sanitizeAmountInput(raw: string): string {
-  const digitsAndSeparators = raw.replace(/[^0-9.,]/g, "");
-  const separatorIndex = digitsAndSeparators.search(/[.,]/);
-  if (separatorIndex === -1) return digitsAndSeparators;
-  return (
-    digitsAndSeparators.slice(0, separatorIndex + 1) +
-    digitsAndSeparators.slice(separatorIndex + 1).replace(/[.,]/g, "")
-  );
-}
 
 function tierAmountOf(settings: BonusSettings, tier: number): number {
   if (tier <= 1) return settings.referrer_tier1_amount;
@@ -78,7 +71,7 @@ export function DealReferrerBonusCard({
   const invoicesQ = useOutgoingInvoices({ dealId: deal.id });
   const createCreditNote = useCreateReferrerCreditNote(deal.id);
 
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [cancelling, setCancelling] = useState(false);
 
@@ -103,8 +96,18 @@ export function DealReferrerBonusCard({
       : null;
 
   const create = () => {
-    const parsedAmount = Number((amount || String(suggestedAmount)).replace(",", "."));
-    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0 || !earnedOn || tier === undefined)
+    const amountText = amount ?? formatDecimalInput(suggestedAmount, 2);
+    if (!amountText.trim()) {
+      toast.error(t("amountField.problem.required"));
+      return;
+    }
+    const parsedAmount = parseAmountText("money", amountText) ?? Number.NaN;
+    if (
+      !Number.isFinite(parsedAmount) ||
+      amountProblem("money", amountText, PAYOUT_AMOUNT_LIMITS) ||
+      !earnedOn ||
+      tier === undefined
+    )
       return;
     suggest.mutate(
       { referrerCustomerId, tier, amount: parsedAmount, earnedOn },
@@ -140,11 +143,11 @@ export function DealReferrerBonusCard({
                 })}
               </p>
               <div className="flex flex-wrap gap-2">
-                <Input
+                <AmountInput
                   className="w-32"
-                  inputMode="decimal"
-                  value={amount || String(suggestedAmount)}
-                  onChange={(event) => setAmount(sanitizeAmountInput(event.target.value))}
+                  limits={PAYOUT_AMOUNT_LIMITS}
+                  value={amount ?? formatDecimalInput(suggestedAmount, 2)}
+                  onValueChange={setAmount}
                   placeholder={t("commissionDeals.referrerBonus.amount")}
                   aria-label={t("commissionDeals.referrerBonus.amount")}
                 />

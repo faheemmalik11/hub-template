@@ -99,11 +99,24 @@ function text(value: string | null | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
-function amount(field: LabelledValue<number | string>): number | null {
+const COLUMN_LIMIT = {
+  price: { upperLimit: 1e12, scale: 2 },
+  area: { upperLimit: 1e8, scale: 2 },
+  plotArea: { upperLimit: 1e10, scale: 2 },
+  roomCount: { upperLimit: 1e4, scale: 1 },
+};
+
+function amount(
+  field: LabelledValue<number | string>,
+  column: { upperLimit: number; scale: number },
+): number | null {
   const value = field?.value;
   if (value === null || value === undefined || value === "") return null;
   const parsed = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(parsed) ? parsed : null;
+  if (!Number.isFinite(parsed)) return null;
+  const factor = 10 ** column.scale;
+  const storedMagnitude = Math.abs(Math.round(parsed * factor) / factor);
+  return storedMagnitude >= column.upperLimit ? null : parsed;
 }
 
 export function streetLine(unit: PropstackUnit): string | null {
@@ -153,12 +166,12 @@ export function toSyncedProperty(unit: PropstackUnit): SyncedProperty {
     marketing_type: text(unit.marketing_type),
     property_type: text(unit.rs_type),
     usage_type: text(unit.object_type),
-    asking_price: amount(unit.price),
-    sold_price: amount(unit.sold_price),
+    asking_price: amount(unit.price, COLUMN_LIMIT.price),
+    sold_price: amount(unit.sold_price, COLUMN_LIMIT.price),
     sold_on: text(unit.sold_date)?.slice(0, 10) ?? null,
-    living_space: amount(unit.living_space),
-    plot_area: amount(unit.plot_area),
-    room_count: amount(unit.number_of_rooms),
+    living_space: amount(unit.living_space, COLUMN_LIMIT.area),
+    plot_area: amount(unit.plot_area, COLUMN_LIMIT.plotArea),
+    room_count: amount(unit.number_of_rooms, COLUMN_LIMIT.roomCount),
     commission_note: text(unit.courtage?.value),
     payment_due_date: customField(unit, PROPSTACK_PAYMENT_DUE_DATE_FIELD)?.slice(0, 10) ?? null,
     payment_due_date_note: customField(unit, PROPSTACK_PAYMENT_DUE_DATE_NOTE_FIELD),

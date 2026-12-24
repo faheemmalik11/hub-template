@@ -40,8 +40,10 @@ import {
   useAuth,
   useBankAccounts,
   useCostAnalysisCategories,
+  useCostAnalysisHistory,
   useCostAnalysisScope,
   useCompanies,
+  useFeature,
   useProperties,
   useTranslation,
   PERMISSIONS,
@@ -49,11 +51,27 @@ import {
 import type {
   CostAnalysisAmountBasis,
   CostAnalysisExportRow,
+  CostAnalysisScopeFilter,
   CostAnalysisScopeItem,
   FilterField,
 } from "./adapter";
 
 const ALL = "alle";
+
+const NEUTRAL_AREA_KEYS = [
+  "other_op_income",
+  "interest_expense",
+  "other_neutral_expense",
+  "interest_income",
+  "other_neutral_income",
+  "tax_income_earnings",
+] as const;
+
+const RESULT_SUBTOTAL_CARDS = [
+  { rowKey: "operating_gross_profit", icon: Layers },
+  { rowKey: "result_before_taxes", icon: PieChart },
+  { rowKey: "preliminary_result", icon: PieChart },
+] as const;
 
 /** Stable empty options for a Hub that declares no extra dimension. */
 const NO_OPTIONS = (_search: CostAnalysisSearch) => [] as { value: string; label: string }[];
@@ -83,6 +101,9 @@ export function CostAnalysis({
   const { t } = useTranslation();
   const { can } = useAuth();
   const canSeeRevenue = can(PERMISSIONS.reportsRevenueRead);
+  const showResultSubtotals = useFeature(PERMISSIONS.reportsResultSubtotalCards) && canSeeRevenue;
+  const materialsAsOneLine = useFeature(PERMISSIONS.reportsMaterialsSingleLine);
+  const showNeutralAreaTable = useFeature(PERMISSIONS.reportsNeutralAreaTable);
 
   const companiesQ = useCompanies();
   const propertiesQ = useProperties();
@@ -159,7 +180,7 @@ export function CostAnalysis({
   // renders, and a Hub without the dimension supplies the constant-empty fallback.
   const extraOptions = (config.extraDimension?.useOptions ?? NO_OPTIONS)(search);
 
-  const costAnalysis = useCostAnalysisScope({
+  const scopeFilter: CostAnalysisScopeFilter = {
     companyCodes: companyCodesFilter,
     propertyCode: fProperty === ALL ? null : fProperty,
     categoryId: fCategory === ALL ? null : fCategory,
@@ -168,14 +189,8 @@ export function CostAnalysis({
     fromDate: range.fromDate,
     toDate: range.toDate,
     basis,
-  });
-  // Prior-period comparison. The hook is already parameterized by scope, so the comparison is the
-  // SAME computation over the preceding period rather than a second, approximate implementation.
-  // With no comparable predecessor ("Alle Perioden") the compare scope is deliberately given the
-  // primary range, so its React Query keys dedupe against the primary and nothing extra is fetched;
-  // `vergleich` being null is what suppresses the column.
-  // The equally long window ending the day before this one starts. "All time" has no predecessor,
-  // which is what suppresses the comparison column and the cards' deltas.
+  };
+  const costAnalysis = useCostAnalysisScope(scopeFilter);
   const comparison = (() => {
     const r = previousPeriodRange(range);
     if (!r.fromDate || !r.toDate) return null;
@@ -199,39 +214,39 @@ export function CostAnalysis({
   const showComparison =
     !!comparison && !costAnalysisComparison.isLoading && !costAnalysisComparison.isError;
 
-  const { combined, computed, rowByKey } = costAnalysis;
-  const hatData = combined.length > 0;
+  const { computed, rowByKey, summaryRows } = costAnalysis;
+  const hatData = costAnalysis.itemCount > 0;
 
-  // Row -> (fine) category -> its items — the drilldown hierarchy (line -> category -> receipt).
-  // Every revenue item shares the same "__none" bucket key (they carry no fine category), which
-  // SkeletonRow labels distinctly from an actually-uncategorized cost item — see its own comment.
-  const drilldown = useMemo(() => {
-    const byRow = new Map<string, Map<string, CostAnalysisScopeItem[]>>();
-    for (const item of combined) {
-      const code = item.outgoingInvoiceId
-        ? "REVENUE"
-        : coarseCategoryCode(item.categoryId, categoriesById);
-      const rowKey = rowKeyForCategoryCode(code);
-      const byCat = byRow.get(rowKey) ?? new Map<string, CostAnalysisScopeItem[]>();
-      const catKey = item.categoryId ?? "__none";
-      const list = byCat.get(catKey) ?? [];
-      list.push(item);
-      byCat.set(catKey, list);
-      byRow.set(rowKey, byCat);
+  const rowKeyForSummaryRow = (row: { source: string; categoryId: string | null }) =>
+    rowKeyForCategoryCode(
+      row.source === "revenue" ? "REVENUE" : coarseCategoryCode(row.categoryId, categoriesById),
+    );
+
+  const { countByRowKey, countsByCategory } = useMemo(() => {
+    const byRow = new Map<string, number>();
+    const byCategory = new Map<string, Map<string, { count: number; amount: number }>>();
+    for (const row of summaryRows) {
+      const rowKey = rowKeyForSummaryRow(row);
+      byRow.set(rowKey, (byRow.get(rowKey) ?? 0) + row.itemCount);
+      const catKey = row.categoryId ?? "__none";
+      const cats = byCategory.get(rowKey) ?? new Map<string, { count: number; amount: number }>();
+      const prev = cats.get(catKey) ?? { count: 0, amount: 0 };
+      cats.set(catKey, { count: prev.count + row.itemCount, amount: prev.amount + row.amount });
+      byCategory.set(rowKey, cats);
+    }
+    return { countByRowKey: byRow, countsByCategory: byCategory };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [summaryRows, categoriesById]);
+
+  const categoryIdsByRowKey = useMemo(() => {
+    const byRow = new Map<string, string[]>();
+    for (const cat of categoriesQ.data ?? []) {
+      const rowKey = rowKeyForCategoryCode(coarseCategoryCode(cat.id, categoriesById));
+      byRow.set(rowKey, [...(byRow.get(rowKey) ?? []), cat.id]);
     }
     return byRow;
-  }, [combined, categoriesById]);
+  }, [categoriesQ.data, categoriesById]);
 
-  /**
-   * The cost side regrouped for the breakdown explorer: one entry per DATEV cost line, carrying the
-   * receipts behind it.
-   *
-   * Amounts come off the skeleton rows and are flipped to a positive magnitude — the table's own
-   * label says these are costs, so a column of negatives there would be the same double negative
-   * the Gesamtkosten card used to print. Items come from the drilldown map the old table already
-   * used, flattened past its fine-category level: the explorer's unit is the DATEV line, and the
-   * fine category is what the entry rows themselves show.
-   */
   const breakdownGroups = useMemo(() => {
     const build = (keys: readonly string[], label: string, key: string) => {
       const rows = keys
@@ -239,44 +254,25 @@ export function CostAnalysis({
           key: rowKey,
           label: t(`reports.row.${rowKey}`),
           amount: Math.abs(rowByKey.get(rowKey)?.amount ?? 0),
-          items: [...(drilldown.get(rowKey)?.values() ?? [])].flat(),
+          count: countByRowKey.get(rowKey) ?? 0,
+          selection: { categoryIds: categoryIdsByRowKey.get(rowKey) ?? [] },
         }))
-        // Every line of the group, including the ones at 0,00 €. An absent row and a row at zero
-        // say different things — "we spent nothing on this" is an answer, whereas a category that
-        // silently vanishes when it empties leaves the reader unsure whether it was ever there.
-        // Zero rows sort to the bottom on their own, being zero.
         .sort((a, b) => b.amount - a.amount);
       return { key, label, rows, total: rows.reduce((n, z) => n + z.amount, 0) };
     };
 
-    /**
-     * Materials & goods, broken down one level FINER than the other group.
-     *
-     * DIRECT_COST_KEYS is a single DATEV line, so built like the operating costs this group was one
-     * row plus a total restating it — half the section spent saying one number twice. Its
-     * sub-categories are the only structure it has, so they are the rows here.
-     *
-     * The two tables therefore show different levels, which is a real cost and is why the group's
-     * heading says so. It buys a table that can actually be explored: "Wareneinkauf vs Bauleistung
-     * § 13b" is a question about this business, "Materialaufwand vs itself" is not.
-     *
-     * `drilldown` already groups by fine category, so the rows come out of the same structure the
-     * dialogs read and cannot disagree with them. Receipts filed on the top-level category land in
-     * their own bucket rather than being hidden or silently reassigned to a child.
-     */
     const materialRows = (() => {
-      const proCategory = drilldown.get("cogs_material");
-      const rows = [...(proCategory?.entries() ?? [])].map(([catId, items]) => {
+      const proCategory = countsByCategory.get("cogs_material");
+      const rows = [...(proCategory?.entries() ?? [])].map(([catId, stats]) => {
         const cat = categoriesById.get(catId);
         return {
           key: catId,
-          // A receipt sitting on the top-level category itself has no finer name to show.
           label: cat && cat.parent_id ? cat.name : t("reports.breakdown.directOnCategory"),
-          amount: Math.abs(items.reduce((n, i) => n + i.amount, 0)),
-          items,
+          amount: Math.abs(stats.amount),
+          count: stats.count,
+          selection: { categoryIds: [catId] },
         };
       });
-      // Sub-categories nobody used yet, at 0,00 €, on the same reasoning as the empty cost lines.
       const occupied = new Set(rows.map((z) => z.key));
       const material = coarseCategories.find((c) => c.code === "COGS_MATERIAL");
       const leer = material
@@ -286,37 +282,93 @@ export function CostAnalysis({
               key: c.id,
               label: c.name,
               amount: 0,
-              items: [] as CostAnalysisScopeItem[],
+              count: 0,
+              selection: { categoryIds: [c.id] },
             }))
         : [];
       return [...rows, ...leer].sort((a, b) => b.amount - a.amount);
     })();
 
+    const materialLine = {
+      key: "cogs_material",
+      label: t("reports.row.cogs_material"),
+      amount: Math.abs(rowByKey.get("cogs_material")?.amount ?? 0),
+      count: countByRowKey.get("cogs_material") ?? 0,
+      selection: { categoryIds: categoryIdsByRowKey.get("cogs_material") ?? [] },
+    };
+
+    const neutralAreaRows = NEUTRAL_AREA_KEYS.map((rowKey) => {
+      const amount = signForRowKey(rowKey) * (rowByKey.get(rowKey)?.amount ?? 0);
+      return {
+        key: rowKey,
+        label: t(`reports.row.${rowKey}`),
+        amount: amount === 0 ? 0 : amount,
+        count: countByRowKey.get(rowKey) ?? 0,
+        selection: { categoryIds: categoryIdsByRowKey.get(rowKey) ?? [] },
+      };
+    });
+
     return [
       build(OPERATING_COST_KEYS, t("reports.breakdown.operatingCosts"), "betrieb"),
-      {
-        key: "material",
-        label: t("reports.breakdown.materials"),
-        subtitle: t("reports.breakdown.materialSubtitle"),
-        rows: materialRows,
-        total: materialRows.reduce((n, z) => n + z.amount, 0),
-        // The rows are category ids, so they carry the DATEV line's own colour rather than falling
-        // back to grey.
-        styleKey: "cogs_material",
-      },
+      materialsAsOneLine
+        ? {
+            key: "material",
+            label: t("reports.breakdown.materials"),
+            rows: [materialLine],
+            total: materialLine.amount,
+            styleKey: "cogs_material",
+            hideTotal: true,
+          }
+        : {
+            key: "material",
+            label: t("reports.breakdown.materials"),
+            subtitle: t("reports.breakdown.materialSubtitle"),
+            rows: materialRows,
+            total: materialRows.reduce((n, z) => n + z.amount, 0),
+            styleKey: "cogs_material",
+          },
+      ...(showNeutralAreaTable
+        ? [
+            {
+              key: "neutralArea",
+              label: t("reports.breakdown.neutralArea"),
+              rows: neutralAreaRows,
+              total: neutralAreaRows.reduce((n, z) => n + z.amount, 0),
+              signed: true,
+              totalLabel: t("reports.breakdown.neutralAreaTotal"),
+            },
+          ]
+        : []),
     ].filter((g) => g.rows.length > 0);
-  }, [rowByKey, drilldown, categoriesById, coarseCategories, categoriesQ.data, t]);
+  }, [
+    rowByKey,
+    countByRowKey,
+    countsByCategory,
+    categoryIdsByRowKey,
+    categoriesById,
+    coarseCategories,
+    categoriesQ.data,
+    materialsAsOneLine,
+    showNeutralAreaTable,
+    t,
+  ]);
 
-  // Memoized because the entries table resets its paging when the array IDENTITY changes. Rebuilt inline
-  // on every render, this list handed it a new array each time and the "load more" counter could
-  // never get past the first page.
-  const withoutCategoryItems = useMemo(
-    () =>
-      [...(drilldown.get(UNASSIGNED_ROW_KEY)?.values() ?? [])]
-        .flat()
-        .sort((a, b) => b.amount - a.amount),
-    [drilldown],
-  );
+  const withoutCategoryCount = countByRowKey.get(UNASSIGNED_ROW_KEY) ?? 0;
+
+  const historyGranularity = (() => {
+    const { firstDate, lastDate } = costAnalysis;
+    if (!firstDate || !lastDate) return "month" as const;
+    const spanDays =
+      (Date.parse(`${lastDate}T00:00:00Z`) - Date.parse(`${firstDate}T00:00:00Z`)) / 86_400_000;
+    return Number.isFinite(spanDays) && spanDays <= 62 ? ("day" as const) : ("month" as const);
+  })();
+  const historyEnabled =
+    canSeeRevenue &&
+    !costAnalysis.isLoading &&
+    !costAnalysis.isError &&
+    !!costAnalysis.firstDate &&
+    !!costAnalysis.lastDate;
+  const historyQ = useCostAnalysisHistory(scopeFilter, historyEnabled);
 
   // A saved grouping is offered only when EVERY code in it is actually present here. Listed
   // unconditionally, a Hub that does not have those companies showed an option that matched nothing
@@ -446,59 +498,30 @@ export function CostAnalysis({
     compareAmountFor: (key) => (showComparison ? (comparisonRowByKey.get(key)?.amount ?? 0) : 0),
   });
 
-  // Time buckets, built from `combined` — the very items the table and the totals are made of,
-  // classified with the same two helpers the drilldown uses. No new accounting: an item lands in a
-  // bucket by its own booking date and in a series by the skeleton row it already belongs to.
   const historyEntries = (() => {
-    const data = combined
-      .map((item) => {
-        const code = item.outgoingInvoiceId
-          ? "REVENUE"
-          : coarseCategoryCode(item.categoryId, categoriesById);
-        return { item, rowKey: rowKeyForCategoryCode(code) };
-      })
-      .filter((x) => !!x.item.date);
-
-    // An empty period still gets a chart, with its axes and legend, rather than the section
-    // disappearing. Recharts renders the grid from an empty series, which reads as "nothing
-    // here" instead of as a missing feature.
-    if (data.length === 0) return { points: [] as HistoryPoint[] };
-
-    // Day buckets for a short window, months otherwise. A month bucket over a two-week period puts
-    // everything in one bar; a day bucket over four years makes 1500 of them.
-    const days = data.map((d) => d.item.date!).sort();
-    const range =
-      (Date.parse(`${days[days.length - 1]}T00:00:00Z`) - Date.parse(`${days[0]}T00:00:00Z`)) /
-      86_400_000;
-    const proTag = Number.isFinite(range) && range <= 62;
-
+    const isDay = historyGranularity === "day";
     const buckets = new Map<string, HistoryPoint>();
-    for (const { item, rowKey } of data) {
-      const k = proTag ? item.date!.slice(0, 10) : item.date!.slice(0, 7);
-      let b = buckets.get(k);
+    for (const row of historyQ.data ?? []) {
+      const rowKey = rowKeyForSummaryRow(row);
+      let b = buckets.get(row.bucket);
       if (!b) {
         b = {
-          key: k,
-          label: proTag ? formatDayShort(k) : formatMonthShort(k),
+          key: row.bucket,
+          label: isDay ? formatDayShort(row.bucket) : formatMonthShort(row.bucket),
           revenue: 0,
           cost: 0,
           result: 0,
         };
-        buckets.set(k, b);
+        buckets.set(row.bucket, b);
       }
       if (rowKey === "revenue") {
-        b.revenue += item.amount;
+        b.revenue += row.amount;
       } else if (signForRowKey(rowKey) === -1) {
-        b.cost += item.amount;
+        b.cost += row.amount;
       }
-      // Items that are neither revenue nor a cost line (uncategorized, not-in-P&L) are deliberately
-      // in no series: they reach no result line, so putting them in a result trend would be a claim
-      // the P&L itself does not make. They stay visible as footnotes under the table.
     }
     for (const b of buckets.values()) b.result = b.revenue - b.cost;
-
-    const points = [...buckets.values()].sort((a, b) => a.key.localeCompare(b.key));
-    return { points };
+    return { points: [...buckets.values()].sort((a, b) => a.key.localeCompare(b.key)) };
   })();
 
   // The two buckets that are real money and reach NO line of the P&L: receipts with no category,
@@ -750,7 +773,7 @@ export function CostAnalysis({
               two filters removes ALL revenue from the scope, and every figure that nets revenue
               against costs becomes cost-only while keeping a name that promises otherwise. */}
         {costAnalysis.revenueSuppressedByFilter && !isLoading && (
-          <p className="mt-6 flex items-start gap-2 text-base text-amber-700">
+          <p className="mt-6 flex items-start gap-2 text-base text-warning">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" />
             {t("reports.revenueHiddenByFilter", {
               count: costAnalysis.revenueExcludedByDimensionFilter,
@@ -859,6 +882,26 @@ export function CostAnalysis({
                 : []),
             ]}
           />
+          {showResultSubtotals && (
+            <div className="mt-3">
+              <MetricsRow
+                laden={isLoading}
+                columns={3}
+                fields={RESULT_SUBTOTAL_CARDS.map(({ rowKey, icon }) => {
+                  const value = rowByKey.get(rowKey)?.amount ?? 0;
+                  return {
+                    key: rowKey,
+                    label: t(`reports.row.${rowKey}`),
+                    description: t(`reports.subtotalCards.${rowKey}`),
+                    icon,
+                    ton: "result" as const,
+                    value,
+                    comparison: delta(value, comparisonRowByKey.get(rowKey)?.amount ?? 0),
+                  };
+                })}
+              />
+            </div>
+          )}
         </div>
 
         {/* Rule 1 of the briefing: the VAT total is reported SEPARATELY as a metric (the tax
@@ -916,7 +959,9 @@ export function CostAnalysis({
                   charts disappear and read as a bug rather than as a deliberate substitution. A
                   one-period bar is still a cost breakdown; the line chart marks its single point
                   with dots instead of drawing a line through nothing. */}
-            {!canSeeRevenue ? null : isLoading ? (
+            {!canSeeRevenue ? null : historyQ.isError ? (
+              <ErrorState error={historyQ.error} onRetry={() => void historyQ.refetch()} />
+            ) : isLoading || (historyEnabled && historyQ.isPending) ? (
               <section className="mt-8 rounded-xl bg-muted/30 p-4">
                 <h2 className="text-base font-semibold tracking-tight text-foreground">
                   {t("reports.chart.historyTitle")}
@@ -946,6 +991,7 @@ export function CostAnalysis({
                   something to do. */}
             <div data-tour="analysis-breakdown">
               <Breakdown
+                scope={scopeFilter}
                 laden={isLoading}
                 hint={
                   // No min-h any more: these sit beside the section heading now, which sets the row
@@ -960,7 +1006,9 @@ export function CostAnalysis({
                       title={t("reports.vatUnresolved.title")}
                       hint={t("reports.vatUnresolved.hint")}
                       amount={costAnalysis.vatUnresolvedAmount}
-                      items={costAnalysis.vatUnresolvedItems}
+                      count={costAnalysis.vatUnresolvedCount}
+                      scope={scopeFilter}
+                      selection={{ vatUnresolved: true }}
                       categoryFor={categoryPathFor}
                       onOpenDocument={(id) => config.onOpenDocument(id, "ust")}
                       onOpenManualBooking={() => config.onOpenManualBooking?.()}
@@ -968,20 +1016,43 @@ export function CostAnalysis({
                     <HintCard
                       icon={TriangleAlert}
                       cardText={t("reports.noCategory.warning", {
-                        count: withoutCategoryItems.length,
+                        count: withoutCategoryCount,
                         amount: formatEUR(computed.unassignedAmount),
                       })}
                       title={t("reports.noCategory.title")}
                       hint={t("reports.noCategory.hint", {
-                        count: withoutCategoryItems.length,
+                        count: withoutCategoryCount,
                       })}
                       amount={computed.unassignedAmount}
-                      items={withoutCategoryItems}
+                      count={withoutCategoryCount}
+                      scope={scopeFilter}
+                      selection={{
+                        uncategorized: true,
+                        categoryIds: categoryIdsByRowKey.get(UNASSIGNED_ROW_KEY) ?? [],
+                      }}
                       // No category column: these receipts have none, which is the whole point of
                       // the card. A column of dashes would restate it once per row.
                       onOpenDocument={(id) => config.onOpenDocument(id, "kategorie")}
                       onOpenManualBooking={() => config.onOpenManualBooking?.()}
                     />
+                    {costAnalysis.unmatchedEnabled && (
+                      <HintCard
+                        icon={TriangleAlert}
+                        cardText={t("reports.unmatched.card", {
+                          count: costAnalysis.unmatchedCount,
+                          amount: formatEUR(costAnalysis.unmatchedAmount),
+                        })}
+                        title={t("reports.unmatched.title")}
+                        hint={t("reports.unmatched.hint", { count: costAnalysis.unmatchedCount })}
+                        amount={costAnalysis.unmatchedAmount}
+                        count={costAnalysis.unmatchedCount}
+                        scope={scopeFilter}
+                        selection={{ unmatched: true }}
+                        categoryFor={categoryPathFor}
+                        onOpenDocument={(id) => config.onOpenDocument(id)}
+                        onOpenManualBooking={() => config.onOpenManualBooking?.()}
+                      />
+                    )}
                   </div>
                 }
                 groups={breakdownGroups}
@@ -1006,7 +1077,7 @@ export function CostAnalysis({
                             defaultValue: "",
                           })}
                         />
-                        <span className="ml-2 text-sm text-amber-700">
+                        <span className="ml-2 text-sm text-warning">
                           {t("reports.table.notInResult")}
                         </span>
                       </span>

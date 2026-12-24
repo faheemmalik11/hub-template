@@ -49,6 +49,7 @@ export type AssignmentRuleInput = {
   vat_deductible_pct?: number | null;
   vat_special_case?: VatSpecialCase | null;
   supplier_id?: string | null;
+  business_line_id?: string | null;
   property_id?: string | null;
   company_id?: string | null;
   reference_pattern?: string | null;
@@ -137,7 +138,13 @@ export function useRulePreview(ruleId: string | null) {
 export function useRulePreviewScope(input: AssignmentRuleInput | null, excludeRule?: string) {
   const scopeSet =
     !!input &&
-    !!(input.supplier_id || input.property_id || input.company_id || input.reference_pattern);
+    !!(
+      input.supplier_id ||
+      input.business_line_id ||
+      input.property_id ||
+      input.company_id ||
+      input.reference_pattern
+    );
   const valueSet =
     !!input &&
     (input.target === "cost_category"
@@ -153,6 +160,7 @@ export function useRulePreviewScope(input: AssignmentRuleInput | null, excludeRu
         p_cost_category: input!.cost_category ?? null,
         p_vat_rate: input!.vat_rate ?? null,
         p_supplier_id: input!.supplier_id ?? null,
+        p_business_line_id: input!.business_line_id ?? null,
         p_property_id: input!.property_id ?? null,
         p_company_id: input!.company_id ?? null,
         p_reference_pattern: input!.reference_pattern ?? null,

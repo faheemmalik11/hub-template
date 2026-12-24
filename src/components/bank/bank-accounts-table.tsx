@@ -9,6 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import type { BankAccount } from "@/lib/data/types";
 import { BankAccountDialog } from "@/components/bank/bank-account-dialog";
@@ -66,24 +67,28 @@ type T = ReturnType<typeof useTranslation>["t"];
  */
 function NoCompany({ t }: { t: T }) {
   return (
-    <span
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning"
-      title={t("bankAccounts.noCompanyTitle")}
-    >
-      <AlertTriangle className="size-3 shrink-0" />
-      {t("bankAccounts.noCompany")}
-    </span>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex cursor-default items-center gap-1.5 whitespace-nowrap rounded-md bg-warning-soft px-2 py-0.5 text-xs font-medium text-warning">
+          <AlertTriangle className="size-3 shrink-0" />
+          {t("bankAccounts.noCompany")}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-[18rem]">{t("bankAccounts.noCompanyTitle")}</TooltipContent>
+    </Tooltip>
   );
 }
 
 function SandboxBadge({ t }: { t: T }) {
   return (
-    <span
-      className="inline-flex shrink-0 items-center rounded-md bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning"
-      title={t("bankAccounts.sandboxTitle")}
-    >
-      {t("bankAccounts.sandbox")}
-    </span>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex shrink-0 cursor-default items-center rounded-md bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
+          {t("bankAccounts.sandbox")}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-[18rem]">{t("bankAccounts.sandboxTitle")}</TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -91,21 +96,30 @@ function SandboxBadge({ t }: { t: T }) {
 // "connected" on nearly every row, so a coloured pill per row was colour spent on the answer
 // everybody already expects; the exceptions are what needs to stand out.
 const CONNECTION: Record<ConnectionFeedState, { dot: string; text: string; key: string }> = {
-  connected: { dot: "bg-success", text: "text-muted-foreground", key: "banksapiVerbunden" },
-  linkable: { dot: "bg-brand-dark", text: "text-muted-foreground", key: "banksapiJa" },
-  none: { dot: "bg-muted-foreground/40", text: "text-muted-foreground", key: "banksapiNein" },
+  connected: { dot: "bg-success", text: "text-muted-foreground", key: "connectionConnected" },
+  linkable: { dot: "bg-brand-dark", text: "text-muted-foreground", key: "connectionAvailable" },
+  none: { dot: "bg-muted-foreground/40", text: "text-muted-foreground", key: "connectionNone" },
 };
 
 function ConnectionStatus({ state, t }: { state: ConnectionFeedState; t: T }) {
   const style = CONNECTION[state];
   return (
-    <span
-      className={cn("inline-flex items-center gap-1.5 whitespace-nowrap text-xs", style.text)}
-      title={t(`bankAccounts.${style.key}Title`)}
-    >
-      <span className={cn("size-1.5 shrink-0 rounded-full", style.dot)} />
-      {t(`bankAccounts.${style.key}`)}
-    </span>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className={cn(
+            "inline-flex cursor-default items-center gap-1.5 whitespace-nowrap text-xs",
+            style.text,
+          )}
+        >
+          <span className={cn("size-1.5 shrink-0 rounded-full", style.dot)} />
+          {t(`bankAccounts.${style.key}`)}
+        </span>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-[18rem]">
+        {t(`bankAccounts.${style.key}Title`)}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -209,8 +223,13 @@ function AccountRow({ a, indented, ctx }: { a: BankAccount; indented: boolean; c
         </TableCell>
       )}
       <TableCell>
-        <div className="flex items-center justify-end gap-1.5">
-          <AccountActions a={a} ctx={ctx} />
+        <div className="flex items-center justify-center">
+          {ctx.canRemove && <AccountActiveSwitch account={a} />}
+        </div>
+      </TableCell>
+      <TableCell>
+        <div className="flex items-center justify-end gap-0.5">
+          <BankAccountDialog account={a} />
         </div>
       </TableCell>
     </TableRow>
@@ -311,7 +330,7 @@ export function BankAccountsTable({
 }) {
   const { t } = useTranslation();
   // Konto, Gesellschaft, IBAN, [Kreditinstitut], Art, [Anbindung], Aktionen.
-  const columns = 5 + (ctx.showBankColumn ? 1 : 0) + (ctx.showConnection ? 1 : 0);
+  const columns = 6 + (ctx.showBankColumn ? 1 : 0) + (ctx.showConnection ? 1 : 0);
 
   return (
     <>
@@ -332,7 +351,8 @@ export function BankAccountsTable({
               {ctx.showBankColumn && <TableHead>{t("bankAccounts.col.bank")}</TableHead>}
               <TableHead>{t("bankAccounts.col.type")}</TableHead>
               {ctx.showConnection && <TableHead>{t("bankAccounts.col.connection")}</TableHead>}
-              <TableHead className="w-20" />
+              <TableHead className="w-24 text-center">{t("bankAccounts.col.import")}</TableHead>
+              <TableHead className="w-12" />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -348,6 +368,18 @@ export function BankAccountsTable({
                         colSpan={columns}
                         canUnlink={ctx.canUnlink}
                       />
+                      {open && rows.length === 0 && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={columns}
+                            className="py-3 pl-10 text-sm text-muted-foreground"
+                          >
+                            {group.countTotal > 0
+                              ? t("bankAccounts.group.emptyByFilter", { count: group.countTotal })
+                              : t("bankAccounts.group.emptyNoAccounts")}
+                          </TableCell>
+                        </TableRow>
+                      )}
                       {open && rows.map((a) => <AccountRow key={a.id} a={a} indented ctx={ctx} />)}
                     </Fragment>
                   );

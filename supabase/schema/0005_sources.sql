@@ -59,7 +59,7 @@ create unique index if not exists channel_folders_unique
 
 create table if not exists public.channel_state (
     channel_key text primary key references public.channels(key) on delete cascade,
-    last_check timestamptz,
+    last_check jsonb not null default '{}'::jsonb,
     checked_at timestamptz
 );
 

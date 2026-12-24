@@ -9,11 +9,6 @@
 // ciphertext with its 16-byte tag appended. The additional data binds the value to where it is
 // stored, "channel-credential/<channel_key>/<name>", so a value copied under another name or source
 // does not open.
-//
-// The Hub still never writes a credential a person typed in: `sealForChannel` exists for exactly
-// one caller, the filing-destination feature's server function, which only ever reseals a value
-// already read back from this same store (another channel's own Graph credential) under a new
-// channel/name pair — never a fresh secret from a form field.
 
 const VERSION = "v2";
 

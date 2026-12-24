@@ -1,4 +1,6 @@
 import { calculateDealCommission } from "../../kit/lib/commission/calculate.ts";
+import { parseAmountText, type AmountKind } from "../../lib/data/amount-problem.ts";
+import { currentNumberLocale } from "../../lib/data/decimal-input.ts";
 import type { CommissionResult, CommissionSide, SideFee } from "@/kit/lib/commission/types";
 import type {
   Deal,
@@ -55,24 +57,26 @@ export interface DealForm {
   seller: SideForm;
 }
 
-const GROUPED_THOUSANDS = /^-?\d{1,3}(\.\d{3})+$/;
+function parseTyped(kind: AmountKind, input: string): number | null {
+  const compact = input.replace(/\s|€|%/g, "");
+  const value = parseAmountText(kind, compact);
+  return value === null || Number.isNaN(value) ? null : value;
+}
 
 export function parseDecimal(input: string): number | null {
-  const compact = input.replace(/\s|€|%/g, "");
-  if (!compact) return null;
-  const normalized = compact.includes(",")
-    ? compact.replace(/\./g, "").replace(",", ".")
-    : GROUPED_THOUSANDS.test(compact)
-      ? compact.replace(/\./g, "")
-      : compact;
-  const value = Number(normalized);
-  return Number.isFinite(value) ? value : null;
+  return parseTyped("money", input);
+}
+
+export function parsePercent(input: string): number | null {
+  return parseTyped("percent", input);
 }
 
 export function formatDecimal(value: number | null | undefined): string {
   return value === null || value === undefined
     ? ""
-    : value.toLocaleString("de-DE", { maximumFractionDigits: 3 });
+    : value.toLocaleString(currentNumberLocale() === "en" ? "en-US" : "de-DE", {
+        maximumFractionDigits: 3,
+      });
 }
 
 /**
@@ -153,7 +157,7 @@ function cents(value: number | null): number | null {
 
 function feeOf(side: SideForm): SideFee | null {
   if (side.feeKind === "percent") {
-    const rate = parseDecimal(side.rate);
+    const rate = parsePercent(side.rate);
     return rate === null ? null : { kind: "percent", netRatePercent: rate };
   }
   const amount = cents(parseDecimal(side.amount));
@@ -168,7 +172,7 @@ export function calculateDealForm(form: DealForm): CommissionResult {
           payers: side.parties
             .filter((party) => party.customerId)
             .map((party) => {
-              const share = parseDecimal(party.share);
+              const share = parsePercent(party.share);
               return {
                 key: party.customerId,
                 ...(share === null ? {} : { sharePercent: share }),
@@ -180,7 +184,7 @@ export function calculateDealForm(form: DealForm): CommissionResult {
       : undefined;
   const result = calculateDealCommission({
     purchasePriceCents: cents(parseDecimal(form.purchasePrice)),
-    vatRatePercent: parseDecimal(form.vatRate) ?? 19,
+    vatRatePercent: parsePercent(form.vatRate) ?? 19,
     buyer: sideInput(form.buyer),
     seller: sideInput(form.seller),
   });
@@ -220,7 +224,7 @@ export function saveInputOf(form: DealForm): {
       notarised_on: form.notarisedOn || null,
       purchase_price: parseDecimal(form.purchasePrice),
       purchase_price_due_date: form.purchasePriceDueDate || null,
-      vat_rate: parseDecimal(form.vatRate) ?? 19,
+      vat_rate: parsePercent(form.vatRate) ?? 19,
       note: form.note.trim() || null,
       note_key: null,
       note_params: {},
@@ -237,13 +241,13 @@ export function saveInputOf(form: DealForm): {
       return {
         side,
         fee_kind: sideForm.feeKind,
-        fee_net_rate: sideForm.feeKind === "percent" ? parseDecimal(sideForm.rate) : null,
+        fee_net_rate: sideForm.feeKind === "percent" ? parsePercent(sideForm.rate) : null,
         fee_net_amount: sideForm.feeKind === "fixed" ? parseDecimal(sideForm.amount) : null,
         parties: sideForm.parties
           .filter((party) => party.customerId)
           .map((party) => ({
             customer_id: party.customerId,
-            share_percent: parseDecimal(party.share),
+            share_percent: parsePercent(party.share),
             discount_gross: parseDecimal(party.discount) ?? 0,
             discount_reason: party.discountReason.trim() || null,
           })),

@@ -58,6 +58,10 @@ export const queryKeys = {
     ) => ["deals", "period-commission-total", fromDate, toDate] as const,
   },
   categories: { all: ["categories"] as const },
+  businessLines: {
+    all: ["business_lines"] as const,
+    assignments: ["business_lines", "assignments"] as const,
+  },
   bank: {
     accounts: ["bank", "accounts"] as const,
     transactions: (filters: unknown) => ["bank", "transactions", filters] as const,

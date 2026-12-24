@@ -8,10 +8,9 @@ import { fetchAllRows, invalidateMatchState, requiredReason } from "@/data/share
 import { useAuth } from "@/lib/auth";
 import { useFeatureGate } from "@/data/use-feature";
 import { PERMISSIONS } from "@/config/permissions";
-import { useInvoicesReturnedByType } from "@/data/approval";
 import { keepPreviousData } from "@tanstack/react-query";
 import { EDGE_FUNCTION } from "@/config/edge-functions";
-import { edgeFunctionErrorText, todayLocal } from "@/lib/data/format";
+import { dateLocale, edgeFunctionErrorText, formatMoney, todayLocal } from "@/lib/data/format";
 import { notifyTargetPath } from "@/lib/data/notification-target";
 import {
   createEmployee as createEmployeeFn,
@@ -539,25 +538,67 @@ export function useDeleteEmployee() {
   });
 }
 
-// Paged through fetchAllRows: an unbounded select on this 14-way UNION view could silently drop the oldest rows.
-export function useTrash(tableFilter?: string) {
+export type TrashSort = "type" | "label" | "deletedAt";
+
+export interface TrashPageQuery {
+  table: string | null;
+  search: string;
+  minDays: number;
+  sort: TrashSort;
+  ascending: boolean;
+  pageSize: number;
+  page: number;
+}
+
+export interface TrashKey {
+  table_name: string;
+  id: string;
+}
+
+function labelWithAmount(record: TrashRecord): TrashRecord {
+  const amount = record.parts?.amount;
+  if (amount == null) return record;
+  const money = formatMoney(amount, record.parts?.currency);
+  return { ...record, label: record.label ? `${record.label} · ${money}` : money };
+}
+
+export function useTrashPage(query: TrashPageQuery) {
   return useQuery({
-    queryKey: ["trash", tableFilter ?? "alle"],
+    queryKey: ["trash", "page", query, dateLocale()],
     staleTime: STALE,
-    queryFn: async (): Promise<TrashRecord[]> => {
-      return fetchAllRows<TrashRecord>((from, to, withCount) => {
-        let query = sb.from(TABLE.vTrash).select("*", withCount ? { count: "exact" } : undefined);
-        if (tableFilter) query = query.eq("table_name", tableFilter);
-        return query
-          .order("deleted_at", { ascending: false })
-          .range(from, to) as unknown as Promise<{
-          data: TrashRecord[] | null;
-          error: unknown;
-          count?: number | null;
-        }>;
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<{ rows: TrashRecord[]; total: number }> => {
+      const { data, error } = await sb.rpc("trash_page", {
+        p_table: query.table,
+        p_search: query.search.trim() || null,
+        p_min_days: query.minDays,
+        p_sort: query.sort,
+        p_dir: query.ascending ? "asc" : "desc",
+        p_limit: query.pageSize,
+        p_offset: query.page * query.pageSize,
       });
+      if (error) throw error;
+      const rows = (data ?? []) as (TrashRecord & { total_count: number | string })[];
+      return {
+        rows: rows.map(({ total_count: _total, ...record }) =>
+          labelWithAmount(record as TrashRecord),
+        ),
+        total: Number(rows[0]?.total_count ?? 0),
+      };
     },
   });
+}
+
+export async function fetchTrashKeys(
+  query: Pick<TrashPageQuery, "table" | "search" | "minDays">,
+): Promise<TrashKey[]> {
+  const { data, error } = await sb.rpc("trash_keys", {
+    p_table: query.table,
+    p_search: query.search.trim() || null,
+    p_min_days: query.minDays,
+  });
+  if (error) throw error;
+  return (data ?? []) as TrashKey[];
 }
 
 /**
@@ -663,23 +704,15 @@ export function useBankMatchingCounts() {
     staleTime: STALE,
     enabled,
     queryFn: async (): Promise<BankMatchingCounts> => {
-      const head = { count: "exact" as const, head: true };
-      const [totalQ, openQ, suggestionQ, assignedQ, ignoredQ] = await Promise.all([
-        sb.from(TABLE.bankTransactions).select("id", head),
-        sb.from(TABLE.bankTransactions).select("id", head).eq("matching_status", "open"),
-        sb.from(TABLE.vBankTransactionsList).select("id", head).eq("has_suggested_match", true),
-        sb.from(TABLE.bankTransactions).select("id", head).eq("matching_status", "matched"),
-        sb.from(TABLE.bankTransactions).select("id", head).eq("matching_status", "ignored"),
-      ]);
-      for (const q of [totalQ, openQ, suggestionQ, assignedQ, ignoredQ]) {
-        if (q.error) throw q.error;
-      }
+      const { data, error } = await sb.rpc("overview_bank_counts");
+      if (error) throw error;
+      const row = ((data ?? []) as Record<string, number | null>[])[0] ?? {};
       return {
-        total: totalQ.count ?? 0,
-        open: Math.max((openQ.count ?? 0) - (suggestionQ.count ?? 0), 0),
-        suggestion: suggestionQ.count ?? 0,
-        matched: assignedQ.count ?? 0,
-        ignored: ignoredQ.count ?? 0,
+        total: Number(row.total_count ?? 0),
+        open: Number(row.open_count ?? 0),
+        suggestion: Number(row.suggestion_count ?? 0),
+        matched: Number(row.matched_count ?? 0),
+        ignored: Number(row.ignored_count ?? 0),
       };
     },
   });
@@ -1310,10 +1343,4 @@ export function useLastDispatchRun() {
       return (data as DispatchRun | null) ?? null;
     },
   });
-}
-
-// Rejected invoices whose rejection is addressed to this person. Same shape as
-// useInvoicesReturnedToMe -- see useInvoicesReturnedByType for how the target is resolved.
-export function useInvoicesRejectedToMe(myUserId: string | null, myName: string | null) {
-  return useInvoicesReturnedByType("rejection", "rejected", "abgelehnt_an_mich", myUserId, myName);
 }

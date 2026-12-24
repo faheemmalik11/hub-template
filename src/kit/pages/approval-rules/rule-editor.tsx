@@ -13,6 +13,8 @@ import {
 } from "../../adapters/approval-rules";
 import { cn } from "../../lib/class-names";
 import { Button } from "../../ui/button";
+import { amountProblem } from "../../../lib/data/amount-problem.ts";
+import { formatDecimalInput } from "../../../lib/data/decimal-input.ts";
 import { parseDecimal } from "./parse-decimal";
 import { Combobox } from "../../ui/combobox";
 import { Input } from "../../ui/input";
@@ -42,7 +44,9 @@ export function RuleEditor({
   const [scope, setScope] = useState<Partial<Record<DimensionKey, string | null>>>(() => ({
     ...(rule?.scope ?? {}),
   }));
-  const [amountText, setAmountText] = useState(() => (rule ? String(rule.minAmount) : "0"));
+  const [amountText, setAmountText] = useState(() =>
+    rule ? formatDecimalInput(rule.minAmount, 2) : "0",
+  );
 
   const [steps, setSteps] = useState<string[]>(() => {
     const next = Array.from({ length: config.maxSteps }, () => ANY_VALUE);
@@ -52,6 +56,7 @@ export function RuleEditor({
     return next;
   });
 
+  const minAmountProblem = amountProblem("money", amountText, { min: 0 });
   const amount = parseDecimal(amountText) ?? 0;
   const chosen = steps.filter((id) => id !== ANY_VALUE);
 
@@ -62,7 +67,7 @@ export function RuleEditor({
     (id, index) => id !== ANY_VALUE && index > 0 && steps[index - 1] === ANY_VALUE,
   );
   const firstStepMissing = steps[0] === ANY_VALUE;
-  const amountInvalid = !Number.isFinite(amount) || amount < 0;
+  const amountInvalid = minAmountProblem !== null;
   const twin = findScopeTwin(
     allRules,
     { id: rule?.id, scope, minAmount: amount },
@@ -152,7 +157,13 @@ export function RuleEditor({
               className="tabular-nums"
               value={amountText}
               onChange={(event) => setAmountText(event.target.value)}
+              aria-invalid={amountInvalid}
             />
+            {minAmountProblem && (
+              <p className="text-xs text-destructive">
+                {labels.editor.amountProblem(minAmountProblem)}
+              </p>
+            )}
           </div>
         </div>
         <p

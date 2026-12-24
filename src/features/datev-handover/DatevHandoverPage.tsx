@@ -48,7 +48,7 @@ export function DatevHandoverPage({ config }: { config: DatevHandoverConfig }) {
   const batchesQ = useDatevHandoverBatches();
 
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<StatusFilter>("alle");
+  const [status, setStatus] = useState<StatusFilter>("all");
   const [setupRow, setSetupRow] = useState<CompanyRow | null>(null);
   const [historyRow, setHistoryRow] = useState<CompanyRow | null>(null);
   /** Which companies the open drawer is about. Null when it is closed. */
@@ -157,8 +157,8 @@ export function DatevHandoverPage({ config }: { config: DatevHandoverConfig }) {
                   {" · "}
                   <button
                     type="button"
-                    onClick={() => setStatus(status === "open" ? "alle" : "open")}
-                    aria-pressed={status === "open"}
+                    onClick={() => setStatus(status === "pending" ? "all" : "pending")}
+                    aria-pressed={status === "pending"}
                     className="text-warning underline underline-offset-2 hover:no-underline focus-visible:ring-ring rounded-sm focus-visible:ring-2 focus-visible:outline-none"
                   >
                     {t("handover.summary.pending", { count: summary.needSetup })}

@@ -215,7 +215,7 @@ create table if not exists public.notification_events (
     type text not null,
     payload jsonb not null default '{}'::jsonb,
     recipient_user_id uuid references public.app_users(id) on delete cascade,
-    delivered boolean not null default false,
+    delivered jsonb not null default '{}'::jsonb,
     acknowledged_at timestamptz,
     created_by text,
     created_at timestamptz not null default now(),
@@ -247,7 +247,7 @@ create table if not exists public.notification_dispatch_log (
     started_at timestamptz not null default now(),
     finished_at timestamptz,
     ok boolean,
-    events integer not null default 0,
+    events jsonb not null default '{}'::jsonb,
     digests integer not null default 0,
     errors jsonb
 );

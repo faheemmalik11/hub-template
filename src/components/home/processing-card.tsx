@@ -7,10 +7,10 @@ import { DashboardPanel } from "@/components/dashboard/panel";
 import { StatTile } from "@/components/dashboard/stat-tile";
 import { formatDateTime, overviewPeriodRange } from "@/lib/data/format";
 import {
-  useOverviewInvoices,
+  useOverviewDocumentBreakdown,
+  useOverviewProcessingLogCounts,
   usePipelineHealth,
   useRunRequests,
-  useProcessingLogStatusCounts,
 } from "@/data";
 import { useTranslation } from "@/lib/i18n";
 
@@ -38,11 +38,8 @@ export function ProcessingCard() {
       }),
     [period],
   );
-  const logQ = useProcessingLogStatusCounts({
-    fromDate: range.fromDate ?? undefined,
-    toDate: range.toDate ?? undefined,
-  });
-  const invoicesQ = useOverviewInvoices(range.fromDate, range.toDate);
+  const logQ = useOverviewProcessingLogCounts(range.fromDate, range.toDate);
+  const invoicesQ = useOverviewDocumentBreakdown(range.fromDate, range.toDate);
   const healthQ = usePipelineHealth();
   // A request somebody made from Postfach says exactly what is being read; a scheduled run has no
   // request behind it, so the open run row is all there is to go on.
@@ -66,12 +63,19 @@ export function ProcessingCard() {
     const processed = Object.values(logCounts).reduce((s, n) => s + n, 0);
     const error = logCounts.error ?? 0;
     const rows = invoicesQ.data ?? [];
-    const recognised = rows.filter((r) => r.status === "recognised").length;
-    const zuCheck = rows.filter((r) => r.status === "needs_review" && r.is_invoice === true).length;
+    const recognised = rows
+      .filter((r) => r.status === "recognised")
+      .reduce((sum, r) => sum + r.documentCount, 0);
+    const zuCheck = rows
+      .filter((r) => r.status === "needs_review" && r.isInvoice === true)
+      .reduce((sum, r) => sum + r.documentCount, 0);
     const channelCounts = new Map<string, number>();
     for (const r of rows) {
-      if (!r.intake_channel) continue;
-      channelCounts.set(r.intake_channel, (channelCounts.get(r.intake_channel) ?? 0) + 1);
+      if (!r.intakeChannel) continue;
+      channelCounts.set(
+        r.intakeChannel,
+        (channelCounts.get(r.intakeChannel) ?? 0) + r.documentCount,
+      );
     }
     const channels = [...channelCounts.entries()].sort((a, b) => b[1] - a[1]);
     return { processed, error, recognised, zuCheck, channels };

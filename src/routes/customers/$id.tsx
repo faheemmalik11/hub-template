@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useShellLeafLabel } from "@/kit/components/shell";
 import { useMemo, useState } from "react";
 import { ArrowLeft, MoreVertical, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -58,6 +59,7 @@ function CustomerDetailPage() {
   const deleteK = useSoftDeleteCustomer(id);
 
   const customer = customerQ.data ?? null;
+  useShellLeafLabel(customer?.name ?? null);
   const [deleteReason, setDeleteReason] = useState("");
   const { can } = useAuth();
   const canWriteMasterData = can(PERMISSIONS.masterDataWrite);

@@ -13,10 +13,21 @@ export function Logo({
   variant = "color",
   className,
 }: {
-  variant?: "color" | "white";
+  variant?: "color" | "white" | "mark";
   className?: string;
 }) {
   const { logo } = BRAND.assets;
+
+  if (logo.mode === "image" && variant === "mark" && logo.mark) {
+    return (
+      <img
+        src={logo.mark.src}
+        alt={BRAND.wordmark}
+        style={{ aspectRatio: logo.mark.aspectRatio }}
+        className={cn("inline-block h-8 w-auto select-none self-start object-contain", className)}
+      />
+    );
+  }
 
   if (logo.mode === "image") {
     return (

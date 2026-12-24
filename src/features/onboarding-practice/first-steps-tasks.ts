@@ -1,5 +1,5 @@
 import type { PermissionKey } from "@/config/permissions";
-import { PERMISSIONS } from "@/config/permissions";
+import { isPracticeAvailable } from "./practice-availability";
 
 import { COMMISSION_DEAL_PRACTICE_TASK_ID } from "./commission-deal-practice-task";
 import { PAYMENT_FILE_PRACTICE_TASK_ID } from "./payment-file-practice-task";
@@ -34,8 +34,15 @@ const COMMISSION_DEAL_TASK_ENTRY: FirstStepsTask = {
   descriptionKey: "home.firstSteps.commissionDeal.description",
 };
 
+function paymentOrCommissionEntries(can: (permission: PermissionKey) => boolean): FirstStepsTask[] {
+  if (isPracticeAvailable(PAYMENT_FILE_PRACTICE_TASK_ID, can)) return [PAYMENT_FILE_TASK_ENTRY];
+  if (isPracticeAvailable(COMMISSION_DEAL_PRACTICE_TASK_ID, can))
+    return [COMMISSION_DEAL_TASK_ENTRY];
+  return [];
+}
+
 export function firstStepsTasks(can: (permission: PermissionKey) => boolean): FirstStepsTask[] {
-  return [
+  const everyHubTasks: FirstStepsTask[] = [
     {
       id: PRACTICE_INVOICE_TASK_ID,
       to: "/onboarding-tour/process-an-invoice",
@@ -48,10 +55,8 @@ export function firstStepsTasks(can: (permission: PermissionKey) => boolean): Fi
       titleKey: "home.firstSteps.stopCases.title",
       descriptionKey: "home.firstSteps.stopCases.description",
     },
-    can(PERMISSIONS.pagePaymentFile) && can(PERMISSIONS.paymentsWrite)
-      ? PAYMENT_FILE_TASK_ENTRY
-      : COMMISSION_DEAL_TASK_ENTRY,
-  ];
+  ].filter((task) => isPracticeAvailable(task.id, can));
+  return [...everyHubTasks, ...paymentOrCommissionEntries(can)];
 }
 
 export function resolveFirstStepsEntries(

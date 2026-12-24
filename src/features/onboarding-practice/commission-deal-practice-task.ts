@@ -30,6 +30,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-pick-property",
+        reloadResumesAtStepId: "commission-open-new-deal",
         group: text("groupCreate"),
         type: "check",
         role: "preparer",
@@ -44,6 +45,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-create-deal",
+        reloadResumesAtStepId: "commission-open-new-deal",
         group: text("groupCreate"),
         type: "check",
         role: "preparer",
@@ -72,6 +74,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-set-purchase-price",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -90,6 +93,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-set-buyer-rate",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -106,6 +110,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-set-buyer-payer",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -122,6 +127,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-add-buyer-co-payer",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -141,6 +147,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-split-buyer-share",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -158,6 +165,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-set-buyer-discount",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -177,6 +185,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-set-buyer-discount-reason",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -196,6 +205,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-set-seller-rate",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -211,6 +221,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-set-seller-payer",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -230,6 +241,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-view-calculation",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -245,6 +257,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-view-calculation-content",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "info",
         role: "commissionViewer",
@@ -259,6 +272,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-save-details",
+        reloadResumesAtStepId: "commission-set-notary-date",
         group: text("groupDetails"),
         type: "check",
         role: "preparer",
@@ -286,6 +300,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-set-handled-by",
+        reloadResumesAtStepId: "commission-open-ownership-tab",
         group: text("groupOwnership"),
         type: "check",
         role: "preparer",
@@ -300,6 +315,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-set-lead-won-by",
+        reloadResumesAtStepId: "commission-open-ownership-tab",
         group: text("groupOwnership"),
         type: "check",
         role: "preparer",
@@ -315,6 +331,7 @@ export function buildCommissionDealPracticeTask(t: PracticeTranslate): Onboardin
       },
       {
         id: "commission-save-ownership",
+        reloadResumesAtStepId: "commission-open-ownership-tab",
         group: text("groupOwnership"),
         type: "check",
         role: "preparer",

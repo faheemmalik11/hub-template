@@ -12,6 +12,7 @@ import type {
 
 import {
   useApprovalRules,
+  useBusinessLines,
   useChainPeople,
   useCreateApprovalRule,
   useCompanies,
@@ -24,10 +25,14 @@ import {
 import { useTranslation } from "@/lib/i18n";
 import type { ApprovalRule, ChainPerson } from "@/lib/data/types";
 
-export const APPROVAL_RULES_CONFIG: ApprovalRulesConfig = {
+const BASE_CONFIG: ApprovalRulesConfig = {
   dimensions: ["company", "supplier", "property"],
   maxSteps: 2,
   defaultChainLabels: [],
+};
+const CONFIG_WITH_BUSINESS_LINES: ApprovalRulesConfig = {
+  ...BASE_CONFIG,
+  dimensions: ["company", "supplier", "businessLine", "property"],
 };
 
 function toView(rule: ApprovalRule): ApprovalRuleView {
@@ -37,6 +42,7 @@ function toView(rule: ApprovalRule): ApprovalRuleView {
     scope: {
       company: rule.company_id,
       supplier: rule.supplier_id,
+      businessLine: rule.business_line_id,
       property: rule.property_id,
     },
     minAmount: rule.min_amount,
@@ -53,6 +59,7 @@ function toInput(draft: ApprovalRuleDraft): ApprovalRuleInput {
   return {
     company_id: draft.scope.company ?? null,
     supplier_id: draft.scope.supplier ?? null,
+    business_line_id: draft.scope.businessLine ?? null,
     property_id: draft.scope.property ?? null,
     min_amount: draft.minAmount,
     step_1_user_id: draft.steps[0],
@@ -70,6 +77,8 @@ export function useApprovalRulesAdapter(): ApprovalRulesAdapter {
   const companiesQuery = useCompanies();
   const suppliersQuery = useSuppliers();
   const propertiesQuery = useProperties();
+  const businessLinesQuery = useBusinessLines();
+  const usesBusinessLines = (businessLinesQuery.data ?? []).length > 0;
 
   const create = useCreateApprovalRule();
   const update = useUpdateApprovalRule();
@@ -86,6 +95,12 @@ export function useApprovalRulesAdapter(): ApprovalRulesAdapter {
         keywords: row.name,
       })),
       supplier: (suppliersQuery.data ?? []).map((row) => ({ id: row.id, label: row.name })),
+      businessLine: (businessLinesQuery.data ?? []).map((row) => ({
+        id: row.id,
+        label: row.code,
+        code: row.code,
+        keywords: row.name,
+      })),
       property: (propertiesQuery.data ?? []).map((row) => ({
         id: row.id,
         label: row.code,
@@ -93,7 +108,7 @@ export function useApprovalRulesAdapter(): ApprovalRulesAdapter {
         keywords: row.name ?? "",
       })),
     }),
-    [companiesQuery.data, suppliersQuery.data, propertiesQuery.data],
+    [companiesQuery.data, suppliersQuery.data, propertiesQuery.data, businessLinesQuery.data],
   );
 
   const approvers = useMemo<ApproverOption[]>(
@@ -140,7 +155,7 @@ export function useApprovalRulesAdapter(): ApprovalRulesAdapter {
   );
 
   return {
-    config: APPROVAL_RULES_CONFIG,
+    config: usesBusinessLines ? CONFIG_WITH_BUSINESS_LINES : BASE_CONFIG,
     rules: {
       data: rules,
 

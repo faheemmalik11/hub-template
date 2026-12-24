@@ -8,6 +8,7 @@ import {
   Landmark,
   MoreHorizontal,
   Package,
+  Percent,
   Plane,
   ShieldCheck,
   ShoppingCart,
@@ -28,7 +29,9 @@ import {
   formatEUR,
   useTranslation,
 } from "../adapter";
-import type { CostAnalysisScopeItem } from "../adapter";
+import { ErrorState, useCostAnalysisLineItems } from "../adapter";
+import type { CostAnalysisScopeFilter, CostAnalysisScopeItem } from "../adapter";
+import type { CostAnalysisItemSelection } from "../adapter";
 
 /**
  * Where a receipt is filed, as a path.
@@ -47,9 +50,10 @@ export interface CategoryPath {
 export interface BreakdownRow {
   key: string;
   label: string;
-  /** Positive magnitude. The sign lives in the label ("costs"), not in the number. */
+  /** Positive magnitude, except in a signed group, where the sign is the effect on the result. */
   amount: number;
-  items: CostAnalysisScopeItem[];
+  count: number;
+  selection: CostAnalysisItemSelection;
 }
 
 export interface BreakdownGroup {
@@ -70,6 +74,9 @@ export interface BreakdownGroup {
    * fallback and look unstyled.
    */
   styleKey?: string;
+  signed?: boolean;
+  totalLabel?: string;
+  hideTotal?: boolean;
 }
 
 /**
@@ -82,74 +89,36 @@ export interface BreakdownGroup {
  * The tint is identity only. Nothing here means "good" or "bad": the biggest cost line is not a
  * warning, it is just the biggest, and colouring it red would say otherwise.
  */
-// `bar` is spelled out rather than derived from `tile`: Tailwind scans source for complete class
-// names, so a computed "bg-violet-100".replace("100","400") produces a class that was never
-// generated and the bar renders transparent.
-const ROWS_STYLE: Record<string, { icon: typeof Plane; tile: string; text: string; bar: string }> =
-  {
-    advertising_travel: {
-      icon: Plane,
-      tile: "bg-violet-100",
-      text: "text-violet-700",
-      bar: "bg-violet-400",
-    },
-    vehicle: { icon: Car, tile: "bg-orange-100", text: "text-orange-700", bar: "bg-orange-400" },
-    cogs_sold: {
-      icon: ShoppingCart,
-      tile: "bg-amber-100",
-      text: "text-amber-700",
-      bar: "bg-amber-400",
-    },
-    insurance: {
-      icon: ShieldCheck,
-      tile: "bg-emerald-100",
-      text: "text-emerald-700",
-      bar: "bg-emerald-400",
-    },
-    other_costs: {
-      icon: MoreHorizontal,
-      tile: "bg-slate-100",
-      text: "text-slate-600",
-      bar: "bg-slate-400",
-    },
-    depreciation: {
-      icon: TrendingDown,
-      tile: "bg-rose-100",
-      text: "text-rose-700",
-      bar: "bg-rose-400",
-    },
-    business_tax: {
-      icon: Landmark,
-      tile: "bg-teal-100",
-      text: "text-teal-700",
-      bar: "bg-teal-400",
-    },
-    occupancy: { icon: Building2, tile: "bg-sky-100", text: "text-sky-700", bar: "bg-sky-400" },
-    repair_maintenance: {
-      icon: Wrench,
-      tile: "bg-fuchsia-100",
-      text: "text-fuchsia-700",
-      bar: "bg-fuchsia-400",
-    },
-    personnel: {
-      icon: Users,
-      tile: "bg-indigo-100",
-      text: "text-indigo-700",
-      bar: "bg-indigo-400",
-    },
-    cogs_material: {
-      icon: Package,
-      tile: "bg-cyan-100",
-      text: "text-cyan-700",
-      bar: "bg-cyan-400",
-    },
-  };
+const ROW_ICONS: Record<string, typeof Plane> = {
+  advertising_travel: Plane,
+  vehicle: Car,
+  cogs_sold: ShoppingCart,
+  insurance: ShieldCheck,
+  other_costs: MoreHorizontal,
+  depreciation: TrendingDown,
+  business_tax: Landmark,
+  occupancy: Building2,
+  repair_maintenance: Wrench,
+  personnel: Users,
+  cogs_material: Package,
+  other_op_income: Banknote,
+  interest_expense: Percent,
+  other_neutral_expense: MoreHorizontal,
+  interest_income: Percent,
+  other_neutral_income: MoreHorizontal,
+  tax_income_earnings: Landmark,
+};
+const ROW_COLOURS = { tile: "bg-brand-tint", text: "text-brand-dark", bar: "bg-brand-soft" };
 const STANDARD_STYLE = {
   icon: Banknote,
   tile: "bg-muted",
   text: "text-muted-foreground",
   bar: "bg-muted-foreground/40",
 };
+function rowStyle(key: string | undefined, fallbackKey?: string) {
+  const icon = (key && ROW_ICONS[key]) || (fallbackKey && ROW_ICONS[fallbackKey]);
+  return icon ? { icon, ...ROW_COLOURS } : STANDARD_STYLE;
+}
 
 /**
  * The row highlight, carried by the CELLS rather than the row.
@@ -160,10 +129,6 @@ const STANDARD_STYLE = {
  */
 const HOVER = "transition-colors group-hover:bg-muted/60";
 
-/** Rows before the entries table starts loading more, and how many it appends each time. */
-const FIRST_PAGE = 12;
-const LOADMORE = 25;
-
 /**
  * The entries behind one category, as a scrolling table.
  *
@@ -172,18 +137,34 @@ const LOADMORE = 25;
  * The sentinel row appends the next batch as it comes into view.
  */
 export function EntriesTable({
-  items,
+  scope,
+  selection,
   categoryFor,
   onOpenDocument,
   onOpenManualBooking,
 }: {
-  items: CostAnalysisScopeItem[];
+  scope: CostAnalysisScopeFilter;
+  selection: CostAnalysisItemSelection;
   categoryFor?: (item: CostAnalysisScopeItem) => CategoryPath | null;
   onOpenDocument: (id: string) => void;
   onOpenManualBooking: () => void;
 }) {
   const { t } = useTranslation();
-  const { visible, sentinel, hatMore, rest } = useInfiniteRows(items, FIRST_PAGE, LOADMORE);
+  const list = useCostAnalysisLineItems({ scope, selection });
+  const { items } = list;
+  const sentinel = useInfiniteRows({
+    loaded: items.length,
+    hasMore: list.hasMore,
+    isFetchingMore: list.isFetchingMore,
+    fetchMore: list.fetchMore,
+  });
+  const rest = Math.max(list.totalCount - items.length, 0);
+
+  if (list.isError) return <ErrorState error={list.error} onRetry={list.refetch} />;
+  if (list.isLoading) return <Skeleton className="h-40 w-full" />;
+  if (items.length === 0) {
+    return <p className="text-sm text-muted-foreground">{t("reports.breakdown.noEntries")}</p>;
+  }
 
   return (
     <div className="max-h-[28rem] overflow-y-auto">
@@ -201,7 +182,7 @@ export function EntriesTable({
           </tr>
         </thead>
         <tbody>
-          {items.slice(0, visible).map((item, idx) => {
+          {items.map((item, idx) => {
             const clickable = !!item.documentId || !!item.manualBookingSourceId;
             const path = categoryFor?.(item) ?? null;
             const open = () => {
@@ -261,7 +242,7 @@ export function EntriesTable({
               </tr>
             );
           })}
-          {hatMore && (
+          {list.hasMore && (
             <tr ref={sentinel as React.RefObject<HTMLTableRowElement>}>
               <td colSpan={categoryFor ? 4 : 3} className="py-2 text-sm text-muted-foreground">
                 {t("reports.receiptList.more", { count: rest })}
@@ -282,12 +263,12 @@ export function EntriesTable({
  * floated near the top while the long group's sat ten rows down. Two tables let the total be pushed
  * to the bottom of the grid cell; explicit widths are what keeps their columns in line.
  */
-function Columns() {
+function Columns({ showShare = true }: { showShare?: boolean }) {
   return (
     <colgroup>
       <col />
       <col className="w-28 sm:w-32" />
-      <col className="w-16 sm:w-48" />
+      {showShare && <col className="w-16 sm:w-48" />}
       <col className="w-14 sm:w-20" />
     </colgroup>
   );
@@ -315,7 +296,8 @@ function GroupsTable({
   onOpen: (row: BreakdownRow) => void;
 }) {
   const { t } = useTranslation();
-  const countTotal = group.rows.reduce((n, z) => n + z.items.length, 0);
+  const countTotal = group.rows.reduce((n, z) => n + z.count, 0);
+  const showShare = !group.signed;
 
   return (
     // Full height + mt-auto on the totals: both groups' totals then land on one line at the bottom
@@ -328,14 +310,16 @@ function GroupsTable({
         )}
       </h3>
       <table className="mt-2 w-full text-sm">
-        <Columns />
+        <Columns showShare={showShare} />
         <thead>
           <tr className="text-left text-muted-foreground">
             <th className="py-2 pl-3 pr-2 font-normal">{t("reports.breakdown.colCategory")}</th>
             <th className="py-2 pl-2 pr-3 text-right font-normal sm:pr-8">
               {t("reports.col.amount")}
             </th>
-            <th className="py-2 pl-2 text-left font-normal">{t("reports.breakdown.colShare")}</th>
+            {showShare && (
+              <th className="py-2 pl-2 text-left font-normal">{t("reports.breakdown.colShare")}</th>
+            )}
             <th className="py-2 pl-2 pr-3 text-right font-normal">
               {t("reports.breakdown.colCount")}
             </th>
@@ -370,15 +354,12 @@ function GroupsTable({
               </tr>
             ))}
           {group.rows.map((z) => {
-            const share = totalCost > 0 ? (z.amount / totalCost) * 100 : null;
-            const style =
-              ROWS_STYLE[z.key] ??
-              (group.styleKey ? ROWS_STYLE[group.styleKey] : undefined) ??
-              STANDARD_STYLE;
+            const share = showShare && totalCost > 0 ? (z.amount / totalCost) * 100 : null;
+            const style = rowStyle(z.key, group.styleKey);
             const Icon = style.icon;
             // A row with nothing behind it opens nothing. Left clickable it would have offered a
             // dialog whose only content is "no entries", which is the row already telling you that.
-            const clickable = !laden && z.items.length > 0;
+            const clickable = !laden && z.count > 0;
             return (
               <tr
                 key={z.key}
@@ -423,29 +404,31 @@ function GroupsTable({
                 >
                   {formatEUR(z.amount)}
                 </td>
-                <td className={cn("py-2 pl-2 text-muted-foreground", clickable && HOVER)}>
-                  {share == null ? (
-                    "—"
-                  ) : (
-                    // Track left-aligned and the same width on every row, so the bars form one
-                    // column the eye can run down. Right-aligned beside a percentage of varying
-                    // width, each bar started at a different x and the ranking was unreadable.
-                    // The number keeps a fixed box of its own so the digits still line up.
-                    <span className="flex items-center gap-2.5">
-                      <span className="hidden h-2.5 w-24 shrink-0 overflow-hidden rounded-full bg-muted sm:block">
-                        <span
-                          className={cn("block h-full rounded-full", style.bar)}
-                          // A floor of 1.5 %, or a category worth 0,4 % draws nothing at all and
-                          // reads as missing rather than small.
-                          style={{ width: `${Math.max(share, 1.5)}%` }}
-                        />
+                {showShare && (
+                  <td className={cn("py-2 pl-2 text-muted-foreground", clickable && HOVER)}>
+                    {share == null ? (
+                      "—"
+                    ) : (
+                      // Track left-aligned and the same width on every row, so the bars form one
+                      // column the eye can run down. Right-aligned beside a percentage of varying
+                      // width, each bar started at a different x and the ranking was unreadable.
+                      // The number keeps a fixed box of its own so the digits still line up.
+                      <span className="flex items-center gap-2.5">
+                        <span className="hidden h-2.5 w-24 shrink-0 overflow-hidden rounded-full bg-muted sm:block">
+                          <span
+                            className={cn("block h-full rounded-full", style.bar)}
+                            // A floor of 1.5 %, or a category worth 0,4 % draws nothing at all and
+                            // reads as missing rather than small.
+                            style={{ width: `${Math.max(share, 1.5)}%` }}
+                          />
+                        </span>
+                        <span className="w-14 shrink-0 text-right tabular-nums">
+                          {share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %
+                        </span>
                       </span>
-                      <span className="w-14 shrink-0 text-right tabular-nums">
-                        {share.toLocaleString("de-DE", { maximumFractionDigits: 1 })} %
-                      </span>
-                    </span>
-                  )}
-                </td>
+                    )}
+                  </td>
+                )}
                 <td
                   className={cn(
                     "py-2 pl-2 pr-3 text-right tabular-nums text-muted-foreground",
@@ -453,7 +436,7 @@ function GroupsTable({
                     "rounded-r-md",
                   )}
                 >
-                  {z.items.length}
+                  {z.count}
                 </td>
               </tr>
             );
@@ -461,34 +444,38 @@ function GroupsTable({
         </tbody>
       </table>
 
-      <table className="mt-auto w-full text-sm">
-        <Columns />
-        <tbody>
-          <tr className="border-t border-foreground/25 font-medium">
-            <td className="py-2 pl-3 pr-2 text-foreground">
-              {t("reports.breakdown.total", { group: group.label })}
-            </td>
-            <td className="py-2 pl-2 pr-3 text-right tabular-nums text-foreground sm:pr-8">
-              {laden ? <Skeleton className="ml-auto h-4 w-24" /> : formatEUR(group.total)}
-            </td>
-            <td className="py-2 pl-2 text-muted-foreground">
-              <span className="flex items-center gap-2.5">
-                <span className="hidden w-24 shrink-0 sm:block" aria-hidden />
-                <span className="w-14 shrink-0 text-right tabular-nums">
-                  {totalCost > 0
-                    ? `${((group.total / totalCost) * 100).toLocaleString("de-DE", {
-                        maximumFractionDigits: 1,
-                      })} %`
-                    : "—"}
-                </span>
-              </span>
-            </td>
-            <td className="py-2 pl-2 pr-3 text-right tabular-nums text-muted-foreground">
-              {countTotal}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      {!group.hideTotal && (
+        <table className="mt-auto w-full text-sm">
+          <Columns showShare={showShare} />
+          <tbody>
+            <tr className="border-t border-foreground/25 font-medium">
+              <td className="py-2 pl-3 pr-2 text-foreground">
+                {group.totalLabel ?? t("reports.breakdown.total", { group: group.label })}
+              </td>
+              <td className="py-2 pl-2 pr-3 text-right tabular-nums text-foreground sm:pr-8">
+                {laden ? <Skeleton className="ml-auto h-4 w-24" /> : formatEUR(group.total)}
+              </td>
+              {showShare && (
+                <td className="py-2 pl-2 text-muted-foreground">
+                  <span className="flex items-center gap-2.5">
+                    <span className="hidden w-24 shrink-0 sm:block" aria-hidden />
+                    <span className="w-14 shrink-0 text-right tabular-nums">
+                      {totalCost > 0
+                        ? `${((group.total / totalCost) * 100).toLocaleString("de-DE", {
+                            maximumFractionDigits: 1,
+                          })} %`
+                        : "—"}
+                    </span>
+                  </span>
+                </td>
+              )}
+              <td className="py-2 pl-2 pr-3 text-right tabular-nums text-muted-foreground">
+                {countTotal}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }
@@ -512,6 +499,7 @@ function GroupsTable({
  * everything, including this.
  */
 export function Breakdown({
+  scope,
   groups,
   hint,
   laden,
@@ -519,6 +507,7 @@ export function Breakdown({
   onOpenDocument,
   onOpenManualBooking,
 }: {
+  scope: CostAnalysisScopeFilter;
   groups: BreakdownGroup[];
   /** Still fetching: headings and columns render, the cells carry placeholders. */
   laden?: boolean;
@@ -536,8 +525,9 @@ export function Breakdown({
   // Measured within one group instead, "Materials & goods" was a single row reading 100 %, which is
   // true of its own group and says nothing — the reader wants to know how big materials are against
   // everything they spend.
-  const totalCost = groups.reduce((n, g) => n + g.total, 0);
-  const style = (open && ROWS_STYLE[open.key]) || STANDARD_STYLE;
+  const costGroups = groups.filter((g) => !g.signed);
+  const totalCost = costGroups.reduce((n, g) => n + g.total, 0);
+  const style = rowStyle(open?.key);
   const OpenIcon = style.icon;
 
   if (groups.length === 0 && !laden) return null;
@@ -567,7 +557,7 @@ export function Breakdown({
 
       {/* Names the denominator. Without it a group footer reading "83,6 %" is a share of something
           the reader cannot see. */}
-      {groups.length > 1 && (
+      {costGroups.length > 1 && (
         <p className="mt-4 flex items-baseline justify-end gap-3 border-t border-border pt-3 text-sm text-muted-foreground">
           <span>{t("reports.breakdown.totalCosts")}</span>
           <span className="text-base font-semibold tabular-nums text-foreground">
@@ -597,14 +587,15 @@ export function Breakdown({
               </span>
               <span className="inline-flex items-center gap-1.5 rounded-md bg-muted px-2.5 py-1 text-sm font-normal text-muted-foreground">
                 <FileText className="size-3.5" />
-                {t("reports.breakdown.count", { count: open?.items.length ?? 0 })}
+                {t("reports.breakdown.count", { count: open?.count ?? 0 })}
               </span>
             </DialogTitle>
           </DialogHeader>
 
-          {open && open.items.length > 0 ? (
+          {open && open.count > 0 ? (
             <EntriesTable
-              items={open.items}
+              scope={scope}
+              selection={open.selection}
               categoryFor={categoryFor}
               onOpenDocument={onOpenDocument}
               onOpenManualBooking={onOpenManualBooking}

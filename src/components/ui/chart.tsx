@@ -42,6 +42,8 @@ const ChartContainer = React.forwardRef<
   const uniqueId = React.useId();
   const chartId = `chart-${id || uniqueId.replace(/:/g, "")}`;
 
+  React.useEffect(() => () => document.getElementById("recharts_measurement_span")?.remove(), []);
+
   return (
     <ChartContext.Provider value={{ config }}>
       <div

@@ -19964,3 +19964,271 @@ create trigger marketplace_platforms_trim_text before insert or update on public
     for each row execute function public.trim_text_columns('collective_contact_name', 'name');
 
 commit;
+
+-- ===================================================================== 0158_document_buckets_have_a_size_limit.sql
+
+update storage.buckets
+  set file_size_limit = 104857600
+  where id in ('documents', 'outgoing-invoice-files');
+
+-- ===================================================================== 0159_policies_evaluate_helpers_once_per_query.sql
+
+do $$
+declare
+  policy record;
+  helper_call constant text := '(?<!select |SELECT )\m(practice_mode_active|current_app_user_id|current_crm_external_id|may_read|may_write|has_permission|is_admin)\(([^()]*)\)';
+  new_using text;
+  new_check text;
+  statement text;
+begin
+  for policy in
+    select p.polrelid::regclass as table_name,
+           p.polname as policy_name,
+           pg_get_expr(p.polqual, p.polrelid) as using_expression,
+           pg_get_expr(p.polwithcheck, p.polrelid) as check_expression
+    from pg_policy p
+    join pg_class c on c.oid = p.polrelid
+    where c.relnamespace = 'public'::regnamespace
+      and (pg_get_expr(p.polqual, p.polrelid) ~ helper_call
+           or pg_get_expr(p.polwithcheck, p.polrelid) ~ helper_call)
+  loop
+    new_using := regexp_replace(policy.using_expression, helper_call, '(select \1(\2))', 'g');
+    new_check := regexp_replace(policy.check_expression, helper_call, '(select \1(\2))', 'g');
+    statement := format('alter policy %I on %s', policy.policy_name, policy.table_name);
+    if new_using is not null then statement := statement || format(' using (%s)', new_using); end if;
+    if new_check is not null then statement := statement || format(' with check (%s)', new_check); end if;
+    execute statement;
+  end loop;
+end $$;
+
+-- ===================================================================== 0160_payment_file_practice_payer_iban_is_valid.sql
+
+-- The practice payer account needs an IBAN that passes the checksum, or building the file is refused.
+
+begin;
+
+CREATE OR REPLACE FUNCTION public.seed_payment_file_practice_data() RETURNS uuid[]
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare
+  v_user_id uuid := public.current_app_user_id();
+  v_tag text;
+  v_company_id uuid;
+  v_supplier_id uuid;
+  v_bank_account_id uuid;
+  v_document_id uuid;
+begin
+  if v_user_id is null then
+    raise exception 'seed_payment_file_practice_data: no signed-in app user';
+  end if;
+
+  v_tag := substr(replace(v_user_id::text, '-', ''), 1, 8);
+
+  select id into v_company_id from public.companies
+   where is_demo and demo_owner_user_id = v_user_id and code = 'DEMO-' || v_tag;
+  if v_company_id is null then
+    raise exception 'seed_payment_file_practice_data: no demo company for user %, seedPracticeData should have run first', v_user_id;
+  end if;
+
+  select id into v_supplier_id from public.suppliers
+   where is_demo and demo_owner_user_id = v_user_id and name = 'Dachdecker Brandt';
+  if v_supplier_id is not null then
+    update public.suppliers set deleted_at = null where id = v_supplier_id and deleted_at is not null;
+  else
+    insert into public.suppliers (name, is_demo, demo_owner_user_id)
+    values ('Dachdecker Brandt', true, v_user_id)
+    returning id into v_supplier_id;
+  end if;
+
+  select id into v_bank_account_id from public.supplier_bank_accounts
+   where supplier_id = v_supplier_id and iban = 'DE89370400440532013000';
+  if v_bank_account_id is not null then
+    update public.supplier_bank_accounts
+       set deleted_at = null, is_active = true, is_payable = true,
+           confirmed_at = coalesce(confirmed_at, now())
+     where id = v_bank_account_id;
+  else
+    insert into public.supplier_bank_accounts (
+      supplier_id, iban, bic, source, is_active, is_payable, confirmed_at
+    )
+    values (
+      v_supplier_id, 'DE89370400440532013000', 'COBADEFFXXX', 'human', true, true, now()
+    )
+    returning id into v_bank_account_id;
+  end if;
+
+  select id into v_document_id from public.documents
+   where is_demo and demo_owner_user_id = v_user_id
+     and payment_reference = 'BRANDT RE 2026-2201 890,00';
+  if v_document_id is not null then
+    update public.documents
+       set deleted_at = null, company_id = v_company_id, supplier_id = v_supplier_id,
+           workflow_status = 'approved_final', paid_at = null,
+           due_date = current_date + 4
+     where id = v_document_id;
+  else
+    insert into public.documents (
+      issuer, supplier_id, invoice_number, document_date, due_date,
+      amount_net, vat_rate, vat_amount, amount_gross, currency,
+      payment_reference, payment_method, workflow_status,
+      company_id, is_invoice, is_demo, demo_owner_user_id
+    )
+    values (
+      'Dachdecker Brandt', v_supplier_id, 'RE-2026-2201', current_date - 10, current_date + 4,
+      747.90, 19, 142.10, 890.00, 'EUR',
+      'BRANDT RE 2026-2201 890,00', 'transfer', 'approved_final',
+      v_company_id, true, true, v_user_id
+    )
+    returning id into v_document_id;
+  end if;
+
+  insert into public.document_bank_accounts (document_id, supplier_bank_account_id, position)
+  select v_document_id, v_bank_account_id, 1
+   where not exists (
+     select 1 from public.document_bank_accounts
+      where document_id = v_document_id and supplier_bank_account_id = v_bank_account_id
+   );
+
+  if not exists (select 1 from public.payment_settings where company_id = v_company_id) then
+    insert into public.payment_settings (company_id, label, payer_name, payer_iban, is_default)
+    values (v_company_id, 'Demo-Geschäftskonto', 'Demo Immobilien GmbH', 'DE84500105174917781216', true);
+  end if;
+
+  update public.payment_files f
+     set status = 'discarded'
+    from public.payment_file_items i
+   where i.payment_file_id = f.id
+     and i.document_id = v_document_id
+     and f.status <> 'discarded';
+
+  update public.documents
+     set paid_at = now(), paid_source = 'payment_file'
+   where is_demo and demo_owner_user_id = v_user_id
+     and company_id = v_company_id
+     and workflow_status = 'approved_final'
+     and paid_at is null
+     and id <> v_document_id;
+
+  return array[v_document_id];
+end $$;
+
+revoke execute on function public.seed_payment_file_practice_data() from public, anon;
+grant execute on function public.seed_payment_file_practice_data() to authenticated;
+
+update public.payment_settings
+   set payer_iban = 'DE84500105174917781216'
+ where payer_iban = 'DE02500105174917781216';
+
+commit;
+
+-- ===================================================================== 0161_document_buckets_accept_only_known_file_types_from_people.sql
+
+-- People upload straight to storage with their own login. The pipeline uses the service key and keeps its own file types.
+
+begin;
+
+drop policy if exists documents_bucket_write on storage.objects;
+create policy documents_bucket_write on storage.objects
+    for insert to authenticated
+    with check (
+        bucket_id = 'documents'
+        and public.may_write('documents.write')
+        and lower(name) ~ '\.(pdf|jpe?g|png|xml|txt)$'
+    );
+
+drop policy if exists outgoing_invoice_files_bucket_write on storage.objects;
+create policy outgoing_invoice_files_bucket_write on storage.objects
+    for insert to authenticated
+    with check (
+        bucket_id = 'outgoing-invoice-files'
+        and public.may_write('documents.write')
+        and lower(name) ~ '\.(pdf|jpe?g|png|xml)$'
+    );
+
+commit;
+
+-- ===================================================================== 0162_percentage_columns_stay_within_zero_and_one_hundred.sql
+
+begin;
+
+alter table public.deals drop constraint if exists deals_vat_rate_within_percent_range;
+alter table public.deals add constraint deals_vat_rate_within_percent_range
+    check (vat_rate >= 0 and vat_rate <= 100) not valid;
+
+alter table public.assignment_rules drop constraint if exists assignment_rules_vat_rate_within_percent_range;
+alter table public.assignment_rules add constraint assignment_rules_vat_rate_within_percent_range
+    check (vat_rate is null or (vat_rate >= 0 and vat_rate <= 100)) not valid;
+
+alter table public.assignment_rules drop constraint if exists assignment_rules_vat_deductible_pct_within_percent_range;
+alter table public.assignment_rules add constraint assignment_rules_vat_deductible_pct_within_percent_range
+    check (vat_deductible_pct is null or (vat_deductible_pct >= 0 and vat_deductible_pct <= 100)) not valid;
+
+alter table public.bonus_settings drop constraint if exists bonus_settings_lead_shares_within_percent_range;
+alter table public.bonus_settings add constraint bonus_settings_lead_shares_within_percent_range
+    check (
+        company_lead_share_percent >= 0 and company_lead_share_percent <= 100
+        and own_lead_share_percent >= 0 and own_lead_share_percent <= 100
+    ) not valid;
+
+commit;
+
+-- ===================================================================== 0163_dates_entered_by_people_stay_within_supported_years.sql
+
+begin;
+
+alter table public.deals drop constraint if exists deals_notarised_on_within_supported_years;
+alter table public.deals add constraint deals_notarised_on_within_supported_years
+    check (notarised_on is null or notarised_on between date '1990-01-01' and date '2099-12-31') not valid;
+
+alter table public.deals drop constraint if exists deals_purchase_price_due_date_within_supported_years;
+alter table public.deals add constraint deals_purchase_price_due_date_within_supported_years
+    check (purchase_price_due_date is null or purchase_price_due_date between date '1990-01-01' and date '2099-12-31') not valid;
+
+alter table public.deal_costs drop constraint if exists deal_costs_incurred_on_within_supported_years;
+alter table public.deal_costs add constraint deal_costs_incurred_on_within_supported_years
+    check (incurred_on is null or incurred_on between date '1990-01-01' and date '2099-12-31') not valid;
+
+alter table public.deal_donations drop constraint if exists deal_donations_handover_date_within_supported_years;
+alter table public.deal_donations add constraint deal_donations_handover_date_within_supported_years
+    check (handover_date is null or handover_date between date '1990-01-01' and date '2099-12-31') not valid;
+
+alter table public.broker_bonuses drop constraint if exists broker_bonuses_earned_on_within_supported_years;
+alter table public.broker_bonuses add constraint broker_bonuses_earned_on_within_supported_years
+    check (earned_on is null or earned_on between date '1990-01-01' and date '2099-12-31') not valid;
+
+alter table public.deal_referrer_bonuses drop constraint if exists deal_referrer_bonuses_earned_on_within_supported_years;
+alter table public.deal_referrer_bonuses add constraint deal_referrer_bonuses_earned_on_within_supported_years
+    check (earned_on is null or earned_on between date '1990-01-01' and date '2099-12-31') not valid;
+
+alter table public.manual_bookings drop constraint if exists manual_bookings_period_within_supported_years;
+alter table public.manual_bookings add constraint manual_bookings_period_within_supported_years
+    check (period is null or period between date '1990-01-01' and date '2099-12-31') not valid;
+
+alter table public.manual_bookings drop constraint if exists manual_bookings_recurrence_until_within_supported_years;
+alter table public.manual_bookings add constraint manual_bookings_recurrence_until_within_supported_years
+    check (recurrence_until is null or recurrence_until between date '1990-01-01' and date '2099-12-31') not valid;
+
+alter table public.invoice_settings drop constraint if exists invoice_settings_transfer_cutoff_within_supported_years;
+alter table public.invoice_settings add constraint invoice_settings_transfer_cutoff_within_supported_years
+    check (lexware_transfer_cutoff_date is null or lexware_transfer_cutoff_date between date '1990-01-01' and date '2099-12-31') not valid;
+
+alter table public.bonus_settings drop constraint if exists bonus_settings_referral_date_cutover_within_supported_years;
+alter table public.bonus_settings add constraint bonus_settings_referral_date_cutover_within_supported_years
+    check (referral_date_cutover is null or referral_date_cutover between date '1990-01-01' and date '2099-12-31') not valid;
+
+alter table public.manual_bookings drop constraint if exists manual_bookings_recurrence_ends_after_it_starts;
+alter table public.manual_bookings add constraint manual_bookings_recurrence_ends_after_it_starts
+    check (recurrence_until is null or recurrence_until >= period) not valid;
+
+commit;
+
+-- ===================================================================== 0164_outgoing_invoice_status_accepts_uploaded_invoice_statuses.sql
+
+begin;
+
+alter table public.outgoing_invoices drop constraint if exists outgoing_invoices_status_known;
+alter table public.outgoing_invoices add constraint outgoing_invoices_status_known
+    check (status in ('draft', 'open', 'sent', 'paid', 'paidoff', 'overdue', 'cancelled', 'voided'));
+
+commit;

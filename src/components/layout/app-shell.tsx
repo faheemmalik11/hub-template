@@ -69,13 +69,17 @@ import { NoAccess } from "@/components/layout/no-access";
 import { featureKeyForPath, firstAllowedPath, ROUTES } from "@/config/routes";
 import { useAuth } from "@/lib/auth";
 import { PERMISSIONS, type PermissionKey } from "@/config/permissions";
-import { useActingAs, useInvoicesReturnedToMe } from "@/data";
+import { useActingAs, useMyAttentionCounts } from "@/data";
 import { useTranslation } from "@/lib/i18n";
-import { pageTitle } from "@/config/brand";
+import { BRAND, pageTitle } from "@/config/brand";
 import { useTourLabels, useTours } from "@/lib/tour/tours";
 import { OnboardingEventsProvider } from "@/kit/components/onboarding";
 import { OnboardingPracticeProvider, useOnboardingPractice } from "@/kit/onboarding";
 import { OnboardingPracticeRunner } from "@/features/onboarding-practice/onboarding-practice-runner";
+import {
+  isPracticeAvailable,
+  isPracticeRouteAvailable,
+} from "@/features/onboarding-practice/practice-availability";
 import { useTourSeenStore } from "@/lib/tour/use-tour-seen-store";
 import { TourOpenFlag } from "@/lib/tour/tour-open-flag";
 import { cn } from "@/lib/utils";
@@ -153,8 +157,6 @@ const nav: NavEntry[] = [
     tourId: "shell-nav-zahlungen",
     icon: Wallet,
     items: [
-      { labelKey: "nav.openItems", to: "/open-items", icon: Coins },
-      { labelKey: "nav.bankTransactions", to: "/bank-transactions", icon: ArrowLeftRight },
       // Bank connections used to be a second entry here. They are now the group headers of the
       // accounts table on /bankkonten, together with the sync controls and the sync log, so the
       // menu no longer offers two routes to the same subject. The connection layer is still gated
@@ -163,6 +165,8 @@ const nav: NavEntry[] = [
       // relationship, neither has a company_id to scope by, and migration 20260819160000 denies
       // both to the assistant role at the database.
       { labelKey: "nav.bankAccounts", to: "/bank-accounts", icon: Landmark },
+      { labelKey: "nav.bankTransactions", to: "/bank-transactions", icon: ArrowLeftRight },
+      { labelKey: "nav.openItems", to: "/open-items", icon: Coins },
       { labelKey: "nav.oposWhitelist", to: "/opos-whitelist", icon: ListChecks },
       {
         labelKey: "nav.paymentFile",
@@ -384,8 +388,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   // In-app "returned to me" notification (Briefing Screen 6) — no email/push, just a count badge
   // on the group the invoices tab lives under, refreshed on the normal query staleTime.
   const { actingAs } = useActingAs();
-  const returnedToMeQ = useInvoicesReturnedToMe(actingAs?.id ?? null, actingAs?.name ?? null);
-  const returnedToMeCount = returnedToMeQ.data?.length ?? 0;
+  const returnedToMeQ = useMyAttentionCounts(actingAs?.id ?? null, actingAs?.name ?? null);
+  const returnedToMeCount = returnedToMeQ.data?.returned ?? 0;
 
   const badges = useMemo<Record<string, ShellBadge>>(
     () => ({
@@ -407,14 +411,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     () =>
       onboardingTourNav.items
         .filter((child) => linkVisible(child, can, permissionsUnavailable))
-        .filter(
-          (child) => child.to !== "/onboarding-tour/payment-file" || can(PERMISSIONS.paymentsWrite),
-        )
+        .filter((child) => isPracticeRouteAvailable(child.to, can))
         .filter(
           (child) =>
             child.to !== "/onboarding-tour/commission-deal" ||
-            !can(PERMISSIONS.pagePaymentFile) ||
-            !can(PERMISSIONS.paymentsWrite),
+            !isPracticeAvailable("payment-file", can),
         ),
     [can, permissionsUnavailable],
   );
@@ -471,7 +472,17 @@ export function AppShell({ children }: { children: ReactNode }) {
                 aria-label={t("nav.toOverview")}
                 className="flex items-center gap-2 overflow-hidden"
               >
-                <Logo className="h-7 shrink-0 group-data-[collapsible=icon]:h-6" />
+                {BRAND.assets.logo.mark ? (
+                  <>
+                    <Logo className="h-7 shrink-0 group-data-[collapsible=icon]:hidden" />
+                    <Logo
+                      variant="mark"
+                      className="hidden h-7 shrink-0 group-data-[collapsible=icon]:inline-block"
+                    />
+                  </>
+                ) : (
+                  <Logo className="h-7 shrink-0 group-data-[collapsible=icon]:h-6" />
+                )}
               </Link>
             }
             headerActions={

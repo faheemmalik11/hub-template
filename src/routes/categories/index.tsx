@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Dialog,
   DialogContent,
@@ -48,20 +49,28 @@ import { useTranslation } from "@/lib/i18n";
 import { useAuth } from "@/lib/auth";
 import type { CostAnalysisCategory } from "@/lib/data/types";
 import { LEER } from "@/components/assignment/rule-row";
+import { ChartOfAccountsTab } from "@/components/assignment/chart-of-accounts-tab";
 import { NewCategoryDialog } from "@/components/categories/new-category-dialog";
+import { shouldShowCategoryTypeColumn } from "@/components/categories/category-columns";
 import { pageTitle } from "@/config/brand";
 import { errorText } from "@/lib/data/format";
 import { useFeature } from "@/data/use-feature";
 import { PERMISSIONS } from "@/config/permissions";
+import { tabSearch, useTabParam } from "@/lib/use-tab-param";
 
 export const Route = createFileRoute("/categories/")({
+  validateSearch: tabSearch,
   head: () => ({ meta: [{ title: pageTitle("Kategorien") }] }),
   staticData: { titleKey: "categories" },
   component: CategoriesPage,
 });
 
+const CATEGORY_TABS = ["categories", "chartOfAccounts"] as const;
+
 function CategoriesPage() {
   const { t } = useTranslation();
+  const chartOfAccountsTabOn = useFeature(PERMISSIONS.categoriesChartOfAccountsTab);
+  const [tab, setTab] = useTabParam(CATEGORY_TABS, "categories");
   return (
     <div>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
@@ -72,7 +81,24 @@ function CategoriesPage() {
       </p>
 
       <div data-tour="assignment-categories" className="mt-6">
-        <CategoriesTab />
+        {chartOfAccountsTabOn ? (
+          <Tabs value={tab} onValueChange={setTab}>
+            <TabsList>
+              <TabsTrigger value="categories">{t("categories.tab.categories")}</TabsTrigger>
+              <TabsTrigger value="chartOfAccounts">
+                {t("categories.tab.chartOfAccounts")}
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="categories" className="mt-6">
+              <CategoriesTab />
+            </TabsContent>
+            <TabsContent value="chartOfAccounts" className="mt-6">
+              <ChartOfAccountsTab />
+            </TabsContent>
+          </Tabs>
+        ) : (
+          <CategoriesTab />
+        )}
       </div>
     </div>
   );
@@ -86,6 +112,7 @@ function CategoriesTab() {
   const canWriteMasterData = can(PERMISSIONS.masterDataWrite);
   const lexofficeDocumentSyncOn = useFeature(PERMISSIONS.lexofficeDocumentSync);
   const lexofficeCategoriesQ = useLexofficeCategories(lexofficeDocumentSyncOn);
+  const showTypeColumn = useMemo(() => shouldShowCategoryTypeColumn(categories), [categories]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
   const coarse = useMemo(
@@ -184,7 +211,10 @@ function CategoriesTab() {
         </div>
       ) : categoriesQ.isLoading ? (
         <div className="mt-6">
-          <TableSkeleton rows={8} cols={lexofficeDocumentSyncOn ? 5 : 4} />
+          <TableSkeleton
+            rows={8}
+            cols={(lexofficeDocumentSyncOn ? 4 : 3) + (showTypeColumn ? 1 : 0)}
+          />
         </div>
       ) : coarse.length === 0 ? (
         <p className="mt-6 rounded-xl border border-border p-8 text-center text-sm text-muted-foreground">
@@ -197,7 +227,7 @@ function CategoriesTab() {
               <TableHeader>
                 <TableRow>
                   <TableHead>{t("categories.col.name")}</TableHead>
-                  <TableHead>{t("categories.col.type")}</TableHead>
+                  {showTypeColumn && <TableHead>{t("categories.col.type")}</TableHead>}
                   <TableHead>{t("categories.col.hint")}</TableHead>
                   {lexofficeDocumentSyncOn && (
                     <TableHead>{t("categories.col.lexwareCategory")}</TableHead>
@@ -230,11 +260,13 @@ function CategoriesTab() {
                             </button>
                           </div>
                         </TableCell>
-                        <TableCell className="text-xs text-muted-foreground">
-                          {t(
-                            `categories.block.${group.direction === "incoming" ? "einnahmen" : "kosten"}`,
-                          )}
-                        </TableCell>
+                        {showTypeColumn && (
+                          <TableCell className="text-xs text-muted-foreground">
+                            {t(
+                              `categories.block.${group.direction === "incoming" ? "einnahmen" : "kosten"}`,
+                            )}
+                          </TableCell>
+                        )}
                         <TableCell className="text-xs text-muted-foreground">
                           {group.note}
                         </TableCell>
@@ -262,11 +294,13 @@ function CategoriesTab() {
                               <TableCell className="pl-8 text-sm text-foreground">
                                 {k.name}
                               </TableCell>
-                              <TableCell className="text-xs text-muted-foreground">
-                                {t(
-                                  `categories.block.${k.direction === "incoming" ? "einnahmen" : "kosten"}`,
-                                )}
-                              </TableCell>
+                              {showTypeColumn && (
+                                <TableCell className="text-xs text-muted-foreground">
+                                  {t(
+                                    `categories.block.${k.direction === "incoming" ? "einnahmen" : "kosten"}`,
+                                  )}
+                                </TableCell>
+                              )}
                               <TableCell className="text-xs text-muted-foreground">
                                 {k.note}
                               </TableCell>
@@ -323,11 +357,13 @@ function CategoriesTab() {
                       </span>
                     </span>
                   </button>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {t(
-                      `categories.block.${group.direction === "incoming" ? "einnahmen" : "kosten"}`,
-                    )}
-                  </p>
+                  {showTypeColumn && (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {t(
+                        `categories.block.${group.direction === "incoming" ? "einnahmen" : "kosten"}`,
+                      )}
+                    </p>
+                  )}
                   {group.note && <p className="mt-1 text-xs text-muted-foreground">{group.note}</p>}
                   {lexofficeDocumentSyncOn && (
                     <div className="mt-2">
@@ -345,11 +381,13 @@ function CategoriesTab() {
                       {kids.map((k) => (
                         <div key={k.id} className={cn("pl-3", !k.is_active && "opacity-60")}>
                           <p className="text-sm text-foreground">{k.name}</p>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {t(
-                              `categories.block.${k.direction === "incoming" ? "einnahmen" : "kosten"}`,
-                            )}
-                          </p>
+                          {showTypeColumn && (
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              {t(
+                                `categories.block.${k.direction === "incoming" ? "einnahmen" : "kosten"}`,
+                              )}
+                            </p>
+                          )}
                           {k.note && (
                             <p className="mt-0.5 text-xs text-muted-foreground">{k.note}</p>
                           )}
@@ -558,7 +596,3 @@ function LexwareCategoryCell({
     />
   );
 }
-
-// ===========================================================================
-// Kontenrahmen tab — year-keyed category-to-account mapping
-// ===========================================================================

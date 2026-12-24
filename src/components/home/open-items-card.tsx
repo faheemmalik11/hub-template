@@ -2,14 +2,8 @@ import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarClock, CircleDollarSign, Files, PiggyBank } from "lucide-react";
 
-import {
-  discountOpportunity,
-  dueBucket,
-  formatEUR,
-  todayLocal,
-  URGENT_DUE_BUCKETS,
-} from "@/lib/data/format";
-import { useOpenDocuments } from "@/data";
+import { formatEUR } from "@/lib/data/format";
+import { useOverviewOpenItems } from "@/data";
 import { DashboardPanel } from "@/components/dashboard/panel";
 import { CHIP, StatRow } from "@/components/dashboard/stat-tile";
 import { useTranslation } from "@/lib/i18n";
@@ -23,34 +17,21 @@ import { useTranslation } from "@/lib/i18n";
  */
 export function OpenItemsCard() {
   const { t } = useTranslation();
-  const openQ = useOpenDocuments();
+  const openQ = useOverviewOpenItems();
 
   const stats = useMemo(() => {
-    const rows = openQ.data ?? [];
-    const today = todayLocal();
-    const restTotal = rows.reduce(
-      (s, r) => s + Math.max((r.amount_gross ?? 0) - r.matched_sum, 0),
-      0,
-    );
-    const proBucket = new Map<string, number>();
-    for (const r of rows) {
-      const b = dueBucket(r.due_date, today);
-      proBucket.set(b, (proBucket.get(b) ?? 0) + 1);
-    }
-    const urgent = URGENT_DUE_BUCKETS.map((b) => ({
-      bucket: b,
-      count: proBucket.get(b) ?? 0,
-    })).filter((x) => x.count > 0);
-    const cashDiscount = rows
-      .map((r) => discountOpportunity(r, today))
-      .filter((d) => d != null && d.state === "closing");
-    const cashDiscountTotal = cashDiscount.reduce((sum, d) => sum + (d?.saving ?? 0), 0);
+    const data = openQ.data;
+    const urgent = [
+      { bucket: "overdue", count: data?.overdueCount ?? 0 },
+      { bucket: "today", count: data?.dueTodayCount ?? 0 },
+      { bucket: "within_3_days", count: data?.dueWithinThreeDaysCount ?? 0 },
+    ].filter((x) => x.count > 0);
     return {
-      count: rows.length,
-      restTotal,
+      count: data?.openCount ?? 0,
+      restTotal: data?.restTotal ?? 0,
       urgent,
-      cashDiscount: cashDiscount.length,
-      cashDiscountTotal,
+      cashDiscount: data?.cashDiscountClosingCount ?? 0,
+      cashDiscountTotal: data?.cashDiscountClosingTotal ?? 0,
     };
   }, [openQ.data]);
 

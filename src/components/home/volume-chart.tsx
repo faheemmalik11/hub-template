@@ -11,7 +11,7 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { formatDayShort, formatEUR, formatEURCompact, formatMonthShort } from "@/lib/data/format";
-import { useOutgoingInvoices, useOverviewInvoices } from "@/data";
+import { useOverviewDocumentDays, useOverviewOutgoingDays } from "@/data";
 import { useTranslation } from "@/lib/i18n";
 
 /**
@@ -41,10 +41,8 @@ export function VolumeChart({
       }) satisfies ChartConfig,
     [t],
   );
-  const invoicesQ = useOverviewInvoices(fromDate, toDate);
-  const outgoingQ = useOutgoingInvoices();
-  // Memoised: the `?? []` fallback mints a fresh array every render, which would invalidate the
-  // bucketing memo below on every render.
+  const invoicesQ = useOverviewDocumentDays(fromDate, toDate);
+  const outgoingQ = useOverviewOutgoingDays(fromDate, toDate);
   const invoices = useMemo(() => invoicesQ.data ?? [], [invoicesQ.data]);
   const outgoing = useMemo(() => outgoingQ.data ?? [], [outgoingQ.data]);
 
@@ -61,25 +59,13 @@ export function VolumeChart({
   const data = useMemo(() => {
     const buckets = new Map<string, { incoming: number; outgoing: number }>();
     const key = (iso: string) => (proTag ? iso.slice(0, 10) : iso.slice(0, 7));
-    const bucket = (iso: string | null | undefined) => {
-      if (!iso) return null;
+    const bucket = (iso: string) => {
       const k = key(iso);
       if (!buckets.has(k)) buckets.set(k, { incoming: 0, outgoing: 0 });
       return buckets.get(k)!;
     };
-    for (const r of invoices) {
-      const b = bucket(r.document_date);
-      if (b) b.incoming += r.amount_gross ?? 0;
-    }
-    for (const r of outgoing) {
-      // Same rule the figure cards use: a draft was never sent and a voided one was cancelled, so
-      // neither is money anybody owes.
-      if (r.status === "draft" || r.status === "voided") continue;
-      if (fromDate && r.invoice_date && r.invoice_date < fromDate) continue;
-      if (toDate && r.invoice_date && r.invoice_date > toDate) continue;
-      const b = bucket(r.invoice_date);
-      if (b) b.outgoing += r.amount_gross ?? 0;
-    }
+    for (const r of invoices) bucket(r.day).incoming += r.amountGross;
+    for (const r of outgoing) bucket(r.day).outgoing += r.amountGross;
     if (buckets.size === 0 && fromDate && toDate) {
       buckets.set(key(fromDate), { incoming: 0, outgoing: 0 });
       buckets.set(key(toDate), { incoming: 0, outgoing: 0 });

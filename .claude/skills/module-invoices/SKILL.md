@@ -20,6 +20,10 @@ file-naming rules; and the document sources with the folders they file into.
 | `page.incoming_invoices` | See incoming invoices — `/incoming-invoices` | no |
 | `documents.property_assignment` | Assign documents to properties — a section of `page.incoming_invoices` | no |
 | `page.outgoing_invoices` | See outgoing invoices — `/outgoing-invoices` | no |
+| `outgoing_invoices.simple_list` | Simple outgoing invoices list: a plainer layout of the list (tiles, one Filter button, no property or checkbox column, no send or filing icons), off by default — a section of `page.outgoing_invoices`, code in `src/features/outgoing-invoices/`. The per-company LexOffice tab and draft creation below sit inside it | no |
+| `outgoing_invoices.lexoffice_tab` | LexOffice tab on the outgoing invoices page, per company (settings, last run, sync now, sync all) — off by default, a section of `page.outgoing_invoices`. Backed by tables `lexoffice_company_settings` (on/off and note per company, no key) and `lexoffice_sync_log` (append only, one row per run), both read through `has_company_access`, written only by edge functions. Keys live in `credentials` under `channel_key = 'company:<company id>'`. Schema `0186_lexoffice_per_company.sql`, adoption preset `supabase/presets/lexoffice-per-company-for-an-existing-client.sql` | no |
+| `outgoing_invoices.create_draft` | Create a draft invoice in LexOffice — off by default, a section of `page.outgoing_invoices` | no |
+| `lexoffice.company_keys` | Save, test and remove a company's LexOffice key — an admin-only action under `page.outgoing_invoices`, off by default | no |
 | `page.commission_deals` | Commissions — `/commission-deals` | no |
 | `deals.from_crm` | Open deals from CRM sales — a section of `page.commission_deals` | no |
 | `page.broker_bonuses` | Bonuses — `/broker-bonuses` | no |
@@ -94,6 +98,7 @@ shared with other modules: never delete one of those on the way out.
 - `src/data/properties/` — index.ts
 - `src/data/review/` — review.ts
 - `src/features/file-upload/` — checksum.ts, config.ts, upload.ts
+- `src/features/outgoing-invoices/` — simple-list.tsx, simple-list-row-parts.tsx, simple-list-status.ts
 - `src/features/invoice-detail/` — InvoiceDetailPage.tsx, OutgoingFlag.tsx, ReviewChip.tsx, SideBySide.tsx, WorkflowHistoryList.tsx, config.ts, history.ts, outgoing.ts
 - `src/hub/adapters/` — document-sources.ts
 - `src/kit/components/ai-search/` — AiSimpleSearch.tsx, index.ts, labels.ts

@@ -1,6 +1,6 @@
 // Every column the ingestion pipeline writes exists in this schema.
 //
-//   node scripts/db/check-pipeline-columns.mjs [path/to/registry.generated.json]
+//   node scripts/db/check-pipeline-columns.mjs [path/to/provisioning.generated.json]
 //
 // The pipeline writes rows into a Hub database. A column it writes and this schema does not
 // declare fails the whole run, and nothing else here would catch it: the tables compile, the
@@ -10,13 +10,13 @@ import { join } from "node:path";
 
 const REGISTRY =
   process.argv[2] ??
-  "../book-keeping/admin-ui/src/lib/registry.generated.json";
+  "../book-keeping/admin-ui/src/lib/server/provisioning.generated.json";
 
 let registry;
 try {
   registry = JSON.parse(readFileSync(REGISTRY, "utf8"));
 } catch (error) {
-  console.log(`\nCannot read the pipeline registry at ${REGISTRY}`);
+  console.log(`\nCannot read the pipeline provisioning plan at ${REGISTRY}`);
   console.log(`  ${error.message}`);
   console.log("\nPass its path as the first argument if the panel lives somewhere else.\n");
   process.exit(2);

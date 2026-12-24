@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useShellLeafLabel } from "@/kit/components/shell";
 import { useEffect, useState } from "react";
 import { ArrowLeft, CheckCircle2, Info, Link2, Upload } from "lucide-react";
 import { toast } from "sonner";
@@ -53,6 +54,7 @@ function TransactionDetailPage() {
   const { id } = Route.useParams();
   const { t } = useTranslation();
   const { data: txn, isLoading, isError, error, refetch } = useBankTransaction(id);
+  useShellLeafLabel(txn ? (txn.counterparty_holder ?? txn.booking_text ?? null) : null);
   // Which of our accounts this ran through, and whose money it therefore is. The account decides
   // the company (trigger, migration 0025) and the company decides who may see the row at all, so
   // a detail page that names neither could not answer the screen's most basic question.

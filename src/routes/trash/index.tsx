@@ -54,7 +54,14 @@ import { ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { PAGE_SIZES, TablePagination } from "@/components/data-table/table-pagination";
 import { useAuth } from "@/lib/auth";
 import { PERMISSIONS } from "@/config/permissions";
-import { usePurgeRecord, useRestoreRecord, useTrash, useTrashTables } from "@/data";
+import {
+  fetchTrashKeys,
+  usePurgeRecord,
+  useRestoreRecord,
+  useTrashPage,
+  useTrashTables,
+  type TrashKey,
+} from "@/data";
 import { errorText, formatDateTime, formatDate, formatEUR } from "@/lib/data/format";
 import type { TrashRecord } from "@/lib/data/types";
 import { useTranslation } from "@/lib/i18n";
@@ -112,9 +119,6 @@ function NoAccess() {
   );
 }
 
-/** Default rows per page — the same 25 every other list in the app starts on. The list is fetched
- *  whole and paged in the browser: at trash sizes the network round trip per page costs more than
- *  it saves, and search, sort and "select all N" all have to see everything anyway. */
 const PAGE_SIZE: (typeof PAGE_SIZES)[number] = 25;
 
 const AGE_OPTIONS = [
@@ -140,53 +144,39 @@ function TrashPage() {
   const [sortAsc, setSortAsc] = useState(false);
   const [page, setPage] = useState(0);
   const [pagesSize, setPagesSize] = useState<number>(PAGE_SIZE);
-  const [selection, setSelection] = useState<Set<string>>(new Set());
+  const [selection, setSelection] = useState<Map<string, TrashKey>>(new Map());
+  const [selectingAll, setSelectingAll] = useState(false);
 
-  const q = useTrash(tableFilter === "all" ? undefined : tableFilter);
-  const allRecords = useMemo(() => q.data ?? [], [q.data]);
+  const minDays = AGE_OPTIONS.find((o) => o.value === age)?.days ?? 0;
+  const table = tableFilter === "all" ? null : tableFilter;
+  const q = useTrashPage({
+    table,
+    search,
+    minDays,
+    sort: sortKey,
+    ascending: sortAsc,
+    pageSize: pagesSize,
+    page,
+  });
+  const visible = useMemo(() => q.data?.rows ?? [], [q.data]);
+  const total = q.data?.total ?? 0;
 
-  // The filter's options come from the database that enforces them, not from a constant in this
-  // file that has to be remembered (ISSUES.md #7). Until that request lands — and if it ever
-  // fails — fall back to the types actually present, so the filter is never empty.
   const tablesQ = useTrashTables();
   const eligible = useMemo(() => {
     const fromDb = tablesQ.data?.eligible ?? [];
     if (fromDb.length > 0) return fromDb;
-    return [...new Set(allRecords.map((r) => r.table_name))].sort();
-  }, [tablesQ.data, allRecords]);
+    return [...new Set(visible.map((r) => r.table_name))].sort();
+  }, [tablesQ.data, visible]);
   const purgeable = useMemo(
     () => new Set(tablesQ.data?.purgeable ?? eligible),
     [tablesQ.data, eligible],
   );
 
-  const filtered = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    const minimumDays = AGE_OPTIONS.find((o) => o.value === age)?.days ?? 0;
-    const match = allRecords.filter((r) => {
-      if (minimumDays > 0 && ageInDays(r.deleted_at) < minimumDays) return false;
-      if (!needle) return true;
-      return [r.label, r.delete_reason, r.deleted_by, r.table_name]
-        .filter(Boolean)
-        .some((field) => String(field).toLowerCase().includes(needle));
-    });
-
-    const direction = sortAsc ? 1 : -1;
-    return [...match].sort((a, b) => {
-      if (sortKey === "deletedAt") {
-        return (new Date(a.deleted_at).getTime() - new Date(b.deleted_at).getTime()) * direction;
-      }
-      const links = sortKey === "type" ? a.table_name : (a.label ?? "");
-      const right = sortKey === "type" ? b.table_name : (b.label ?? "");
-      return links.localeCompare(right, "de") * direction;
-    });
-  }, [allRecords, search, age, sortKey, sortAsc]);
-
-  const pages = Math.max(1, Math.ceil(filtered.length / pagesSize));
+  const pages = Math.max(1, Math.ceil(total / pagesSize));
   const currentPage = Math.min(page, pages - 1);
-  const visible = filtered.slice(currentPage * pagesSize, (currentPage + 1) * pagesSize);
 
   const key = (r: TrashRecord) => `${r.table_name}-${r.id}`;
-  const selected = filtered.filter((r) => selection.has(key(r)));
+  const selected = [...selection.values()];
 
   /**
    * The header checkbox is scoped to THIS PAGE, not to everything the filter matches.
@@ -202,29 +192,39 @@ function TrashPage() {
   // Indeterminate while only some of the page is ticked — same three-state box the Lieferanten
   // list uses, so the two read identically.
   const pagePartialSelected = !pageAllSelected && pagesKey.some((k) => selection.has(k));
-  const allFilteredSelected = filtered.length > 0 && selected.length === filtered.length;
+  const allFilteredSelected = total > 0 && selected.length === total;
   // Only worth offering when there is in fact more beyond this page.
-  const moreAlsOnePage = filtered.length > visible.length;
+  const moreAlsOnePage = total > visible.length;
 
   function choosePage() {
     setSelection((before) => {
-      const next = new Set(before);
-      if (pageAllSelected) pagesKey.forEach((k) => next.delete(k));
-      else pagesKey.forEach((k) => next.add(k));
+      const next = new Map(before);
+      for (const r of visible) {
+        if (pageAllSelected) next.delete(key(r));
+        else next.set(key(r), { table_name: r.table_name, id: r.id });
+      }
       return next;
     });
   }
 
-  function allFilteredChoose() {
-    setSelection(new Set(filtered.map(key)));
+  async function allFilteredChoose() {
+    setSelectingAll(true);
+    try {
+      const keys = await fetchTrashKeys({ table, search, minDays });
+      setSelection(new Map(keys.map((k) => [`${k.table_name}-${k.id}`, k])));
+    } catch (e) {
+      toast.error(errorText(e));
+    } finally {
+      setSelectingAll(false);
+    }
   }
 
   function toggleOne(r: TrashRecord) {
     setSelection((before) => {
-      const next = new Set(before);
+      const next = new Map(before);
       const k = key(r);
       if (next.has(k)) next.delete(k);
-      else next.add(k);
+      else next.set(k, { table_name: r.table_name, id: r.id });
       return next;
     });
   }
@@ -273,6 +273,7 @@ function TrashPage() {
               onChange={(e) => {
                 setSearch(e.target.value);
                 setPage(0);
+                setSelection(new Map());
               }}
             />
           </div>
@@ -281,7 +282,7 @@ function TrashPage() {
             onValueChange={(v) => {
               setTableFilter(v);
               setPage(0);
-              setSelection(new Set());
+              setSelection(new Map());
             }}
           >
             <SelectTrigger className="w-full sm:w-[220px]" aria-label={t("trash.col.type")}>
@@ -301,6 +302,7 @@ function TrashPage() {
             onValueChange={(v) => {
               setAge(v);
               setPage(0);
+              setSelection(new Map());
             }}
           >
             <SelectTrigger className="w-full sm:w-[190px]" aria-label={t("trash.ageFilter.label")}>
@@ -329,12 +331,13 @@ function TrashPage() {
             <BulkBar
               selected={selected}
               purgeable={purgeable}
-              filteredTotal={filtered.length}
+              filteredTotal={total}
               allFilteredSelected={allFilteredSelected}
               canAllChoose={pageAllSelected && moreAlsOnePage && !allFilteredSelected}
               moreAlsOnePage={moreAlsOnePage}
               onAllChoose={allFilteredChoose}
-              onDone={() => setSelection(new Set())}
+              choosingAll={selectingAll}
+              onDone={() => setSelection(new Map())}
             />
 
             {/* No separate total count here: it would duplicate the pagination bar below and read as a discrepancy. */}
@@ -418,14 +421,14 @@ function TrashPage() {
             {/* The same bar every other list in the app uses — page-size picker, "showing x–y of
                 z", prev/next — rather than a bespoke one that paginates almost but not quite like
                 its neighbours. It is 1-based; `seite` here is 0-based. */}
-            {filtered.length > 0 && (
+            {total > 0 && (
               <TablePagination
                 page={currentPage + 1}
                 totalPages={pages}
                 pageSize={pagesSize}
-                total={filtered.length}
+                total={total}
                 from={currentPage * pagesSize + 1}
-                to={Math.min((currentPage + 1) * pagesSize, filtered.length)}
+                to={Math.min((currentPage + 1) * pagesSize, total)}
                 onPage={(p) => setPage(p - 1)}
                 onPageSize={(n) => {
                   setPagesSize(n);
@@ -749,15 +752,17 @@ function BulkBar({
   canAllChoose,
   moreAlsOnePage,
   onAllChoose,
+  choosingAll,
   onDone,
 }: {
-  selected: TrashRecord[];
+  selected: TrashKey[];
   purgeable: Set<string>;
   filteredTotal: number;
   allFilteredSelected: boolean;
   canAllChoose: boolean;
   moreAlsOnePage: boolean;
   onAllChoose: () => void;
+  choosingAll: boolean;
   onDone: () => void;
 }) {
   const { t } = useTranslation();
@@ -831,7 +836,7 @@ function BulkBar({
           size="sm"
           variant="link"
           className="h-auto p-0"
-          disabled={running}
+          disabled={running || choosingAll}
           onClick={onAllChoose}
         >
           {t("trash.selection.selectAllFiltered", { count: filteredTotal })}

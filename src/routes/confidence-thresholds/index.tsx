@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { NoAccess } from "@/components/layout/no-access";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -216,13 +217,13 @@ function PercentField({
     <div className="space-y-1">
       <Label className="text-xs text-muted-foreground">{label}</Label>
       <div className="flex items-center gap-2">
-        <Input
-          type="number"
-          min={1}
-          max={100}
-          value={value}
+        <AmountInput
+          kind="integer"
+          limits={{ min: 1, max: 100 }}
+          maxLength={3}
+          value={String(value)}
           disabled={disabled}
-          onChange={(e) => onChange(Number(e.target.value))}
+          onValueChange={(next) => onChange(Number(next))}
           className="w-24"
         />
         <span className="text-sm text-muted-foreground">%</span>

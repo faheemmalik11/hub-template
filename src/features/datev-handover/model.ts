@@ -138,7 +138,7 @@ export function fleetSummary(rows: CompanyRow[]) {
   };
 }
 
-export const STATUS_FILTERS = ["alle", "eingerichtet", "open", "bereit", "gesendet"] as const;
+export const STATUS_FILTERS = ["all", "configured", "pending", "ready", "sent"] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 /**
@@ -155,13 +155,13 @@ export function filterRows(rows: CompanyRow[], q: string, status: StatusFilter):
       if (!haystack.includes(needle)) return false;
     }
     switch (status) {
-      case "eingerichtet":
+      case "configured":
         return r.setup !== "missing";
-      case "open":
+      case "pending":
         return r.setup === "missing";
-      case "bereit":
+      case "ready":
         return r.ready.length > 0;
-      case "gesendet":
+      case "sent":
         return r.sent > 0;
       default:
         return true;

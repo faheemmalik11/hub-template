@@ -39,7 +39,46 @@ async function readCredential(db: Db, name: string): Promise<string> {
 }
 
 export function lexofficeKey(db: Db): Promise<string> {
-  return readCredential(db, "LEXOFFICE_API_KEY");
+  return readCredential(db, LEXOFFICE_KEY_NAME);
+}
+
+export const LEXOFFICE_KEY_NAME = "LEXOFFICE_API_KEY";
+
+export function companyKeyChannel(companyId: string): string {
+  return `company:${companyId}`;
+}
+
+export async function storedCompanyKeyValue(db: Db, companyId: string): Promise<string | null> {
+  const channelKey = companyKeyChannel(companyId);
+  const { data, error } = await db
+    .from(TABLE.credentials)
+    .select("value")
+    .eq("channel_key", channelKey)
+    .eq("name", LEXOFFICE_KEY_NAME)
+    .maybeSingle();
+  if (error) throw error;
+  const stored = (data as { value: string | null } | null)?.value;
+  if (!stored) return null;
+  if (!looksSealed(stored)) return stored;
+  const tenantKey = Deno.env.get("TENANT_SECRET_KEY");
+  if (!tenantKey) throw new Error("TENANT_SECRET_KEY is not set as a secret of this function");
+  return await openSealed(stored, tenantKey, channelKey, LEXOFFICE_KEY_NAME);
+}
+
+export async function enabledCompanyKey(db: Db, companyId: string): Promise<string | null> {
+  const { data, error } = await db
+    .from(TABLE.lexofficeCompanySettings)
+    .select("is_enabled")
+    .eq("company_id", companyId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!(data as { is_enabled: boolean } | null)?.is_enabled) return null;
+  return await storedCompanyKeyValue(db, companyId);
+}
+
+export async function companyLexofficeKey(db: Db, companyId: string | null): Promise<string> {
+  const own = companyId ? await enabledCompanyKey(db, companyId) : null;
+  return own ?? (await lexofficeKey(db));
 }
 
 export async function featureIsLive(db: Db, featureKey: string): Promise<boolean> {
@@ -221,6 +260,135 @@ export async function createInvoice(
   })) as LexofficeInvoiceResult;
 }
 
+export const LEXOFFICE_INVOICE_LIST_STATUSES = [
+  "draft",
+  "open",
+  "overdue",
+  "paid",
+  "paidoff",
+  "voided",
+] as const;
+
+export type LexofficeInvoiceListStatus = (typeof LEXOFFICE_INVOICE_LIST_STATUSES)[number];
+
+export interface LexofficeInvoiceListEntry {
+  id: string;
+  voucherNumber: string | null;
+  voucherStatus: string;
+  voucherDate: string | null;
+  dueDate: string | null;
+  contactId: string | null;
+  contactName: string | null;
+  totalAmount: number | null;
+  taxAmount: number | null;
+}
+
+export interface LexofficeInvoiceListPage {
+  entries: LexofficeInvoiceListEntry[];
+  isLastPage: boolean;
+}
+
+const INVOICE_LIST_PAGE_SIZE = 100;
+
+export async function listInvoiceVouchers(
+  db: Db,
+  apiKey: string,
+  voucherStatus: LexofficeInvoiceListStatus,
+  page: number,
+): Promise<LexofficeInvoiceListPage> {
+  const params = new URLSearchParams({
+    voucherType: "invoice",
+    voucherStatus,
+    size: String(INVOICE_LIST_PAGE_SIZE),
+    page: String(page),
+  });
+  const result = (await lexofficeFetch(db, apiKey, `/voucherlist?${params}`)) as {
+    content?: Array<Partial<LexofficeInvoiceListEntry> & { id: string; voucherStatus: string }>;
+    last?: boolean;
+  };
+  return {
+    entries: (result.content ?? []).map((raw) => ({
+      id: raw.id,
+      voucherNumber: raw.voucherNumber ?? null,
+      voucherStatus: raw.voucherStatus,
+      voucherDate: raw.voucherDate ?? null,
+      dueDate: raw.dueDate ?? null,
+      contactId: raw.contactId ?? null,
+      contactName: raw.contactName ?? null,
+      totalAmount: raw.totalAmount ?? null,
+      taxAmount: raw.taxAmount ?? null,
+    })),
+    isLastPage: result.last ?? true,
+  };
+}
+
+export interface LexofficeContactSummary {
+  id: string;
+  isCompany: boolean;
+  name: string | null;
+  street: string | null;
+  zip: string | null;
+  city: string | null;
+  countryCode: string | null;
+  email: string | null;
+}
+
+export async function getContactSummary(
+  db: Db,
+  apiKey: string,
+  contactId: string,
+): Promise<LexofficeContactSummary> {
+  const contact = (await lexofficeFetch(db, apiKey, `/contacts/${contactId}`)) as {
+    company?: { name?: string };
+    person?: { lastName?: string };
+    addresses?: {
+      billing?: { street?: string; zip?: string; city?: string; countryCode?: string }[];
+    };
+    emailAddresses?: { business?: string[] };
+  };
+  const billing = contact.addresses?.billing?.[0];
+  return {
+    id: contactId,
+    isCompany: !!contact.company,
+    name: contact.company?.name ?? contact.person?.lastName ?? null,
+    street: billing?.street ?? null,
+    zip: billing?.zip ?? null,
+    city: billing?.city ?? null,
+    countryCode: billing?.countryCode ?? null,
+    email: contact.emailAddresses?.business?.[0] ?? null,
+  };
+}
+
+export async function getLatestDunning(
+  db: Db,
+  apiKey: string,
+  invoiceId: string,
+): Promise<{ level: number | null; dueDate: string | null } | null> {
+  const result = (await lexofficeFetch(
+    db,
+    apiKey,
+    `/dunnings?precedingSalesVoucherId=${encodeURIComponent(invoiceId)}`,
+  )) as { content?: { dunningLevel?: number | null; dueDate?: string | null }[] };
+  const latest = result.content?.[0];
+  if (!latest) return null;
+  return { level: latest.dunningLevel ?? null, dueDate: latest.dueDate?.slice(0, 10) ?? null };
+}
+
+export async function getInvoiceNetAmount(
+  db: Db,
+  apiKey: string,
+  invoiceId: string,
+): Promise<number | null> {
+  const invoice = (await lexofficeFetch(db, apiKey, `/invoices/${invoiceId}`)) as {
+    totalPrice?: { totalNetAmount?: number | null };
+  };
+  return invoice.totalPrice?.totalNetAmount ?? null;
+}
+
+export async function probeLexofficeKey(db: Db, apiKey: string): Promise<void> {
+  await lexofficeFetch(db, apiKey, "/profile");
+}
+
 export async function getInvoice(db: Db, apiKey: string, id: string): Promise<LexofficeInvoice> {
   return (await lexofficeFetch(db, apiKey, `/invoices/${id}`)) as LexofficeInvoice;
 }
@@ -243,8 +411,8 @@ export async function listPostingCategories(
   db: Db,
   apiKey: string,
 ): Promise<LexofficePostingCategory[]> {
-  const result = (await lexofficeFetch(db, apiKey, "/posting-categories")) as
-    LexofficePostingCategory[];
+  const result =
+    (await lexofficeFetch(db, apiKey, "/posting-categories")) as LexofficePostingCategory[];
   return result.filter((category) => category.type === "outgo");
 }
 
@@ -480,7 +648,9 @@ export async function payableRecordFor(
     .limit(1);
   if (invoicesError) throw invoicesError;
   const invoice = (invoices as { id: string; amount_gross: number | null }[])[0];
-  if (invoice) return { table: "outgoing_invoices", id: invoice.id, amountGross: invoice.amount_gross };
+  if (invoice) {
+    return { table: "outgoing_invoices", id: invoice.id, amountGross: invoice.amount_gross };
+  }
 
   return null;
 }
@@ -527,7 +697,9 @@ export async function applyLexwarePayment(
     if (record.table === "documents") {
       const { error } = await db
         .from(table)
-        .update({ lexoffice_open_amount: openAmountToStore(record.amountGross, payment.openAmount ?? null) })
+        .update({
+          lexoffice_open_amount: openAmountToStore(record.amountGross, payment.openAmount ?? null),
+        })
         .eq("id", record.id);
       if (error) throw error;
     }
@@ -590,7 +762,9 @@ function rejectedDocumentMessage(body: string): string {
     const fields = (parsed.IssueList ?? [])
       .map((issue) => (issue.source ? readableFieldName(issue.source) : null))
       .filter((label): label is string => label !== null);
-    if (fields.length > 0) return `Lexware rejected this document. Please check ${fields.join(", ")}.`;
+    if (fields.length > 0) {
+      return `Lexware rejected this document. Please check ${fields.join(", ")}.`;
+    }
     if (parsed.message) return `Lexware rejected this document: ${parsed.message}`;
     return "Lexware rejected this document for an unknown reason.";
   } catch {
@@ -606,8 +780,17 @@ function rejectedDocumentMessage(body: string): string {
  * sentence, never the JSON/text Lexware sent.
  */
 export function friendlyLexofficeError(raw: string): string {
+  if (raw === "Lexoffice refused the API key") {
+    return "LexOffice did not accept the API key. Check that it is correct and still active.";
+  }
+  if (raw === "Lexoffice rate limit hit") {
+    return "LexOffice is busy right now. Try again in a minute.";
+  }
   const match = raw.match(/^Lexoffice answered (\d+): (.+)$/s);
-  if (!match) return raw;
+  if (!match) {
+    console.error("lexoffice error not recognised:", raw);
+    return "Lexoffice could not be reached. Try again later.";
+  }
   const status = Number(match[1]);
   const body = match[2];
 

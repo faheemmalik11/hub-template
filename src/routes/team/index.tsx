@@ -1,3 +1,4 @@
+import { amountProblem, parseAmountText, type AmountLimits } from "@/lib/data/amount-problem";
 import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, forwardRef, useMemo, useState } from "react";
 import {
@@ -19,6 +20,7 @@ import { NoAccess } from "@/components/layout/no-access";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MultiCombobox, type MultiComboboxOption } from "@/components/ui/multi-combobox";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -113,6 +115,8 @@ import { formatDate } from "@/lib/data/format";
 import { useTranslation } from "@/lib/i18n";
 import { BRAND, pageTitle } from "@/config/brand";
 import { errorText } from "@/lib/data/format";
+
+const ESCALATION_LIMITS: AmountLimits = { min: 1, max: 365 };
 
 export const Route = createFileRoute("/team/")({
   validateSearch: tabSearch,
@@ -879,10 +883,13 @@ function ApprovalSettingsSection({ employee }: { employee: Employee }) {
   const [days, setDays] = useState(
     employee.escalation_days ? String(employee.escalation_days) : "",
   );
-  const daysNumber = days.trim() === "" ? null : Number(days);
+  const daysNumber = parseAmountText("integer", days);
   const daysInvalid =
     daysNumber != null &&
-    (!Number.isFinite(daysNumber) || !Number.isInteger(daysNumber) || daysNumber <= 0);
+    (!Number.isFinite(daysNumber) ||
+      !Number.isInteger(daysNumber) ||
+      daysNumber <= 0 ||
+      amountProblem("integer", days, ESCALATION_LIMITS) !== null);
 
   // Who can deputise: anybody active except this person themselves (app_users_deputy_not_self) and
   // except the owner account, which is technical and never part of a chain.
@@ -979,12 +986,13 @@ function ApprovalSettingsSection({ employee }: { employee: Employee }) {
 
         <div className="space-y-1.5">
           <Label className="text-xs text-muted-foreground">{t("team.chain.escalation")}</Label>
-          <Input
+          <AmountInput
+            kind="integer"
+            hideProblem
             value={days}
-            inputMode="numeric"
             placeholder={t("approvalRules.feld.escalationPlaceholder")}
             disabled={update.isPending}
-            onChange={(e) => setDays(e.target.value)}
+            onValueChange={setDays}
             // Committed on blur, not per keystroke: typing "12" would otherwise write 1 on the way
             // through, and 1 is a valid escalation the person would then have to notice and undo.
             onBlur={() => {
@@ -1649,12 +1657,13 @@ function NewEmployeeDialog({
   // rule the edit drawer enforces: an area owner who cannot give the final approval is a receipt
   // routed to somebody who then sees no button.
   const canFinalApprove = newHeld.includes(PERMISSIONS.invoicesApproveFinal);
-  const escalationNumber = escalationDays.trim() === "" ? null : Number(escalationDays);
+  const escalationNumber = parseAmountText("integer", escalationDays);
   const escalationInvalid =
     escalationNumber != null &&
     (!Number.isFinite(escalationNumber) ||
       !Number.isInteger(escalationNumber) ||
-      escalationNumber <= 0);
+      escalationNumber <= 0 ||
+      amountProblem("integer", escalationDays, ESCALATION_LIMITS) !== null);
 
   const emailInvalid = email.trim().length > 0 && !EMAIL_RE.test(email.trim());
   const alreadyAssign = existingEmails.includes(email.trim().toLowerCase());
@@ -1711,7 +1720,7 @@ function NewEmployeeDialog({
           }
           // Same reasoning as the deviations above: these need the id, and a failure here leaves a
           // working account that simply has no deputy yet, which is its own situation.
-          const days = escalationDays.trim() === "" ? null : Number(escalationDays);
+          const days = parseAmountText("integer", escalationDays);
           const chainChanges = {
             ...(deputyUserId !== NONE ? { deputy_user_id: deputyUserId } : {}),
             ...(days != null && Number.isFinite(days) && days > 0 ? { escalation_days: days } : {}),
@@ -1771,7 +1780,7 @@ function NewEmployeeDialog({
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Vorname Nachname"
+                placeholder={t("team.new.field.namePlaceholder")}
                 aria-required
               />
             </div>
@@ -1895,12 +1904,13 @@ function NewEmployeeDialog({
                     <Label className="text-xs text-muted-foreground">
                       {t("team.chain.escalation")}
                     </Label>
-                    <Input
+                    <AmountInput
+                      kind="integer"
+                      hideProblem
                       value={escalationDays}
-                      inputMode="numeric"
                       placeholder={t("approvalRules.feld.escalationPlaceholder")}
                       disabled={create.isPending}
-                      onChange={(e) => setEscalationDays(e.target.value)}
+                      onValueChange={setEscalationDays}
                     />
                     {escalationInvalid ? (
                       <p className="text-xs text-destructive">

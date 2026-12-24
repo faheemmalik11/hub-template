@@ -1,9 +1,12 @@
+import { useEffect } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 
 import { Combobox } from "@/components/ui/combobox";
 import { Label } from "@/components/ui/label";
 import { useEmitOnboardingEvent } from "@/kit/components/onboarding";
+import { useOnboardingPractice } from "@/kit/onboarding/practice-context";
+import { PAYMENT_CHOOSE_COMPANY_STEP_ID } from "@/features/onboarding-practice/payment-file-practice-task";
 import { pageTitle } from "@/config/brand";
 import {
   useCompanies,
@@ -74,6 +77,12 @@ function PaymentFileForCompany({ companyId }: { companyId: string }) {
   const { t } = useTranslation();
   const docNavigate = useNavigate();
   const emitOnboardingEvent = useEmitOnboardingEvent();
+
+  const { currentStepId } = useOnboardingPractice();
+  useEffect(() => {
+    if (currentStepId === PAYMENT_CHOOSE_COMPANY_STEP_ID)
+      emitOnboardingEvent({ type: "payment_company_chosen", recordId: companyId });
+  }, [companyId, currentStepId, emitOnboardingEvent]);
 
   const createAccount = useCreatePaymentAccount();
   const updateAccount = useUpdatePaymentAccount();

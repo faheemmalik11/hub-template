@@ -189,6 +189,9 @@ export interface Property {
   deleted_by: string | null;
   delete_reason: string | null;
   is_demo: boolean;
+  ownership_type?: "own" | "client";
+  reviewed_at?: string | null;
+  drive_folder_url?: string | null;
 }
 
 // Direct property ↔ company assignment — table `property_companies` (migration 0083). Replaces
@@ -473,6 +476,8 @@ export type TaxBreakdown = TaxBreakdownLine[];
 
 export interface Document {
   id: string;
+  business_line_id: string | null;
+  business_line_assignment_source: string | null;
   company_id: string | null;
   company_code: string | null;
   supplier_id: string | null;
@@ -790,6 +795,7 @@ export interface AssignmentRule {
   vat_deductible_pct: number | null;
   vat_special_case: VatSpecialCase | null;
   supplier_id: string | null;
+  business_line_id: string | null;
   property_id: string | null;
   company_id: string | null;
   reference_pattern: string | null;
@@ -898,6 +904,7 @@ export interface CostAnalysisAccountMapping {
   id: string;
   category_id: string;
   company_id: string;
+  fiscal_year: number | null;
   account_number: string;
   account_name: string | null;
   direction: "incoming" | "outgoing";
@@ -1003,6 +1010,7 @@ export interface Approver {
 export interface ApprovalRule {
   id: string;
   supplier_id: string | null;
+  business_line_id: string | null;
   property_id: string | null;
   company_id: string | null;
   min_amount: number;
@@ -1362,6 +1370,7 @@ export interface DocumentsListParams {
   // (cost_category_source = 'catchall'). Lets a bookkeeper find these without opening every
   // document to check.
   catchallOnly?: boolean;
+  businessLineId?: string;
   sort: DocumentSortKey;
   dir: "asc" | "desc";
   page: number;
@@ -1505,7 +1514,7 @@ export interface BankConnection {
   // its accounts and their transactions are kept as history and the accounts are switched off, so
   // nothing new arrives. Distinct from status 'expired', which is a consent the BANK withdrew and
   // that a re-authorisation would fix.
-  disconnected_at: string | null;
+  deleted_at: string | null;
   /**
    * Who started this connection, and so whose bank consent it is to renew when it expires
    * (migration 20260915100000). Null on connections made before that was recorded.
@@ -1801,6 +1810,7 @@ export interface Customer {
   // note when they are not VAT-exempt, §14(4) no. 2 UStG accepts either.
   tax_number: string | null;
   customer_number: string | null;
+  accounting_external_id?: string | null;
   normalized_name: string | null;
   source: CustomerSource;
   created_at: string;
@@ -1949,6 +1959,8 @@ export interface TrashRecord {
   deleted_by: string | null;
   delete_reason: string | null;
   parts: {
+    amount?: number;
+    currency?: string;
     duplicate_of?: string;
     duplicate_of_issuer?: string;
     duplicate_of_amount?: number;

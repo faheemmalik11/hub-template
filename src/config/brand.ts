@@ -56,6 +56,12 @@ export const BRAND = {
   themeColor: "#D2B8A4",
 
   /**
+   * Number locale for money amounts, e.g. `"de-DE"` prints 62.984,72 € in every UI language.
+   * Leave it undefined and amounts follow the UI language.
+   */
+  moneyLocale: undefined as string | undefined,
+
+  /**
    * Brand assets under `public/`. `logo.mode` selects how `<Logo>` renders:
    * `"text"` draws `wordmark`, `"image"` draws `logo.src` / `logo.white`.
    *
@@ -66,12 +72,14 @@ export const BRAND = {
    */
   assets: {
     icon: "/favicon.svg",
+    extraIcons: [] as { rel: string; href: string; type?: string; sizes?: string }[],
     logo: {
       mode: "text" as "text" | "image",
       src: "/brand/logo.png",
       white: "/brand/logo-white.png",
       /** Intrinsic aspect ratio (1000 × 444), so callers can size by height alone. */
       aspectRatio: "1000 / 444",
+      mark: null as { src: string; aspectRatio: string } | null,
     },
   },
 } as const;

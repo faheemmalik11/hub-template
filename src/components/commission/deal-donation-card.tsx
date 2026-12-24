@@ -1,9 +1,12 @@
+import { amountProblem, parseAmountText, PAYOUT_AMOUNT_LIMITS } from "@/lib/data/amount-problem";
+import { formatDecimalInput } from "@/lib/data/decimal-input";
 import { useState } from "react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DatePicker } from "@/components/ui/date-picker";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { UnsavedDealChangesNote } from "./unsaved-deal-changes-note";
 import {
@@ -16,16 +19,6 @@ import {
 import type { Deal } from "@/data";
 import { errorText, formatEUR } from "@/lib/data/format";
 import { useTranslation } from "@/lib/i18n";
-
-function sanitizeAmountInput(raw: string): string {
-  const digitsAndSeparators = raw.replace(/[^0-9.,]/g, "");
-  const separatorIndex = digitsAndSeparators.search(/[.,]/);
-  if (separatorIndex === -1) return digitsAndSeparators;
-  return (
-    digitsAndSeparators.slice(0, separatorIndex + 1) +
-    digitsAndSeparators.slice(separatorIndex + 1).replace(/[.,]/g, "")
-  );
-}
 
 export function DealDonationCard({
   deal,
@@ -42,7 +35,7 @@ export function DealDonationCard({
   const cancel = useCancelDonation(deal.id);
 
   const [organisation, setOrganisation] = useState("");
-  const [amount, setAmount] = useState("");
+  const [amount, setAmount] = useState<string | null>(null);
   const [iban, setIban] = useState("");
   const [contactPerson, setContactPerson] = useState("");
   const [contactReachability, setContactReachability] = useState("");
@@ -58,8 +51,18 @@ export function DealDonationCard({
   const donation = donationQ.data;
 
   const create = () => {
-    const parsedAmount = Number(amount.replace(",", "."));
-    if (!organisation.trim() || !Number.isFinite(parsedAmount) || parsedAmount <= 0) return;
+    const amountText = amount ?? formatDecimalInput(settingsQ.data.donation_amount, 2);
+    if (!amountText.trim()) {
+      toast.error(t("amountField.problem.required"));
+      return;
+    }
+    const parsedAmount = parseAmountText("money", amountText) ?? Number.NaN;
+    if (
+      !organisation.trim() ||
+      !Number.isFinite(parsedAmount) ||
+      amountProblem("money", amountText, PAYOUT_AMOUNT_LIMITS)
+    )
+      return;
     suggest.mutate(
       {
         organisation: organisation.trim(),
@@ -96,12 +99,12 @@ export function DealDonationCard({
             aria-label={t("commissionDeals.donation.organisation")}
           />
           <div className="flex flex-wrap gap-2">
-            <Input
+            <AmountInput
               className="w-32"
-              inputMode="decimal"
               maxLength={14}
-              value={amount || String(settingsQ.data.donation_amount)}
-              onChange={(event) => setAmount(sanitizeAmountInput(event.target.value))}
+              limits={PAYOUT_AMOUNT_LIMITS}
+              value={amount ?? formatDecimalInput(settingsQ.data.donation_amount, 2)}
+              onValueChange={setAmount}
               placeholder={t("commissionDeals.donation.amount")}
               aria-label={t("commissionDeals.donation.amount")}
             />

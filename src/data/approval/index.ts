@@ -7,13 +7,12 @@ export {
   useChainPeople,
   useChainPeopleById,
   useCreateApprovalRule,
-  useInvoicesAssignedToMe,
-  useInvoicesReturnedByType,
-  useInvoicesReturnedToMe,
+  useMyAttentionCounts,
+  useMyAttentionItems,
   useMeInChain,
   useResolveApprovalRule,
   useSoftDeleteApprovalRule,
   useUpdateApprovalRule,
   useUpdateChainPerson,
 } from "./approval";
-export type { ApprovalRuleInput } from "./approval";
+export type { ApprovalRuleInput, AttentionCounts, AttentionItem } from "./approval";

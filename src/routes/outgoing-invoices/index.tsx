@@ -67,7 +67,8 @@ import {
   useMarkOutgoingInvoiceAccountingChecked,
   useOutgoingInvoiceFileUrl,
   useOutgoingInvoiceMailText,
-  useOutgoingInvoices,
+  useOutgoingInvoicePage,
+  useOutgoingInvoiceQueue,
   useSetUploadedOutgoingInvoiceStatus,
   useSoftDeleteOutgoingInvoice,
   useSyncInvoiceToLexoffice,
@@ -79,6 +80,8 @@ import {
   errorText,
   formatDate,
   formatEUR,
+  lexofficeSyncErrorText,
+  todayLocal,
   OUTGOING_INVOICE_EFFECTIVE_STATUS_META,
 } from "@/lib/data/format";
 import { ErrorState, TableSkeleton } from "@/components/documents/query-states";
@@ -88,21 +91,22 @@ import { PdfPane } from "@/components/documents/pdf-pane";
 import { cn } from "@/lib/utils";
 import { SortControl } from "@/components/data-table/sort-control";
 import { TablePagination } from "@/components/data-table/table-pagination";
-import { useTableView } from "@/lib/use-table-view";
+import type { SortDir } from "@/lib/use-table-view";
+import type { OutgoingInvoiceListSort } from "@/data";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useTranslation } from "@/lib/i18n";
-import type {
-  OutgoingInvoice,
-  OutgoingInvoiceStatus,
-  OutgoingVoucherStatus,
-} from "@/lib/data/types";
+import type { OutgoingInvoice, OutgoingVoucherStatus } from "@/lib/data/types";
 import { brandVars, pageTitle } from "@/config/brand";
+import { OutgoingInvoicesSimpleList } from "@/features/outgoing-invoices/simple-list";
 
 export const Route = createFileRoute("/outgoing-invoices/")({
   head: () => ({ meta: [{ title: pageTitle("Ausgangsrechnungen") }] }),
   staticData: { titleKey: "outgoingInvoices" },
-  validateSearch: (input: Record<string, unknown>): { status?: string; focus?: string } => ({
+  validateSearch: (
+    input: Record<string, unknown>,
+  ): { status?: string; focus?: string; tab?: string } => ({
     status: typeof input.status === "string" ? input.status : undefined,
+    tab: typeof input.tab === "string" ? input.tab : undefined,
     focus: typeof input.focus === "string" ? input.focus : undefined,
   }),
   component: OutgoingInvoicesPage,
@@ -116,6 +120,13 @@ function paymentDueOn(invoice: OutgoingInvoice) {
   return invoice.due_date ?? invoice.expected_payment_on ?? null;
 }
 
+function effectiveStatus(status: string, dueDate: string | null): StatusFilter {
+  if (status === "paidoff" || status === "paid") return "paid";
+  if (status === "voided" || status === "cancelled") return "voided";
+  if (status === "draft") return "draft";
+  return !!dueDate && dueDate < todayLocal() ? "overdue" : "open";
+}
+
 function needsAccountingCheck(invoice: OutgoingInvoice, requireAccountingCheck: boolean) {
   return (
     requireAccountingCheck &&
@@ -127,15 +138,17 @@ function needsAccountingCheck(invoice: OutgoingInvoice, requireAccountingCheck: 
   );
 }
 
-function effectiveStatus(status: OutgoingInvoiceStatus, dueDate: string | null): StatusFilter {
-  if (status === "paidoff" || status === "paid") return "paid";
-  if (status === "voided" || status === "cancelled") return "voided";
-  if (status === "draft") return "draft";
-  const today = new Date().toISOString().slice(0, 10);
-  return !!dueDate && dueDate < today ? "overdue" : "open";
+function OutgoingInvoicesPage() {
+  const simpleList = useFeature(PERMISSIONS.outgoingInvoicesSimpleList);
+  const requested = Route.useSearch().status;
+  return simpleList ? (
+    <OutgoingInvoicesSimpleList requestedStatus={requested} />
+  ) : (
+    <OutgoingInvoicesFullList />
+  );
 }
 
-function OutgoingInvoicesPage() {
+function OutgoingInvoicesFullList() {
   const { t } = useTranslation();
   const canUpload = useFeature(PERMISSIONS.outgoingInvoicesUpload);
   const [companyId, setCompanyId] = useState(ALL);
@@ -152,10 +165,34 @@ function OutgoingInvoicesPage() {
   const companiesQ = useCompanies();
   const companies = companiesQ.data ?? [];
   const debouncedSearch = useDebouncedValue(search, 300);
-  const invoicesQ = useOutgoingInvoices({
+  const [sort, setSortState] = useState<OutgoingInvoiceListSort>("date");
+  const [dir, setDirState] = useState<SortDir>("desc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const filterKey = `${companyId}:${status}:${debouncedSearch}:${sort}:${dir}`;
+  const [seenFilterKey, setSeenFilterKey] = useState(filterKey);
+  if (filterKey !== seenFilterKey) {
+    setSeenFilterKey(filterKey);
+    setPage(1);
+  }
+  const invoicesQ = useOutgoingInvoicePage({
+    companyId: companyId === ALL ? undefined : companyId,
+    search: debouncedSearch,
+    status: status === ALL ? undefined : status,
+    sort,
+    dir,
+    page,
+    pageSize,
+  });
+  const queueQ = useOutgoingInvoiceQueue({
     companyId: companyId === ALL ? undefined : companyId,
     search: debouncedSearch,
   });
+  const pageInvoices = useMemo(() => invoicesQ.data?.rows ?? [], [invoicesQ.data]);
+  const total = invoicesQ.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const rangeFrom = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const rangeTo = Math.min(page * pageSize, total);
   const bulkSync = useSyncInvoiceToLexoffice();
   const invoiceSettingsQ = useInvoiceSettings();
   const requireAccountingCheck = invoiceSettingsQ.data?.require_accounting_check ?? false;
@@ -164,60 +201,18 @@ function OutgoingInvoicesPage() {
     setSelectedIds(new Set());
   }, [companyId, status, search]);
 
-  const filtered = useMemo(() => {
-    return (invoicesQ.data ?? []).filter((inv) => {
-      if (status !== ALL && effectiveStatus(inv.status, paymentDueOn(inv)) !== status) return false;
-      return true;
-    });
-  }, [invoicesQ.data, status]);
-
-  // KPI TILES, the same four-plus-one this screen's sibling has. Incoming invoices carried a row
-  // of tiles and this one went straight from the filters into the table, so the two screens under
-  // the same nav entry answered "how is this queue doing?" in completely different ways. Counted
-  // over everything the search matches, EXCEPT the status filter, so the tiles keep working as
-  // status toggles the way they do on the incoming screen.
   const metrics = useMemo(() => {
-    const basis = invoicesQ.data ?? [];
-    let open = 0;
-    let overdue = 0;
-    let volume = 0;
-    let unpaidAmount = 0;
-    let openAmount = 0;
-    let overdueAmount = 0;
-    let paid = 0;
-    let paidAmount = 0;
-    for (const inv of basis) {
-      const stand = effectiveStatus(inv.status, paymentDueOn(inv));
-      const gross = inv.amount_gross ?? 0;
-      // A voided invoice is not money anybody expects, so it counts in neither total.
-      if (stand !== "voided") volume += gross;
-      if (stand === "open" || stand === "overdue") {
-        unpaidAmount += gross;
-        if (stand === "overdue") {
-          overdue += 1;
-          overdueAmount += gross;
-        } else {
-          open += 1;
-          openAmount += gross;
-        }
-      }
-      if (stand === "paid") {
-        paid += 1;
-        paidAmount += gross;
-      }
-    }
+    const figures = queueQ.data ?? {};
+    const pick = (key: string) => figures[key] ?? { count: 0, amountGross: 0 };
     return {
-      total: basis.length,
-      open,
-      overdue,
-      volume,
-      unpaidAmount,
-      openAmount,
-      overdueAmount,
-      paid,
-      paidAmount,
+      open: pick("open").count,
+      openAmount: pick("open").amountGross,
+      overdue: pick("overdue").count,
+      overdueAmount: pick("overdue").amountGross,
+      paid: pick("paid").count,
+      paidAmount: pick("paid").amountGross,
     };
-  }, [invoicesQ.data]);
+  }, [queueQ.data]);
 
   const queueCards = useMemo(() => {
     const specs: {
@@ -266,24 +261,6 @@ function OutgoingInvoicesPage() {
     }));
   }, [metrics, status, setStatus, t]);
 
-  const view = useTableView(filtered, {
-    initialSort: "date",
-    initialDir: "desc",
-    resetKey: `${companyId}:${status}:${search}`,
-    sortValue: (inv, key) => {
-      switch (key) {
-        case "customer":
-          return inv.customers?.name ?? "";
-        case "amount":
-          return inv.amount_gross ?? 0;
-        case "due":
-          return paymentDueOn(inv) ?? "";
-        default:
-          return inv.invoice_date ?? "";
-      }
-    },
-  });
-
   const sortColumns = [
     { value: "date", label: t("outgoingInvoices.list.col.date") },
     { value: "customer", label: t("outgoingInvoices.list.col.customer") },
@@ -291,7 +268,7 @@ function OutgoingInvoicesPage() {
     { value: "due", label: t("outgoingInvoices.list.col.due") },
   ];
 
-  const pageRowIds = view.pageRows
+  const pageRowIds = pageInvoices
     .filter((inv) => !needsAccountingCheck(inv, requireAccountingCheck))
     .map((inv) => inv.id);
   const allOnPageSelected = pageRowIds.length > 0 && pageRowIds.every((id) => selectedIds.has(id));
@@ -316,7 +293,7 @@ function OutgoingInvoicesPage() {
   }
 
   async function sendSelectedToLexoffice() {
-    const byId = new Map((invoicesQ.data ?? []).map((inv) => [inv.id, inv]));
+    const byId = new Map(pageInvoices.map((inv) => [inv.id, inv]));
     const ids = [...selectedIds].filter((id) => {
       const inv = byId.get(id);
       return !inv || !needsAccountingCheck(inv, requireAccountingCheck);
@@ -365,7 +342,7 @@ function OutgoingInvoicesPage() {
       </div>
 
       <div data-tour="outgoing-queue">
-        <QueueKpiRow className="mt-6" cards={queueCards} loading={invoicesQ.isLoading} />
+        <QueueKpiRow className="mt-6" cards={queueCards} loading={queueQ.isLoading} />
       </div>
 
       <div className="mt-6 flex flex-wrap items-end gap-3" data-tour="outgoing-filters">
@@ -410,10 +387,10 @@ function OutgoingInvoicesPage() {
         <div className="w-full sm:ml-auto sm:w-auto">
           <SortControl
             columns={sortColumns}
-            sort={view.sort}
-            dir={view.dir}
-            onSort={view.setSort}
-            onDir={view.setDir}
+            sort={sort}
+            dir={dir}
+            onSort={(key) => setSortState(key as OutgoingInvoiceListSort)}
+            onDir={setDirState}
           />
         </div>
       </div>
@@ -475,7 +452,7 @@ function OutgoingInvoicesPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {view.pageRows.map((inv) => (
+              {pageInvoices.map((inv) => (
                 <TableRow key={inv.id} data-focus-row>
                   <TableCell>
                     <Checkbox
@@ -536,7 +513,7 @@ function OutgoingInvoicesPage() {
                   </TableCell>
                 </TableRow>
               ))}
-              {view.total === 0 && (
+              {total === 0 && (
                 <TableRow>
                   <TableCell colSpan={10} className="py-12 text-center text-muted-foreground">
                     {t("outgoingInvoices.list.empty")}
@@ -548,16 +525,19 @@ function OutgoingInvoicesPage() {
         </div>
       )}
 
-      {!invoicesQ.isError && !invoicesQ.isLoading && view.total > 0 && (
+      {!invoicesQ.isError && !invoicesQ.isLoading && total > 0 && (
         <TablePagination
-          page={view.page}
-          totalPages={view.totalPages}
-          pageSize={view.pageSize}
-          total={view.total}
-          from={view.from}
-          to={view.to}
-          onPage={view.setPage}
-          onPageSize={view.setPageSize}
+          page={page}
+          totalPages={totalPages}
+          pageSize={pageSize}
+          total={total}
+          from={rangeFrom}
+          to={rangeTo}
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
         />
       )}
     </div>
@@ -804,7 +784,9 @@ function LexofficeSyncButton({
         disabled={sync.isPending}
         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
         label={
-          invoice.lexoffice_sync_error ??
+          (invoice.lexoffice_sync_error
+            ? lexofficeSyncErrorText(invoice.lexoffice_sync_error)
+            : null) ??
           (stuck
             ? t("outgoingInvoices.list.lexoffice.timedOut")
             : t("outgoingInvoices.list.lexoffice.retry"))

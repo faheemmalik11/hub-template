@@ -101,7 +101,9 @@ because nobody reviews a field that is already filled in. Keep `rule-tester.tsx`
 
 Specificity, not order, decides which rule wins. `specificity.ts` holds that comparison. A client
 who expects first-match-wins will file a bug against correct behaviour, so say so in their
-handover.
+handover. `specificity` on both rule tables is a generated column (`0167`, business line included). A
+database built before that has a plain column that is always 0: apply
+`supabase/presets/rule-specificity-is-generated-for-an-existing-client.sql`, or `0167`.
 
 ## Porting it
 
@@ -135,3 +137,5 @@ node scripts/codebase/module-map.mjs          # the files and tables above, rege
 node scripts/codebase/check-query-keys.mjs    # no key read under one name and refreshed under another
 node scripts/codebase/walk-screens.mjs        # every screen, including this module's
 ```
+
+Business lines: the rule editors show a Business line picker once a client has lines (`page.business_lines` on). The rule preview and retroactive apply are line-aware from `0168_business_line_rule_preview.sql`. See `.dev/plans/features/business-lines.md`.

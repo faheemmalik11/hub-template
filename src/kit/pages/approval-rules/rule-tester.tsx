@@ -1,5 +1,6 @@
 import { Play, RotateCcw } from "lucide-react";
 
+import { amountProblem } from "../../../lib/data/amount-problem.ts";
 import {
   ANY_VALUE,
   type ApprovalRulesConfig,
@@ -36,6 +37,7 @@ export function ScenarioForm({
   labels: ApprovalRulesLabels;
   hasResult: boolean;
 }) {
+  const problem = amountProblem("money", draft.amountText, { min: 0 });
   const setDimension = (key: DimensionKey, value: string) =>
     onDraftChange({
       ...draft,
@@ -53,7 +55,7 @@ export function ScenarioForm({
         className="flex flex-wrap items-end gap-3 px-4 py-3.5"
         onSubmit={(event) => {
           event.preventDefault();
-          onCheck();
+          if (!problem) onCheck();
         }}
       >
         {config.dimensions.map((key) => (
@@ -92,7 +94,11 @@ export function ScenarioForm({
             className="tabular-nums"
             value={draft.amountText}
             onChange={(event) => onDraftChange({ ...draft, amountText: event.target.value })}
+            aria-invalid={!!problem}
           />
+          {problem && (
+            <p className="text-xs text-destructive">{labels.editor.amountProblem(problem)}</p>
+          )}
         </div>
 
         <div className="flex items-center gap-2">

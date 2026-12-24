@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect } from "react";
 import i18n from "i18next";
+import { setNumberLocale } from "@/lib/data/decimal-input";
 import { I18nextProvider, initReactI18next, useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 
@@ -37,6 +38,10 @@ export function savedLocale(): Locale {
   return isLocale(stored) ? stored : DEFAULT_LOCALE;
 }
 
+function syncNumberLocale() {
+  setNumberLocale(i18n.language?.startsWith("en") ? "en" : "de");
+}
+
 // Initialize once (guarded against HMR / repeated imports).
 if (!i18n.isInitialized) {
   void i18n.use(initReactI18next).init({
@@ -52,6 +57,8 @@ if (!i18n.isInitialized) {
     // Disabling Suspense avoids any SSR/first-render edge case throwing a promise.
     react: { useSuspense: false },
   });
+  syncNumberLocale();
+  i18n.on("languageChanged", syncNumberLocale);
 }
 
 if (import.meta.hot && i18n.isInitialized) {

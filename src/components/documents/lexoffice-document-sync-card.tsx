@@ -7,6 +7,7 @@ import { useFeature } from "@/data/use-feature";
 import { PERMISSIONS } from "@/config/permissions";
 import { lexofficeSyncIsStuck } from "@/lib/lexoffice-sync";
 import { useTranslation } from "@/lib/i18n";
+import { lexofficeSyncErrorText } from "@/lib/data/format";
 import type { Document } from "@/lib/data/types";
 
 // Lexware's own web app, not the REST API: confirmed live by opening a real purchase voucher
@@ -45,7 +46,7 @@ export function LexofficeDocumentSyncCard({ doc }: { doc: Document }) {
       <div>
         <p className="font-medium">{t("documents.detail.lexoffice.title")}</p>
         <p className="mt-0.5 text-muted-foreground">
-          {doc.lexoffice_sync_error ??
+          {(doc.lexoffice_sync_error ? lexofficeSyncErrorText(doc.lexoffice_sync_error) : null) ??
             (failed
               ? t("documents.detail.lexoffice.timedOut")
               : t("documents.detail.lexoffice.pending"))}
@@ -96,7 +97,7 @@ export function LexofficeErrorCell({
           {t("documents.list.lexoffice.notSent")}
         </p>
         <p className="mt-0.5 text-sm leading-snug text-muted-foreground">
-          {doc.lexoffice_sync_error}
+          {lexofficeSyncErrorText(doc.lexoffice_sync_error)}
         </p>
         {canSync && (
           <Button

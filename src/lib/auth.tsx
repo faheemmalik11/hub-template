@@ -21,6 +21,13 @@ import {
 import type { Session } from "@supabase/supabase-js";
 
 import { sb } from "@/data/client";
+import {
+  EMAIL_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+  loginInputProblem,
+  newPasswordProblem,
+} from "./auth-rules";
 import { TABLE } from "@/config/tables";
 
 export type AppRole = string;
@@ -59,9 +66,7 @@ export type AuthErrorCode =
   | "password_too_long"
   | "unknown";
 
-export const PASSWORD_MIN_LENGTH = 8;
-export const PASSWORD_MAX_LENGTH = 72;
-export const EMAIL_MAX_LENGTH = 254;
+export { PASSWORD_MIN_LENGTH, PASSWORD_MAX_LENGTH, EMAIL_MAX_LENGTH };
 
 export type AuthResult = { ok: boolean; code?: AuthErrorCode; raw?: string };
 
@@ -265,7 +270,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await applySession(data.session);
       if (mounted) setReady(true);
     });
-    const { data: sub } = sb.auth.onAuthStateChange((_event: string, session: Session | null) => {
+    const { data: sub } = sb.auth.onAuthStateChange((event: string, session: Session | null) => {
+      if (event === "INITIAL_SESSION") return;
       void applySession(session);
     });
     return () => {
@@ -275,12 +281,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login: AuthContextValue["login"] = async (email, password) => {
-    if (!email.trim() || !password) {
-      return { ok: false, code: "missing_credentials" };
-    }
-    if (email.trim().length > EMAIL_MAX_LENGTH || password.length > PASSWORD_MAX_LENGTH) {
-      return { ok: false, code: "invalid_login" };
-    }
+    const inputProblem = loginInputProblem(email, password);
+    if (inputProblem) return { ok: false, code: inputProblem };
     const { error } = await sb.auth.signInWithPassword({
       email: email.trim(),
       password,
@@ -340,12 +342,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const completePasswordChange: AuthContextValue["completePasswordChange"] = async (
     newPassword,
   ) => {
-    if (newPassword.length < PASSWORD_MIN_LENGTH) {
-      return { ok: false, code: "password_too_short" };
-    }
-    if (newPassword.length > PASSWORD_MAX_LENGTH) {
-      return { ok: false, code: "password_too_long" };
-    }
+    const passwordProblem = newPasswordProblem(newPassword);
+    if (passwordProblem) return { ok: false, code: passwordProblem };
     const { error: pwError } = await sb.auth.updateUser({ password: newPassword });
     if (pwError) return { ok: false, code: errorCode(pwError.message), raw: pwError.message };
 

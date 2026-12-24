@@ -32,6 +32,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Field } from "@/components/ui/feld";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -66,6 +67,7 @@ import {
   readDealNote,
   saveInputOf,
   type DealForm,
+  parsePercent,
 } from "@/components/commission/deal-form";
 import type { CommissionSide } from "@/kit/lib/commission";
 import {
@@ -93,16 +95,6 @@ import { useTranslation } from "@/lib/i18n";
 import { tabSearch, useTabParam } from "@/lib/use-tab-param";
 import { useUnsavedChangesGuard } from "@/lib/use-unsaved-changes-guard";
 import { cn } from "@/lib/utils";
-
-function sanitizeAmountInput(raw: string): string {
-  const digitsAndSeparators = raw.replace(/[^0-9.,]/g, "");
-  const separatorIndex = digitsAndSeparators.search(/[.,]/);
-  if (separatorIndex === -1) return digitsAndSeparators;
-  return (
-    digitsAndSeparators.slice(0, separatorIndex + 1) +
-    digitsAndSeparators.slice(separatorIndex + 1).replace(/[.,]/g, "")
-  );
-}
 
 const DEAL_TAB_LABEL_KEY: Record<DealTab, string> = {
   dealDetails: "commissionDeals.tabs.dealDetails",
@@ -314,7 +306,7 @@ function DealEditor({ deal }: { deal: Deal }) {
   useEffect(() => {
     const rateSet =
       form.buyer.feeKind === "percent"
-        ? parseDecimal(form.buyer.rate) !== null
+        ? parsePercent(form.buyer.rate) !== null
         : parseDecimal(form.buyer.amount) !== null;
     if (rateSet) emitOnboardingEvent({ type: "commission_deal_buyer_rate_set", recordId: deal.id });
   }, [form.buyer.feeKind, form.buyer.rate, form.buyer.amount, deal.id, emitOnboardingEvent]);
@@ -357,7 +349,7 @@ function DealEditor({ deal }: { deal: Deal }) {
   useEffect(() => {
     const rateSet =
       form.seller.feeKind === "percent"
-        ? parseDecimal(form.seller.rate) !== null
+        ? parsePercent(form.seller.rate) !== null
         : parseDecimal(form.seller.amount) !== null;
     if (rateSet)
       emitOnboardingEvent({ type: "commission_deal_seller_rate_set", recordId: deal.id });
@@ -396,12 +388,11 @@ function DealEditor({ deal }: { deal: Deal }) {
   const reviewLines = useMemo<ReviewLine[]>(() => {
     const lines: ReviewLine[] = [];
     for (const side of SIDES) {
-      const dealSide = deal.deal_sides.find((s) => s.side === side);
+      const formSide = form[side];
       const missing =
-        !dealSide ||
-        (dealSide.fee_kind === "percent"
-          ? dealSide.fee_net_rate === null
-          : dealSide.fee_net_amount === null);
+        formSide.feeKind === "percent"
+          ? parsePercent(formSide.rate) === null
+          : parseDecimal(formSide.amount) === null;
       if (missing) {
         lines.push({
           field: `${side}_fee`,
@@ -419,7 +410,7 @@ function DealEditor({ deal }: { deal: Deal }) {
       });
     }
     return lines;
-  }, [deal, t]);
+  }, [deal, form, t]);
 
   const [scrollTarget, setScrollTarget] = useState<{ tab: string; id: string } | null>(null);
   useEffect(() => {
@@ -1004,13 +995,12 @@ function DealEditor({ deal }: { deal: Deal }) {
                     className="space-y-1.5"
                   >
                     <Label>{t("commissionDeals.sale.price")}</Label>
-                    <Input
-                      inputMode="decimal"
+                    <AmountInput
+                      kind="money"
+                      hideProblem
                       value={form.purchasePrice}
-                      onChange={(event) =>
-                        set({ purchasePrice: sanitizeAmountInput(event.target.value) })
-                      }
-                      placeholder="610.000"
+                      onValueChange={(next) => set({ purchasePrice: next })}
+                      placeholder={t("amountField.priceExample")}
                       disabled={!mayEditFinancials}
                       aria-invalid={Boolean(fieldErrors.purchasePrice)}
                     />
@@ -1041,12 +1031,12 @@ function DealEditor({ deal }: { deal: Deal }) {
                   </Field>
                   <Field id="field-vat" className="space-y-1.5">
                     <Label>{t("commissionDeals.sale.vat")}</Label>
-                    <Input
-                      inputMode="decimal"
+                    <AmountInput
+                      kind="percent"
+                      limits={{ maxDecimals: 3 }}
+                      hideProblem
                       value={form.vatRate}
-                      onChange={(event) =>
-                        set({ vatRate: sanitizeAmountInput(event.target.value) })
-                      }
+                      onValueChange={(next) => set({ vatRate: next })}
                       disabled={!mayEditFinancials}
                       aria-invalid={Boolean(fieldErrors.vatRate)}
                     />
@@ -1156,6 +1146,16 @@ function DealEditor({ deal }: { deal: Deal }) {
                             errors={sideErrorsOf(fieldErrors, side)}
                             disabled={!mayEditFinancials}
                             shareInvalid={sideShareInvalid(side)}
+                            onDiscountReasonLeft={
+                              side === "buyer" &&
+                              parseDecimal(form.buyer.parties[0]?.discount ?? "") !== null
+                                ? () =>
+                                    emitOnboardingEvent({
+                                      type: "commission_deal_buyer_discount_set",
+                                      recordId: deal.id,
+                                    })
+                                : undefined
+                            }
                             stepLabelSuffix={
                               enabledSides.length > 1
                                 ? t(`commissionDeals.side.${side}`)

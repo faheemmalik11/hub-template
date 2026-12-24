@@ -12,7 +12,7 @@ export function useAssignmentRulesLabels(): AssignmentRulesLabels {
         company: t("assignmentRules.scope.company"),
         supplier: t("assignmentRules.scope.lieferant"),
         property: t("assignmentRules.scope.property"),
-        businessLine: t("approvalRules.lead.dimension.area"),
+        businessLine: t("assignmentRules.scope.businessLine"),
       },
       reference: t("assignmentRules.scope.verwendungszweck"),
       any: t("approvalRules.lead.any"),

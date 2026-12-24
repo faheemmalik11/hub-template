@@ -66,6 +66,7 @@ export type DocumentsSearch = {
   channel?: string;
   lexofficeError?: boolean;
   catchallOnly?: boolean;
+  businessLine?: string;
 };
 
 export type NormalizedSearch = Required<
@@ -91,7 +92,14 @@ export type NormalizedSearch = Required<
     | "channel"
     | "lexofficeError"
     | "catchallOnly"
+    | "businessLine"
   >;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(v: unknown): v is string {
+  return typeof v === "string" && UUID_PATTERN.test(v);
+}
 
 export function normalize(s: DocumentsSearch): NormalizedSearch {
   return {
@@ -120,6 +128,7 @@ export function normalize(s: DocumentsSearch): NormalizedSearch {
     channel: s.channel,
     lexofficeError: s.lexofficeError,
     catchallOnly: s.catchallOnly,
+    businessLine: s.businessLine,
   };
 }
 
@@ -190,6 +199,7 @@ function validateSearchRaw(input: Record<string, unknown>): DocumentsSearch {
     channel: (CHANNEL_VALUES as readonly string[]).includes(channel ?? "") ? channel : undefined,
     lexofficeError: input.lexofficeError === true ? true : undefined,
     catchallOnly: input.catchallOnly === true ? true : undefined,
+    businessLine: isUuid(input.businessLine) ? input.businessLine : undefined,
   };
 }
 

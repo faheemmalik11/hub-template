@@ -8,7 +8,9 @@ import {
 } from "./first-steps-tasks.ts";
 
 const canPaymentFile = () => true;
-const cannotPaymentFile = () => false;
+const cannotPaymentFile = (permission: string) => permission !== "page.payment_file";
+const withoutPaymentFileOrCommissions = (permission: string) =>
+  permission !== "page.payment_file" && permission !== "page.commission_deals";
 const canPaymentFileButNotWrite = (permission: string) => permission !== "payments.write";
 
 describe("first steps card", () => {
@@ -26,10 +28,26 @@ describe("first steps card", () => {
     );
   });
 
+  it("offers no third practice task when neither payment files nor commissions are available", () => {
+    assert.deepEqual(
+      firstStepsTasks(withoutPaymentFileOrCommissions).map((task) => task.id),
+      ["process-an-invoice", "when-does-it-stop"],
+    );
+  });
+
   it("offers the commission deal practice task instead for a role that can see the payment file page but cannot build one", () => {
     assert.deepEqual(
       firstStepsTasks(canPaymentFileButNotWrite).map((task) => task.id),
       ["process-an-invoice", "when-does-it-stop", "commission-deal"],
+    );
+  });
+
+  it("drops the two invoice practices for a hub without incoming invoices", () => {
+    assert.deepEqual(
+      firstStepsTasks((permission) => permission !== "page.incoming_invoices").map(
+        (task) => task.id,
+      ),
+      ["payment-file"],
     );
   });
 

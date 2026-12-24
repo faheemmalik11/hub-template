@@ -1,3 +1,4 @@
+import { parsePercentText } from "@/lib/data/decimal-input";
 import { useId, useMemo, useState } from "react";
 import { Plus, Wand2 } from "lucide-react";
 import { toast } from "sonner";
@@ -49,7 +50,8 @@ export function NewVatRuleDialog({
   const propertiesQuery = adapter.useProperties();
   const companiesQuery = adapter.useCompanies();
 
-  const parsedRate = vatRateText.trim() === "" ? null : Number(vatRateText.replace(",", "."));
+  const parsedRate =
+    vatRateText.trim() === "" ? null : (parsePercentText(vatRateText) ?? Number.NaN);
   const rateNotANumber = parsedRate != null && !Number.isFinite(parsedRate);
   const rateOutOfRange =
     parsedRate != null && Number.isFinite(parsedRate) && (parsedRate < 0 || parsedRate > 100);
@@ -57,7 +59,7 @@ export function NewVatRuleDialog({
   // Not an error: reduced and foreign rates exist, so an unusual value only asks for a second look.
   const rateUnusual = parsedRate != null && !rateInvalid && ![0, 7, 19].includes(parsedRate);
   const parsedDeductible =
-    deductibleText.trim() === "" ? null : Number(deductibleText.replace(",", "."));
+    deductibleText.trim() === "" ? null : (parsePercentText(deductibleText) ?? Number.NaN);
   const deductibleInvalid =
     parsedDeductible != null &&
     (!Number.isFinite(parsedDeductible) || parsedDeductible < 0 || parsedDeductible > 100);

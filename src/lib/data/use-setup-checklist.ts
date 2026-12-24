@@ -7,15 +7,7 @@ import {
   type SetupStepState,
 } from "@/lib/checklist-config";
 import { useAuth } from "@/lib/auth";
-import {
-  useBankConnections,
-  useDatevRoutes,
-  useCompanies,
-  useChannelFolders,
-  useChannels,
-  useProperties,
-  usePipelineHealth,
-} from "@/data";
+import { useChannelFolders, useChannels, useSetupProgress } from "@/data";
 
 export type { SetupStepKey, SetupStepState };
 
@@ -42,16 +34,10 @@ export function useSetupChecklist(): SetupChecklist {
   // The same store the Postfach screen edits, so the checklist cannot disagree with it.
   const channelsQ = useChannels();
   const folderRowsQ = useChannelFolders();
-  const bankQ = useBankConnections();
-  const companiesQ = useCompanies();
-  const propertiesQ = useProperties();
-  const datevQ = useDatevRoutes();
-  const healthQ = usePipelineHealth();
+  const progressQ = useSetupProgress();
 
   return useMemo(() => {
-    const ready = [channelsQ, folderRowsQ, bankQ, companiesQ, propertiesQ, datevQ].every(
-      (q) => !q.isLoading,
-    );
+    const ready = [channelsQ, folderRowsQ, progressQ].every((q) => !q.isLoading);
     const channels = channelsQ.data ?? [];
     const folderRows = folderRowsQ.data ?? [];
 
@@ -66,18 +52,14 @@ export function useSetupChecklist(): SetupChecklist {
         folderRows,
         "folder",
       ),
-      bankConnections: bankQ.data ?? [],
-      companies: companiesQ.data ?? [],
-      properties: propertiesQ.data ?? [],
-      datevRoutes: datevQ.data ?? [],
-      now: Date.now(),
+      progress: progressQ.data,
       errors: {
         mailbox: channelsQ.isError || folderRowsQ.isError,
-        bank: bankQ.isError,
-        companies: companiesQ.isError,
-        properties: propertiesQ.isError,
-        datev: datevQ.isError,
-        filing: companiesQ.isError,
+        bank: progressQ.isError,
+        companies: progressQ.isError,
+        properties: progressQ.isError,
+        datev: progressQ.isError,
+        filing: progressQ.isError,
       },
       can,
     };
@@ -94,5 +76,5 @@ export function useSetupChecklist(): SetupChecklist {
       openCount: steps.filter((s) => s.state === "open").length,
       problemCount: steps.filter((s) => s.state === "problem").length,
     };
-  }, [can, channelsQ, folderRowsQ, bankQ, companiesQ, propertiesQ, datevQ, healthQ]);
+  }, [can, channelsQ, folderRowsQ, progressQ]);
 }

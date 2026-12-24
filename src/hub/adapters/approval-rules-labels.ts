@@ -13,7 +13,7 @@ export function useApprovalRulesLabels(): ApprovalRulesLabels {
         company: t("approvalRules.lead.dimension.company"),
         supplier: t("approvalRules.lead.dimension.supplier"),
         property: t("approvalRules.lead.dimension.property"),
-        businessLine: t("approvalRules.lead.dimension.area"),
+        businessLine: t("assignmentRules.scope.businessLine"),
       },
       any: t("approvalRules.lead.any"),
       tabs: {
@@ -82,6 +82,7 @@ export function useApprovalRulesLabels(): ApprovalRulesLabels {
       editor: {
         minAmount: t("approvalRules.lead.editor.fromAmount"),
         minAmountHint: t("approvalRules.lead.editor.fromAmountHint"),
+        amountProblem: (problem) => t(`amountField.problem.${problem}`),
         chain: t("approvalRules.lead.editor.chain"),
         step: (index) => t("approvalRules.lead.editor.step", { n: index }),
         noFurtherStep: t("approvalRules.lead.editor.noFurtherStep"),

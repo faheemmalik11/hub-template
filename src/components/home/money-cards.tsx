@@ -17,12 +17,17 @@ import { PeriodPicker, useStoredPeriod } from "@/components/home/period-picker";
 import {
   formatDayShort,
   formatEUR,
-  inDateRange,
   overviewPeriodRange,
   previousPeriodRange,
 } from "@/lib/data/format";
-import { useOutgoingInvoices, useOverviewInvoices, usePeriodCommissionTotal } from "@/data";
-import { COSTANALYSIS_SCOPE_ALL, useCostAnalysisScope } from "@/lib/data/use-bwa-scope";
+import {
+  useOverviewDocumentDays,
+  useOverviewDocumentTotals,
+  useOverviewGrossProfit,
+  useOverviewOutgoingDays,
+  useOverviewOutgoingTotals,
+  usePeriodCommissionTotal,
+} from "@/data";
 import { PERMISSIONS } from "@/config/permissions";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
@@ -140,97 +145,85 @@ function MoneyCard({ config }: { config: (typeof CARDS)[number] }) {
   );
   const before = useMemo(() => previousPeriodRange(range), [range]);
 
-  const invoicesQ = useOverviewInvoices(range.fromDate, range.toDate);
-  const invoicesBeforeQ = useOverviewInvoices(before.fromDate, before.toDate);
-  const outgoingQ = useOutgoingInvoices();
-  const costAnalysis = useCostAnalysisScope(
-    useMemo(
-      () => ({ ...COSTANALYSIS_SCOPE_ALL, fromDate: range.fromDate, toDate: range.toDate }),
-      [range],
-    ),
+  const isIncoming = config.key === "incoming";
+  const isOutgoing = config.key === "outgoing";
+  const hasTrend = !!range.fromDate && !!range.toDate;
+  const incomingQ = useOverviewDocumentTotals(range.fromDate, range.toDate, isIncoming);
+  const incomingBeforeQ = useOverviewDocumentTotals(before.fromDate, before.toDate, isIncoming);
+  const incomingDaysQ = useOverviewDocumentDays(
+    range.fromDate,
+    range.toDate,
+    isIncoming && hasTrend,
   );
-  // Second scope for the period before, so gross profit can show the same trend as the invoice
-  // cards. It shares the invoice cards' query cache, so this is not four more round trips.
-  const costAnalysisBefore = useCostAnalysisScope(
-    useMemo(
-      () => ({ ...COSTANALYSIS_SCOPE_ALL, fromDate: before.fromDate, toDate: before.toDate }),
-      [before],
-    ),
+  const outgoingQ = useOverviewOutgoingTotals(range.fromDate, range.toDate, isOutgoing);
+  const outgoingBeforeQ = useOverviewOutgoingTotals(before.fromDate, before.toDate, isOutgoing);
+  const outgoingDaysQ = useOverviewOutgoingDays(
+    range.fromDate,
+    range.toDate,
+    isOutgoing && hasTrend,
+  );
+  const isGrossProfit = config.key === "grossProfit";
+  const grossProfitQ = useOverviewGrossProfit(range.fromDate, range.toDate, isGrossProfit);
+  const grossProfitBeforeQ = useOverviewGrossProfit(
+    before.fromDate,
+    before.toDate,
+    isGrossProfit && !!before.fromDate && !!before.toDate,
   );
   const commissionQ = usePeriodCommissionTotal(range.fromDate, range.toDate);
   const commissionBeforeQ = usePeriodCommissionTotal(before.fromDate, before.toDate);
 
-  // Issued only, for the count AND the sum: a draft was never sent and a voided one was cancelled,
-  // so neither is money anybody owes.
-  const outgoingRows = (fromDate?: string | null, toDate?: string | null) =>
-    (outgoingQ.data ?? []).filter(
-      (r) =>
-        inDateRange(r.invoice_date, { fromDate: fromDate ?? null, toDate: toDate ?? null }) &&
-        r.status !== "draft" &&
-        r.status !== "voided",
-    );
-  const outgoingTotal = (fromDate?: string | null, toDate?: string | null) =>
-    outgoingRows(fromDate, toDate).reduce((s, r) => s + (r.amount_gross ?? 0), 0);
-
-  const rows = invoicesQ.data ?? [];
-  const rowsBefore = invoicesBeforeQ.data ?? [];
   const value =
     config.key === "incoming"
-      ? rows.reduce((s, r) => s + (r.amount_gross ?? 0), 0)
+      ? (incomingQ.data?.amountGross ?? 0)
       : config.key === "outgoing"
-        ? outgoingTotal(range.fromDate, range.toDate)
+        ? (outgoingQ.data?.amountGross ?? 0)
         : config.key === "commission"
           ? (commissionQ.data ?? 0)
-          : (costAnalysis.rowByKey.get("gross_profit")?.amount ?? 0);
+          : (grossProfitQ.data ?? 0);
 
-  // The sum answers "how much", the count answers "how many": both belong to the same card.
   const count =
     config.key === "incoming"
-      ? rows.length
+      ? incomingQ.data?.count
       : config.key === "outgoing"
-        ? outgoingRows(range.fromDate, range.toDate).length
+        ? outgoingQ.data?.count
         : undefined;
 
   const previous =
     !before.fromDate || !before.toDate
       ? undefined
       : config.key === "incoming"
-        ? rowsBefore.reduce((s, r) => s + (r.amount_gross ?? 0), 0)
+        ? incomingBeforeQ.data?.amountGross
         : config.key === "outgoing"
-          ? outgoingTotal(before.fromDate, before.toDate)
+          ? outgoingBeforeQ.data?.amountGross
           : config.key === "commission"
             ? commissionBeforeQ.data
-            : (costAnalysisBefore.rowByKey.get("gross_profit")?.amount ?? undefined);
+            : grossProfitBeforeQ.data;
 
   const loading =
     config.key === "outgoing"
       ? outgoingQ.isLoading
       : config.key === "grossProfit"
-        ? costAnalysis.isLoading
+        ? grossProfitQ.isLoading
         : config.key === "commission"
           ? commissionQ.isLoading
-          : invoicesQ.isLoading;
+          : incomingQ.isLoading;
 
+  const incomingDays = incomingDaysQ.data;
+  const outgoingDays = outgoingDaysQ.data;
   const trendPoints = useMemo(() => {
-    if (config.key === "incoming") {
-      return dailyTrend(
-        rows.map((r) => ({ date: r.document_date, amount: r.amount_gross ?? 0 })),
-        range.fromDate,
-        range.toDate,
-      );
-    }
-    if (config.key === "outgoing") {
-      return dailyTrend(
-        outgoingRows(range.fromDate, range.toDate).map((r) => ({
-          date: r.invoice_date,
-          amount: r.amount_gross ?? 0,
-        })),
-        range.fromDate,
-        range.toDate,
-      );
-    }
-    return [];
-  }, [config.key, rows, outgoingQ.data, range]);
+    const days =
+      config.key === "incoming"
+        ? incomingDays
+        : config.key === "outgoing"
+          ? outgoingDays
+          : undefined;
+    if (!days) return [];
+    return dailyTrend(
+      days.map((d) => ({ date: d.day, amount: d.amountGross })),
+      range.fromDate,
+      range.toDate,
+    );
+  }, [config.key, incomingDays, outgoingDays, range]);
 
   return (
     <KpiCard

@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useShellLeafLabel } from "@/kit/components/shell";
 import { PeriodPicker } from "@/components/data-table/period-picker";
 import {
   usePeriodOptions,
@@ -105,6 +106,7 @@ import {
   isDirectDebit,
   recentSupplierIbanChange,
 } from "@/lib/data/format";
+import { hasValidIbanChecksum } from "@/lib/data/iban-checksum";
 import { CopyButton } from "@/components/documents/copy-button";
 import { CompanyChip, StatusBadge, UnusualAmountBadge } from "@/components/documents/badges";
 import { MergeSupplierDialog } from "@/components/documents/merge-supplier-dialog";
@@ -225,6 +227,7 @@ function SupplierDetailPage() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const supplierQ = useSupplier(id);
+  useShellLeafLabel(supplierQ.data?.name ?? null);
   const allSuppliersQ = useSuppliers();
   const historyQ = useSupplierIbanHistory(id);
   const updateL = useUpdateSupplier(id);
@@ -422,7 +425,10 @@ function SupplierDetailPage() {
   }, [activeAccounts, order]);
   // Non-empty and not a payable shape: drives the inline hint and disables Add, so a mistyped
   // IBAN is caught while it is still on screen rather than after a round-trip.
-  const editIbanInvalid = editIban.trim() !== "" && !isPayableIBAN(editIban);
+  const editIbanChanged = compactIBAN(editIban) !== compactIBAN(editAccount?.iban);
+  const editIbanInvalid =
+    editIban.trim() !== "" &&
+    (!isPayableIBAN(editIban) || (editIbanChanged && !hasValidIbanChecksum(editIban)));
   /**
    * Whether the edit dialog is showing exactly what is already stored.
    *

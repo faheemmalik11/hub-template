@@ -703,6 +703,32 @@ const en = {
     languageEnglish: "English",
   },
 
+  dateField: {
+    problem: {
+      notADate: "This is not a real date. Use the format shown in the field.",
+      outsideSupportedYears: "Use a date between 1990 and 2099.",
+      beforeMin: "Use a date on or after {{date}}.",
+      afterMax: "Use a date on or before {{date}}.",
+    },
+  },
+  amountField: {
+    placeholder: "0.00",
+    priceExample: "610,000",
+    understoodAs: "Understood as {{amount}}",
+    problem: {
+      required: "Enter an amount.",
+      notANumber: "Enter a valid number.",
+      tooLarge: "This number is too large.",
+      tooManyDecimals: "Use at most 2 decimal places.",
+      negative: "The amount cannot be negative.",
+      outOfRange: "This value is outside the allowed range.",
+      percentOutOfRange: "Enter a percentage from 0 to 100.",
+      moneyOutOfRange: "Enter an amount from 0.01 up to 9,999,999,999.99.",
+      aboveLimit: "The amount cannot be more than {{limit}}.",
+      notWholeNumber: "Enter a whole number, without decimals or signs.",
+    },
+  },
+
   access: {
     title: "No access to this page",
     textAdmin:
@@ -849,14 +875,14 @@ const en = {
     onboardingTourCommissionDeal: "Record a sale and its commission",
     overview: "Overview",
     invoices: "Invoices",
-    incomingInvoices: "Incoming invoices",
-    outgoingInvoices: "Outgoing invoices",
+    incomingInvoices: "Incoming invoices (Expenses)",
+    outgoingInvoices: "Outgoing invoices (Income)",
     banking: "Banking",
     bankTransactions: "Bank transactions",
     bankAccounts: "Bank accounts",
     bankConnections: "Bank connections",
-    openItems: "Open items",
-    oposWhitelist: "Excluded payments",
+    openItems: "Bank reconciliation",
+    oposWhitelist: "Excluded Payments",
     bankSettings: "Bank settings",
     paymentFile: "Payment file",
     masterData: "Master data",
@@ -878,6 +904,7 @@ const en = {
     notifications: "Alerts & notifications",
     rules: "Rules",
     tax: "Tax",
+    businessLines: "Business lines",
     categories: "Categories",
     accountMapping: "Account mapping",
     vatReserve: "Tax reserve",
@@ -1033,6 +1060,7 @@ const en = {
       companies: "Companies",
       properties: "Properties",
       incomplete: "Setup",
+      datev: "DATEV handover",
       filing: "Invoice filing",
     },
     markAllRead: "Mark all as read",
@@ -1243,6 +1271,8 @@ const en = {
         "Your account can't give final approval. We've approved it for you. Click \"Next step\" to continue.",
       standInPay:
         "Your account can't book payments. We've confirmed it for you. Click \"Next step\" to continue.",
+      standInPayNoBankData:
+        'A practice invoice has no real bank data to match, so we\'ve confirmed the payment for you. Click "Next step" to continue.',
       standInPaySynced:
         'Once an invoice is approved and sent to Lexware, Lexware tracks the real bank payment and tells your Hub when it arrives, so the invoice here shows as paid on its own. For this practice invoice, we\'ve already confirmed that payment for you. Click on the "Payment & reconciliation" tab to see it, then click "Next step" to continue.',
       lexofficePushToast: "Sending to Lexware…",
@@ -1295,7 +1325,7 @@ const en = {
       openOutcome:
         "Opening it shows the file and the data the system read side by side. This is how you check the reading.",
       amountInstruction:
-        "Compare the total amount with the file. Correct the amount if it is wrong.",
+        "The amount in the app is wrong on purpose. Compare it with the file and correct it to the amount on the file.",
       amountOutcome:
         "The system can misread one digit. A wrong amount would then be approved and paid wrong.",
       amountDeviation: "Who checks the invoice amounts at your company?",
@@ -1503,7 +1533,8 @@ const en = {
       buyerShareSplitHelp: "Try 50% each, or any two numbers that add up to 100.",
       buyerDiscountInstruction: "Give TEST Buyer a discount.",
       buyerDiscountOutcome: "A discount lowers what this one payer owes.",
-      buyerDiscountReasonInstruction: "Give a reason for the discount.",
+      buyerDiscountReasonInstruction:
+        "Type a short reason for the discount. It is optional, so you can also click outside the field to go on.",
       buyerDiscountReasonOutcome: "The reason is kept with the sale for later reference.",
       sellerRateInstruction: "Set the seller side's commission.",
       sellerRateOutcome:
@@ -1539,6 +1570,11 @@ const en = {
     },
   },
   home: {
+    runNow: {
+      button: "Start document retrieval",
+      title:
+        "Opens Document sources, where you choose what to read now instead of waiting for the next scheduled run.",
+    },
     priority: {
       title: "Do this first",
       openChecklist: "Open checklist",
@@ -1808,6 +1844,9 @@ const en = {
 
   // Browser tab titles, one per page. The page name comes first, then the product name.
   pageTitles: {
+    dataExport: "Data export",
+    confidenceThresholds: "Confidence thresholds",
+    documentTypes: "Document types",
     brokerBonuses: "Bonuses",
     accountMapping: "Account mapping",
     activityLog: "Activity log",
@@ -1815,6 +1854,7 @@ const en = {
     bankAccounts: "Bank accounts",
     bankSettings: "Bank settings",
     bankTransactions: "Bank transactions",
+    businessLines: "Business lines",
     categories: "Categories",
     commission: "Commission",
     commissions: "Commissions",
@@ -1829,14 +1869,14 @@ const en = {
     fileNaming: "File naming",
     unmaintainedFields: "Fields that are not maintained",
     inbox: "Inbox & filing",
-    incomingInvoices: "Incoming invoices",
+    incomingInvoices: "Incoming invoices (Expenses)",
     invoiceSettings: "Invoice settings",
     manualBookings: "Manual bookings",
     overview: "Overview",
     notifications: "Notifications",
     onboarding: "Onboarding",
-    openItems: "Open items",
-    outgoingInvoices: "Outgoing invoices",
+    openItems: "Bank reconciliation",
+    outgoingInvoices: "Outgoing invoices (Income)",
     profile: "My profile",
     properties: "Properties",
     property: "Property",
@@ -1845,6 +1885,7 @@ const en = {
     team: "Team & roles",
     trash: "Trash",
     uploadDocument: "Upload document",
+    newOutgoingInvoiceDraft: "New draft invoice",
     uploadOutgoingInvoice: "Upload outgoing invoice",
     vatReserve: "Tax reserve",
     vatRules: "VAT rules",
@@ -2326,6 +2367,8 @@ const en = {
         ohneGesellschaftAktiv: "showing",
         objekt: "Property",
         alleObjekte: "All properties",
+        businessLine: "Business line",
+        allBusinessLines: "All business lines",
         ohneObjekt: "No property",
         // Named after the column it filters, see the German file.
         status: "Review",
@@ -2551,8 +2594,9 @@ const en = {
         historyNote: "Company, property, document type and invoice status confirmed.",
       },
       checklist: {
-        automatic: "Checked automatically",
-        manual: "Check by hand",
+        automatic: "Automatic checks",
+        automaticSummary: "{{passed}} of {{total}} passed",
+        manual: "Manual checks",
         progress: "{{done}} of {{total}} done",
         checkedBy: "Checked by {{actor}} on {{when}}",
         markAllChecked: "Mark everything as checked",
@@ -2605,16 +2649,16 @@ const en = {
       keineAktionen: {
         keinRecht:
           'You do not hold "Approve invoices". An administrator can grant it under Team & Roles.',
-        keinRechtPerson: '{{namen}} does not hold "Approve invoices", so they see no steps here.',
+        keinRechtPerson: '{{names}} does not hold "Approve invoices", so they see no steps here.',
         keinFreigeber:
           "You are acting as the super admin, which puts you outside the approval chain. Pick a person above to see their steps.",
         regelOhneFreigeber:
           "An approval rule applies to this invoice but names no approver. An administrator needs to complete the rule under Approval rules.",
         nichtImRegelwerk:
-          "{{namen}} are the approvers for this invoice. Only they can approve it. An administrator can assign the invoice to you, which lets you work on it as well.",
+          "{{names}} are the approvers for this invoice. Only they can approve it. An administrator can assign the invoice to you, which lets you work on it as well.",
         andererSchritt:
-          "You are named on this invoice, but the next step is not yours right now ({{namen}}).",
-        abgeschlossen: "The approval chain for this invoice is finished.",
+          "You are named on this invoice, but the next step is not yours right now ({{names}}).",
+        closed: "The approval chain for this invoice is finished.",
         keineSchritte: "No step is available to you right now.",
       },
       stufenNav: {
@@ -2945,6 +2989,7 @@ const en = {
         stellerUstId: "VAT ID (supplier)",
         kleinbetrag: "Small amount",
         ohne: "(none)",
+        businessLine: "Business line",
         ohneGesellschaftHinweis:
           "Not assigned to a company. The document stays visible and sits in the catch-all pool until a company is set.",
         gesellschaftVorschlag: "The property resolves to {{code}} as the company.",
@@ -3224,7 +3269,7 @@ const en = {
         titel: "Everything found on this document",
         hinweis:
           "Every detail that was picked up when this document was read in. Type a word to search for it.",
-        suchen: "Search, e.g. bank details or 1.199,12",
+        suchen: "Search, e.g. bank details or 1,199.12",
         treffer: "{{n}} of {{total}}",
         keineTreffer: "No matches",
         vorher: "Previous match",
@@ -3327,11 +3372,22 @@ const en = {
         schritt1: "Assistant",
         schritt2: "Area lead",
       },
+      requiredProblem: "This field cannot be empty.",
+      dateProblem: {
+        dueBeforeInvoice: "The due date cannot be before the invoice date.",
+        periodReversed: "The end date cannot be before the start date.",
+      },
+      numberProblem: {
+        notANumber: "Please enter a number, for example 1,234.56.",
+        tooLarge: "This number is too large.",
+        tooManyDecimals: "Use at most 2 decimal places.",
+        outOfRange: "Enter a number from 0 to 100.",
+      },
       toast: {
         zuordnungGetrennt: "Match unlinked.",
         gespeichert: "Saved.",
         keineAenderungen: "No changes.",
-        ungueltigeZahl: 'Invalid number in: {{fields}}. Please enter e.g. "1.234,56".',
+        ungueltigeZahl: 'Invalid number in: {{fields}}. Please enter e.g. "1,234.56".',
         statusGesetzt: "Status: {{label}}",
         statusWirdGesetzt: "Saving…",
         zugewiesenAn: "Assigned to {{name}}",
@@ -3413,7 +3469,7 @@ const en = {
         bankRemove: "Remove bank account",
         bankNumber: "Bank account {{number}}",
         makeDefault: "Make default",
-        ibanInvalid: "Please enter a complete IBAN.",
+        ibanInvalid: "This IBAN is not correct. Please check the digits.",
         button: "New",
         title: "New supplier",
         desc: "Create a creditor manually. Only the name is required.",
@@ -3585,7 +3641,7 @@ const en = {
           removed: "Bank account \u201c{{iban}}\u201d removed.",
           defaultSet: "\u201c{{iban}}\u201d is now the default bank account.",
           alreadyExists: "That IBAN is already on file.",
-          invalid: "That is not a complete IBAN. Please check it and try again.",
+          invalid: "This IBAN is not correct. Please check the digits and try again.",
           isDefault:
             "The default bank account cannot be deactivated. Make a different one the default first.",
           failed: "Could not save: {{error}}",
@@ -3601,7 +3657,7 @@ const en = {
         button: "Delete",
         title: "Delete supplier?",
         desc: "It is hidden but kept audit-proof (recoverable). Linked documents are retained.",
-        reasonPlaceholder: "Reason (optional)",
+        reasonPlaceholder: "Reason (required)",
         cancel: "Cancel",
         confirm: "Hide permanently",
       },
@@ -3746,7 +3802,7 @@ const en = {
         button: "Delete",
         title: "Delete customer?",
         desc: "Hidden here (recoverable).",
-        reasonPlaceholder: "Reason (optional)",
+        reasonPlaceholder: "Reason (required)",
         cancel: "Cancel",
         confirm: "Hide permanently",
       },
@@ -3824,7 +3880,7 @@ const en = {
         desc: "The company disappears from lists and pickers. Existing documents stay untouched, and archiving can be undone at any time.",
         withDocuments_one: "Note: {{count}} document is assigned to this company.",
         withDocuments_other: "Note: {{count}} documents are assigned to this company.",
-        reasonPlaceholder: "Reason (optional)",
+        reasonPlaceholder: "Reason (required)",
         cancel: "Cancel",
         confirm: "Archive",
         banner: "Archived on {{datum}}. Reason: {{reason}}",
@@ -4200,6 +4256,7 @@ const en = {
     impact: "{{change}} of {{total}}",
     scope: {
       lieferant: "Supplier",
+      businessLine: "Business line",
       property: "Property",
       company: "Company",
       verwendungszweck: "Payment reference contains",
@@ -4367,11 +4424,66 @@ const en = {
       global: "{{count}} for all companies",
     },
   },
+  businessLines: {
+    list: {
+      title: "Business lines",
+      subtitle:
+        "A business line groups your income and costs by what you do, for example renting or selling. Rules can apply to one line only.",
+      new: "New business line",
+      search: "Search by code or name",
+      empty: "No business lines yet.",
+    },
+    columns: { code: "Code", name: "Name", vat: "VAT", properties: "Properties" },
+    vat: { taxable: "Taxable", exempt: "Exempt", mixed: "Mixed" },
+    actions: { edit: "Edit", delete: "Delete", cancel: "Cancel", save: "Save" },
+    dialog: {
+      newTitle: "New business line",
+      editTitle: "Edit business line",
+      description: "The code appears on documents and in rules, so keep it short.",
+      code: "Code",
+      codeRule: "Use 1 to 8 capital letters, digits, dashes or underscores.",
+      name: "Name",
+      nameEn: "Name in English (optional)",
+      vat: "VAT treatment",
+      saved: "Business line saved.",
+    },
+    detail: {
+      back: "All business lines",
+      notFound: "This business line does not exist.",
+      subtitle:
+        "Each property belongs to one company in this business line. New documents for the property take this line.",
+      add: "Assign property",
+      empty: "No properties assigned yet.",
+      property: "Property",
+      company: "Company",
+      note: "Note",
+      pickProperty: "Choose a property",
+      pickCompany: "Choose a company",
+      clash: "This property is already assigned in this business line.",
+      newTitle: "Assign property",
+      editTitle: "Edit assignment",
+      dialogDescription: "Choose the property and the company that carries it in {{code}}.",
+      saved: "Assignment saved.",
+      removeTitle: "Remove assignment?",
+      removeDescription: "The assignment moves to the trash. Documents keep their line.",
+      removed: "Assignment removed.",
+    },
+    delete: {
+      title: "Delete {{code}}?",
+      description: "The business line moves to the trash. Documents keep their code.",
+      reason: "Why do you delete it?",
+      done: "Business line deleted.",
+    },
+  },
   categories: {
     list: {
       title: "Categories",
       subtitle:
         "Categories group costs and revenue for the assignment rules, can have subcategories, and keep their name on documents that already use them even after you delete them.",
+    },
+    tab: {
+      categories: "Categories",
+      chartOfAccounts: "Chart of accounts",
     },
     search: "Search categories …",
     noMatches: "No category matches the search.",
@@ -4452,6 +4564,7 @@ const en = {
       category: "Category",
       note: "Note",
       confirmed: "Confirmed",
+      actions: "Actions",
     },
     confirmedBy: "Confirmed by {{name}} on {{date}}",
     notConfirmed: "Not confirmed yet",
@@ -4460,6 +4573,20 @@ const en = {
     cancel: "Cancel",
     accountNumber: "Account number",
     accountName: "Account name",
+    fiscalYear: "Fiscal year",
+    emptyForYear: "No accounts for this company and year yet.",
+    emptyForYearHint: 'Use "Add account" or "Import with AI" to add them.',
+    addAccount: {
+      button: "Add account",
+      title: "Add account",
+      editTitle: "Edit account",
+      accountMissing: "Enter an account number.",
+      categoryMissing: "Choose a category.",
+      alreadyMapped: "Account {{account}} is already mapped for this company and year.",
+      saved: "Account saved.",
+      readOnlyHint:
+        "You can see the accounts, but you need the right to edit rules to change them.",
+    },
     history: {
       button: "History",
       title: "History: {{category}}",
@@ -4489,6 +4616,10 @@ const en = {
       title: "Import the chart of accounts with AI",
       desc: "Choose the company, then upload the file from the tax advisor (CSV, Excel, PDF, or image). The AI detects the account number, description, and suggests a category per account: every row stays editable before import. An imported account counts as not confirmed until someone confirms it.",
       selectionMissing: "Choose a company first.",
+      years: "Fiscal years",
+      yearsPlaceholder: "Choose fiscal years …",
+      yearsMissing: "Choose at least one fiscal year.",
+      yearFailed: "Import stopped at {{year}}: {{error}}",
       dropHint: "Drag a file here or choose one",
       dropRelease: "Release to drop",
       fileTypes: "CSV, Excel, PDF, or image, max. 15 MB",
@@ -4952,6 +5083,9 @@ const en = {
       taxable: "Taxable",
       exempt: "Tax-exempt",
       mixed: "Mixed",
+      steuerpflichtig: "Taxable",
+      steuerfrei: "Tax-exempt",
+      gemischt: "Mixed",
     },
     ownership: {
       own: "Own portfolio",
@@ -4989,8 +5123,8 @@ const en = {
       archived: "Archived",
       reviewBadge: "Review",
       reviewTitle: "Master data not confirmed for over 180 days.",
-      dueForReview_one: "Due for review ({{count}})",
-      dueForReview_other: "Due for review ({{count}})",
+      dueForReview_one: "Needs review only ({{count}})",
+      dueForReview_other: "Needs review only ({{count}})",
       new: {
         button: "New",
         title: "New property",
@@ -5088,11 +5222,12 @@ const en = {
       archiveDialog: {
         title: "Archive this property?",
         desc: "The property doesn't disappear. It's just no longer treated as active (e.g. after a sale). Existing invoices stay assigned exactly as they are.",
-        reasonPlaceholder: "Reason (optional), e.g. sold",
+        reasonPlaceholder: "Reason (required), e.g. sold",
         withDocuments_one: "{{count}} invoice stays assigned.",
         withDocuments_other: "{{count}} invoices stay assigned.",
         confirm: "Archive",
       },
+      issuerColumn: "Issuer / no.",
       col: {
         supplier: "Supplier / no.",
         company: "Co.",
@@ -5467,8 +5602,8 @@ const en = {
     },
     validation: {
       notANumber: "Enter a number, for example 1250.50.",
-      moneyDecimals: "Use at most two digits after the comma, for example 1250,50.",
-      percentDecimals: "Use at most three digits after the comma, for example 3,57.",
+      moneyDecimals: "Use at most two decimal places, for example 1250.50.",
+      percentDecimals: "Use at most three decimal places, for example 3.57.",
       dateInvalid: "Enter a real date between 2000 and 2100.",
       dueBeforeNotary: "The due date cannot be before the notary date.",
       priceRange: "The purchase price must be more than 0 and at most 1,000,000,000.",
@@ -5737,9 +5872,9 @@ const en = {
       fixed: "Fixed amount",
       rate: "Commission rate",
       beforeVat: "Before VAT",
-      ratePlaceholder: "e.g. 2,5",
+      ratePlaceholder: "e.g. 2.5",
       sharePlaceholder: "e.g. 50",
-      discountPlaceholder: "0,00",
+      discountPlaceholder: "0.00",
       amount: "Amount (€ net)",
       discount: "Discount",
       discountTooltip: "Discount is deducted from the invoice after VAT.",
@@ -6853,6 +6988,124 @@ const en = {
 
   outgoingInvoices: {
     title: "Outgoing invoices (Income)",
+    lexoffice: {
+      tab: { invoices: "Invoices", lexoffice: "LexOffice" },
+      intro:
+        "Each company uses its own LexOffice key. The Hub reads invoices and customers from LexOffice with it.",
+      syncAll: "Sync all",
+      syncingAll: "Syncing all...",
+      syncNow: "Sync now",
+      syncing: "Syncing...",
+      empty: "No company has a LexOffice key yet.",
+      emptyCanSet: "Choose a company below and set its key.",
+      noCompanies: "There are no companies yet.",
+      col: { company: "Company", access: "Access", lastSync: "Last sync", actions: "Actions" },
+      keySaved: "Key saved",
+      keyMissing: "No key",
+      enabledLabel: "Use LexOffice for {{company}}",
+      noteLabel: "Note for {{company}}",
+      notePlaceholder: "Add a note",
+      needKeyFirst: "Set a key first.",
+      needEnabled: "Turn LexOffice on for this company first.",
+      lastSync: {
+        never: "Not synced yet",
+        success: "{{when}}: {{invoices}} invoices, {{customers}} customers",
+        error: "Failed {{when}}",
+      },
+      setKey: "Set key",
+      replaceKey: "Replace key",
+      removeKey: "Remove key",
+      removeConfirm: {
+        title: "Remove the key for {{company}}?",
+        description:
+          "The company can no longer sync or create drafts in LexOffice. You can set a new key later.",
+        confirm: "Remove key",
+        cancel: "Cancel",
+      },
+      keyDialog: {
+        title: "LexOffice key for {{company}}",
+        description:
+          "Paste the key from your LexOffice account. It is stored safely and cannot be shown again.",
+        apiKey: "Key",
+        apiKeyPlaceholder: "Paste the key here",
+        keyAlreadySaved: "A key is saved. Leave this empty to keep it.",
+        test: "Test key",
+        testing: "Testing...",
+        save: "Save",
+        saving: "Saving...",
+        cancel: "Cancel",
+        keyRequired: "Enter a key first.",
+      },
+      toast: {
+        synced: "Synced {{invoices}} invoices and {{customers}} customers.",
+        syncFailed: "Sync failed: {{error}}",
+        partiallyFailed: "Some companies failed. First error: {{error}}",
+        nothingToSync: "No company is ready to sync.",
+        keySaved: "Key saved.",
+        keyRemoved: "Key removed.",
+        keyWorks: "The key works.",
+        keyRejected: "The key does not work: {{error}}",
+        actionFailed: "This did not work: {{error}}",
+      },
+    },
+    newDraft: {
+      button: "Create draft invoice",
+      pageTitle: "New draft invoice",
+      back: "Back to outgoing invoices",
+      title: "Create a draft invoice",
+      subtitle:
+        "The draft is saved in LexOffice and here. You can check it and send it from LexOffice.",
+      noKeyNotice:
+        "No company has an active LexOffice key. Ask an admin to set one on the LexOffice tab.",
+      noAccess: "You cannot create draft invoices.",
+      field: {
+        company: "Company",
+        companyPlaceholder: "Choose a company",
+        companyWithoutKey: "No LexOffice key",
+        date: "Invoice date",
+        paymentTerm: "Payment term (days)",
+        paymentTermPlaceholder: "14",
+        customer: "Customer",
+        customerPlaceholder: "Choose a customer",
+        customerFirstCompany: "Choose a company first",
+        customerNone: "No customer found",
+        customerWithoutContact: "Not in LexOffice yet",
+      },
+      loadingSettings: "Loading company access...",
+      lines: {
+        title: "Line items",
+        add: "Add line",
+        remove: "Remove line",
+        lastStays: "An invoice needs at least one line.",
+        description: "Description",
+        descriptionExample: "Consulting, 1 hour",
+        quantity: "Quantity",
+        unit: "Unit",
+        unitDefault: "Pcs",
+        unitPrice: "Net price",
+        unitPriceExample: "1,250.00",
+        vat: "VAT",
+      },
+      totalNet: "Total net",
+      totalGross: "Total gross",
+      submit: "Create draft",
+      submitting: "Creating...",
+      validation: {
+        companyId: "Choose a company.",
+        customerId: "Choose a customer.",
+        voucherDate: "Enter a valid invoice date.",
+        paymentTermDays: "The payment term must be a whole number from 0 to 365.",
+        description: "Line {{row}}: enter a description.",
+        quantity: "Line {{row}}: enter a quantity above 0.",
+        unitPrice: "Line {{row}}: enter a net price.",
+        negativeTotal: "The total net amount cannot be below 0.",
+      },
+      toast: {
+        created: "Draft invoice created.",
+        failed: "The draft was not created: {{error}}",
+        noKey: "This company has no active LexOffice key.",
+      },
+    },
     subtitle:
       "Outgoing invoices come from approved sales or are uploaded manually and read out automatically.",
     subtitleGeneratedOnly: "Outgoing invoices are created automatically from approved sales.",
@@ -6865,6 +7118,7 @@ const en = {
     },
     list: {
       expected: "(expected)",
+      sourceUploaded: "Uploaded",
       queue: {
         open: { label: "Open", desc: "Sent, not paid yet" },
         overdue: { label: "Overdue", desc: "The payment date has passed" },
@@ -6942,6 +7196,9 @@ const en = {
         allCompanies: "All companies",
         status: "Status",
         allStatuses: "All",
+        button: "Filter",
+        title: "Filter invoices",
+        reset: "Clear filters",
       },
       col: {
         nr: "No.",
@@ -6981,6 +7238,8 @@ const en = {
       analyzing: "AI is reading the invoice …",
       rejected: {
         title: "Document not recognized",
+        reasonFallback:
+          "This document was not recognized as an outgoing invoice of one of your companies.",
         differentFile: "Choose a different file",
       },
       field: {
@@ -7016,6 +7275,7 @@ const en = {
         customer: "Please choose a customer or enter a name.",
         invoiceNumber: "Please enter the invoice number.",
         date: "Please choose the invoice date.",
+        dueBeforeInvoice: "The due date cannot be before the invoice date.",
         grossMissing: "Please enter the gross amount.",
         grossMustBePositive: "The gross amount must be greater than 0.",
         number: "Please enter a number, e.g. 1,234.56.",
@@ -7055,6 +7315,7 @@ const en = {
       category: "Category (A–Z)",
     },
     yearInvalid: "Enter a year between {{fromDate}} and {{toDate}}. Still showing {{year}}.",
+    yearInvalidInForm: "Enter a 4-digit year between {{fromDate}} and {{toDate}}.",
     endBeforeStart: "The end cannot be before the start month.",
     endYearMissing: 'Also give an end year, or choose "open-ended".',
     amountHint:
@@ -7291,7 +7552,7 @@ const en = {
       deputy: "Deputy (while away)",
       escalation: "Escalate after (days)",
       escalationPlaceholder: "e.g. 5",
-      escalationInvalid: "Please enter a positive number of days.",
+      escalationInvalid: "Please enter a whole number of days from 1 to 365.",
       payment: "Payment handling",
       minAmount: "Minimum amount (EUR)",
       minAmountHint:
@@ -7555,6 +7816,8 @@ const en = {
       noEntries: "No entries for this category in the selected period.",
       totalCosts: "Total costs (both groups)",
       directOnCategory: "No sub-category",
+      neutralArea: "Other income, neutral area and taxes",
+      neutralAreaTotal: "Net effect on the result",
       materialSubtitle: "by sub-category",
     },
     infoLabel: "About this evaluation",
@@ -7678,6 +7941,25 @@ const en = {
         "This receipt has no category, so it counts towards no line above. Click it to open it and set one there.",
       hint_other:
         "These {{count}} receipts have no category, so they count towards no line above. Click one to open it and set a category there.",
+    },
+    subtotalCards: {
+      operating_gross_profit:
+        "Gross profit plus other income of the business that is not revenue, for example refunds.",
+      result_before_taxes:
+        "Operating result plus interest and other items that are not part of the daily work.",
+      preliminary_result:
+        "The result after interest and income tax. It can still change, because only invoices with a matched payment are counted.",
+    },
+    unmatched: {
+      title: "Not matched to a payment",
+      card_one:
+        "{{amount}} from {{count}} receipt is not matched to a payment yet and is missing from every figure above.",
+      card_other:
+        "{{amount}} from {{count}} receipts are not matched to a payment yet and are missing from every figure above.",
+      hint_one:
+        "This receipt has no payment yet, so it counts towards no line above. Click it to open it. It is counted once its payment is matched.",
+      hint_other:
+        "These {{count}} receipts have no payment yet, so they count towards no line above. Click one to open it. A receipt is counted once its payment is matched.",
     },
     receiptList: {
       more: "Loading {{count}} more …",
@@ -7810,7 +8092,7 @@ const en = {
       productTypeMissing: "Please select the type of account.",
       currencyMissing: "Please enter a currency.",
       ibanMissing: "Please enter the account's IBAN. Only cards have none.",
-      ibanInvalid: "That is not a complete IBAN.",
+      ibanInvalid: "This IBAN is not correct. Please check the digits.",
       bicInvalid: "A BIC has 8 or 11 characters, for example MALADE51DKH.",
       currencyInvalid: "Use a three-letter currency code, for example EUR.",
       holderTooLong: "The account holder's name is too long.",
@@ -7820,6 +8102,12 @@ const en = {
   },
 
   bankAccounts: {
+    connectionConnected: "Connected",
+    connectionConnectedTitle: "This account is connected to the bank",
+    connectionAvailable: "Possible",
+    connectionAvailableTitle: "This account can be connected to the bank",
+    connectionNone: "None",
+    connectionNoneTitle: "This account has no bank connection",
     emptyManual: {
       title: "No accounts without a bank connection",
     },
@@ -7834,11 +8122,13 @@ const en = {
     group: {
       accounts_one: "{{count}} account",
       accounts_other: "{{count}} accounts",
+      emptyNoAccounts: "This connection is not delivering any accounts at the moment.",
+      emptyByFilter_one: "{{count}} account is hidden by the current filters.",
+      emptyByFilter_other: "{{count}} accounts are hidden by the current filters.",
       other: "Other accounts",
       unknownBank: "Unnamed bank connection",
       lastSync: "Last sync {{datum}}",
       connectedBy: "connected by {{name}}",
-      connectedByUnknown: "who connected it was not recorded",
     },
     col: {
       account: "Account",
@@ -7847,6 +8137,7 @@ const en = {
       bank: "Bank",
       type: "Type",
       connection: "Connection",
+      import: "Import",
     },
     cards: {
       search: "Search employees, email or job title …",
@@ -8224,6 +8515,16 @@ const en = {
       aufgeteilt: "Split",
       storage_nachgeholt: "Storage backfilled",
       uebersprungen: "Skipped",
+      failed: "Failed",
+      nicht_ausgelesen: "Not readable",
+      recognised: "Recognized",
+      needs_review: "To review",
+      error: "Error",
+      duplicate: "Duplicate",
+      excluded: "Excluded",
+      split: "Split",
+      skipped: "Skipped",
+      unreadable: "Not readable",
     },
   },
 
@@ -8587,6 +8888,7 @@ const en = {
       desc: "Creates an account. The person gets a one-time password and must change it on first login.",
       field: {
         name: "Name",
+        namePlaceholder: "First name Last name",
         email: "Email",
         role: "Role",
         companies: "Companies",
@@ -8981,7 +9283,18 @@ const en = {
     valueRefused:
       "One of the values is too long or not allowed. Please shorten or correct it and try again.",
     noPermission: "You don't have permission to do that.",
+    uploadSessionEnded:
+      "Your session has ended. Please sign in again and upload the file once more.",
+    uploadNotAllowed: "You are not allowed to upload documents.",
+    uploadTooLarge: "This file is too large. Please choose a smaller file.",
+    uploadServiceMissing:
+      "File storage is not set up for this Hub yet. Please ask an administrator to finish the setup.",
+    uploadConnectionLost:
+      "The connection was lost while uploading. Please check your internet and try again.",
+    uploadFailed: "The file could not be uploaded. Please try again.",
     dealLocked: "This deal can no longer be edited. Invoices have already been created for it.",
+    lexwareNotSetUp:
+      "Sending to Lexware is not set up yet. Please ask an administrator to finish the setup.",
   },
 
   paymentFile: {

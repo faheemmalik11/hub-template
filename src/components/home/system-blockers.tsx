@@ -5,15 +5,12 @@ import { useMemo } from "react";
 
 import {
   useBankMatchingCounts,
-  useNotMatchableDocuments,
-  useOutgoingInvoices,
-  useOverviewInvoices,
+  useOverviewDocumentBreakdown,
+  useOverviewOpenItems,
+  useOverviewOverdueOutgoingCount,
 } from "@/data";
-import { todayLocal } from "@/lib/data/format";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-
-const SETTLED_STATUSES = new Set<string>(["draft", "paidoff", "voided", "paid", "cancelled"]);
 
 interface Blocker {
   key: string;
@@ -25,22 +22,19 @@ interface Blocker {
 
 export function SystemBlockers() {
   const { t } = useTranslation();
-  const invoicesQ = useOverviewInvoices();
-  const outgoingQ = useOutgoingInvoices();
+  const breakdownQ = useOverviewDocumentBreakdown();
+  const overdueQ = useOverviewOverdueOutgoingCount();
   const bankQ = useBankMatchingCounts();
-  const blockedQ = useNotMatchableDocuments();
+  const openItemsQ = useOverviewOpenItems();
 
   const toReview = useMemo(
-    () => (invoicesQ.data ?? []).filter((invoice) => invoice.status === "zu_pruefen").length,
-    [invoicesQ.data],
+    () =>
+      (breakdownQ.data ?? [])
+        .filter((row) => row.status === "needs_review")
+        .reduce((sum, row) => sum + row.documentCount, 0),
+    [breakdownQ.data],
   );
-  const overdueOutgoing = useMemo(() => {
-    const today = todayLocal();
-    return (outgoingQ.data ?? []).filter((invoice) => {
-      const dueOn = invoice.due_date ?? invoice.expected_payment_on;
-      return !SETTLED_STATUSES.has(invoice.status) && !!dueOn && dueOn < today;
-    }).length;
-  }, [outgoingQ.data]);
+  const overdueOutgoing = overdueQ.data ?? 0;
 
   const blockers: Blocker[] = [
     { key: "zuPruefen", count: toReview, icon: FileSearch, to: "/incoming-invoices", tone: "warn" },
@@ -60,7 +54,7 @@ export function SystemBlockers() {
     },
     {
       key: "blockiert",
-      count: blockedQ.data?.length ?? 0,
+      count: openItemsQ.data?.blockedCount ?? 0,
       icon: Ban,
       to: "/open-items",
       tone: "info",
@@ -68,7 +62,7 @@ export function SystemBlockers() {
   ];
 
   const active = blockers.filter((blocker) => blocker.count > 0);
-  if (invoicesQ.isLoading || outgoingQ.isLoading) return null;
+  if (breakdownQ.isLoading || overdueQ.isLoading) return null;
 
   if (active.length === 0) {
     return (

@@ -116,7 +116,10 @@ export function useSupplierDuplicates() {
     queryFn: async (): Promise<SupplierDuplicateGroup[]> => {
       const { data, error } = await sb.from(TABLE.vSupplierDuplicates).select("*");
       if (error) throw error;
-      return (data ?? []) as unknown as SupplierDuplicateGroup[];
+      const rows = (data ?? []) as unknown as (Omit<SupplierDuplicateGroup, "ids"> & {
+        supplier_ids: string[];
+      })[];
+      return rows.map(({ supplier_ids, ...group }) => ({ ...group, ids: supplier_ids }));
     },
   });
 }

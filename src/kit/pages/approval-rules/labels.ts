@@ -75,6 +75,7 @@ export interface ApprovalRulesLabels {
   editor: {
     minAmount: string;
     minAmountHint: string;
+    amountProblem: (problem: string) => string;
     chain: string;
     step: (index: number) => string;
     noFurtherStep: string;
@@ -190,6 +191,7 @@ export const englishApprovalRulesLabels: ApprovalRulesLabels = {
     minAmount: "From gross amount",
     minAmountHint:
       "This rule applies to invoices from this amount up; 0 means all of them. A rule's chain always applies whole: for staged approvals create two rules with the same scope and different amounts, and the matching rule with the highest amount wins.",
+    amountProblem: () => "Enter an amount of 0 or more, with at most 2 decimals.",
     chain: "Approval chain",
     step: (index) => `Step ${index}`,
     noFurtherStep: "(no further step)",

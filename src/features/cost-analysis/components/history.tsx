@@ -45,7 +45,7 @@ export interface HistoryPoint {
  *
  * Assigned in fixed order and never cycled. A fifth cost category folds into "Sonstige".
  */
-const SERIE = ["#2a78d6", "#eb6834", "#4a3aa7", "#eda100"] as const;
+const SERIE = ["var(--brand-hover)", "#eb6834", "#4a3aa7", "#eda100"] as const;
 const SERIE_REST = "#9aa4ad";
 
 /** How many categories get their own colour before the rest are folded together. */
@@ -54,8 +54,8 @@ export const MAX_CATEGORIES = 4;
 const AXIS = { fontSize: 11, fill: "var(--color-muted-foreground)" } as const;
 
 /** Profit and loss fills. Semantic, not categorical: they encode the SIGN of the gap, nothing else. */
-const AREA_PROFIT = "#16a34a";
-const AREA_LOSS = "#e11d48";
+const AREA_PROFIT = "var(--success)";
+const AREA_LOSS = "var(--destructive)";
 
 /**
  * Revenue against costs, with the gap between them shaded by who is winning.
@@ -93,7 +93,7 @@ export function RevenueCostHistory({ points }: { points: HistoryPoint[] }) {
     () =>
       ({
         revenue: { label: t("reports.total.revenue"), color: SERIE[0] },
-        cost: { label: t("reports.total.totalCosts"), color: SERIE[1] },
+        cost: { label: t("reports.total.totalCosts"), color: "var(--destructive)" },
       }) satisfies ChartConfig,
     [t],
   );
@@ -239,7 +239,7 @@ function HistoryTooltip({
       <dl className="mt-1.5 space-y-1">
         {[
           [t("reports.total.revenue"), revenue, SERIE[0]],
-          [t("reports.total.totalCosts"), cost, SERIE[1]],
+          [t("reports.total.totalCosts"), cost, "var(--destructive)"],
         ].map(([name, value, colour]) => (
           <div key={String(name)} className="flex items-center justify-between gap-4">
             <dt className="inline-flex items-center gap-1.5 text-muted-foreground">

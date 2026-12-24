@@ -106,7 +106,15 @@ on conflict (key) do update
 -- default_enabled is not a column the block above sets for anything else.
 insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
   ('page.payment_file', 'page', 'module.payments', 'menu', 'Zahlungsdatei', 'Payment file', false, 360),
-  ('page.account_mapping', 'page', 'module.master_data', 'menu', 'Kontenzuordnung', 'Account mapping', false, 455)
+  ('page.account_mapping', 'page', 'module.master_data', 'menu', 'Kontenzuordnung', 'Account mapping', false, 455),
+  ('page.business_lines', 'page', 'module.master_data', 'menu', 'Geschäftsbereiche', 'Business lines', false, 456)
+on conflict (key) do update
+   set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
+       label_de = excluded.label_de, label_en = excluded.label_en,
+       default_enabled = excluded.default_enabled, sort_order = excluded.sort_order;
+
+insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
+  ('categories.chart_of_accounts_tab', 'section', 'page.categories', 'menu', 'Kontenrahmen', 'Chart of accounts', false, 451)
 on conflict (key) do update
    set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
        label_de = excluded.label_de, label_en = excluded.label_en,
@@ -235,6 +243,63 @@ on conflict (key) do update
 
 insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
   ('outgoing_invoices.sharepoint_filing', 'section', 'page.outgoing_invoices', 'documents', 'Kopie in SharePoint ablegen', 'File a copy to SharePoint', false, 226)
+on conflict (key) do update
+   set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
+       label_de = excluded.label_de, label_en = excluded.label_en,
+       default_enabled = excluded.default_enabled, sort_order = excluded.sort_order;
+
+insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
+  ('overview.run_now_button', 'section', 'page.overview', 'menu', 'Knopf Dokumentenabruf starten', 'Start document retrieval button', false, 115)
+on conflict (key) do update
+   set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
+       label_de = excluded.label_de, label_en = excluded.label_en,
+       default_enabled = excluded.default_enabled, sort_order = excluded.sort_order;
+
+insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
+  ('outgoing_invoices.simple_list', 'section', 'page.outgoing_invoices', 'documents', 'Einfache Ausgangsrechnungs-Liste', 'Simple outgoing invoices list', false, 227)
+on conflict (key) do update
+   set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
+       label_de = excluded.label_de, label_en = excluded.label_en,
+       default_enabled = excluded.default_enabled, sort_order = excluded.sort_order;
+
+insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
+  ('outgoing_invoices.lexoffice_tab', 'section', 'page.outgoing_invoices', 'documents', 'Lexoffice-Reiter je Gesellschaft', 'Lexoffice tab for each company', false, 228)
+on conflict (key) do update
+   set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
+       label_de = excluded.label_de, label_en = excluded.label_en,
+       default_enabled = excluded.default_enabled, sort_order = excluded.sort_order;
+
+insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
+  ('outgoing_invoices.create_draft', 'section', 'page.outgoing_invoices', 'documents', 'Rechnungsentwurf in Lexoffice anlegen', 'Create a draft invoice in Lexoffice', false, 229)
+on conflict (key) do update
+   set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
+       label_de = excluded.label_de, label_en = excluded.label_en,
+       default_enabled = excluded.default_enabled, sort_order = excluded.sort_order;
+
+insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
+  ('reports.unmatched_receipts_warning', 'section', 'page.reports', 'reports', 'Hinweis auf Belege ohne Zahlung', 'Warning for receipts without a payment', false, 716)
+on conflict (key) do update
+   set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
+       label_de = excluded.label_de, label_en = excluded.label_en,
+       default_enabled = excluded.default_enabled, sort_order = excluded.sort_order;
+
+insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
+  ('reports.result_subtotal_cards', 'section', 'page.reports', 'reports', 'Weitere Ergebniskarten', 'More result cards', false, 717)
+on conflict (key) do update
+   set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
+       label_de = excluded.label_de, label_en = excluded.label_en,
+       default_enabled = excluded.default_enabled, sort_order = excluded.sort_order;
+
+insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
+  ('reports.materials_single_line', 'section', 'page.reports', 'reports', 'Material und Waren als eine Zeile', 'Materials and goods as one line', false, 718),
+  ('reports.neutral_area_table', 'section', 'page.reports', 'reports', 'Tabelle für weitere Erträge, neutralen Bereich und Steuern', 'Table for other income, neutral area and taxes', false, 719)
+on conflict (key) do update
+   set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
+       label_de = excluded.label_de, label_en = excluded.label_en,
+       default_enabled = excluded.default_enabled, sort_order = excluded.sort_order;
+
+insert into public.permissions (key, kind, parent_key, category, label_de, label_en, default_enabled, sort_order) values
+  ('lexoffice.company_keys', 'action', 'page.outgoing_invoices', 'documents', 'Lexoffice-Schlüssel je Gesellschaft verwalten', 'Manage Lexoffice keys for each company', false, 232)
 on conflict (key) do update
    set kind = excluded.kind, parent_key = excluded.parent_key, category = excluded.category,
        label_de = excluded.label_de, label_en = excluded.label_en,
@@ -404,7 +469,7 @@ select r.id, k
           'invoices.approve', 'invoices.approve_final', 'invoices.override_workflow',
           'master_data.read', 'master_data.write',
           'bank.read', 'bank.write', 'payments.write',
-          'rules.write', 'settings.manage', 'bonuses.review', 'bonuses.suggest',
+          'rules.write', 'settings.manage', 'lexoffice.company_keys', 'bonuses.review', 'bonuses.suggest',
           'deals.report_all', 'deals.commission_read', 'reports.revenue_read']
         when r.name = 'supervisor' then array[
           'documents.read', 'documents.write',
@@ -472,7 +537,9 @@ insert into public.scheduled_jobs (key, edge_function, schedule, enabled, descri
   ('unmaintained_crm_fields_reminder', 'unmaintained-crm-fields-reminder', '0 7 * * 1', false,
    'Reminds administrators about sales whose property is missing the realised price, the sale date or either commission rate. Mondays at 7am.'),
   ('lexoffice_payment_sync', 'lexoffice-payment-sync', '*/15 * * * *', false,
-   'Reads payment status back from Lexware and marks a document or commission invoice paid once it is settled there. Every fifteen minutes.')
+   'Reads payment status back from Lexware and marks a document or commission invoice paid once it is settled there. Every fifteen minutes.'),
+  ('lexoffice_company_sync_daily', 'lexoffice-company-sync', '0 3 * * *', false,
+   'Reads invoices and customers from Lexoffice for every company that has it switched on, and writes one log row per company. Daily at 3am.')
 on conflict (key) do update
    set edge_function = excluded.edge_function,
        description = excluded.description;

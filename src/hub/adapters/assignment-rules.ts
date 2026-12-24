@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 
 import {
   useAssignmentRules,
+  useBusinessLines,
   useCostAnalysisCategories,
   useCreateAssignmentRule,
   useCompanies,
@@ -23,9 +24,13 @@ import type {
   ScopeOption,
 } from "@/kit/adapters";
 
-export const ASSIGNMENT_RULES_CONFIG: AssignmentRulesConfig = {
-  dimensions: ["company", "supplier", "property"],
-};
+const BASE_DIMENSIONS: DimensionKey[] = ["company", "supplier", "property"];
+const DIMENSIONS_WITH_BUSINESS_LINES: DimensionKey[] = [
+  "company",
+  "supplier",
+  "businessLine",
+  "property",
+];
 
 function categoryDisplayLabel(
   category: CostAnalysisCategory,
@@ -40,6 +45,7 @@ function toInput(draft: AssignmentRuleDraft): AssignmentRuleInput {
     target: "cost_category",
     category_id: draft.categoryId || null,
     supplier_id: draft.scope.supplier ?? null,
+    business_line_id: draft.scope.businessLine ?? null,
     property_id: draft.scope.property ?? null,
     company_id: draft.scope.company ?? null,
     reference_pattern: draft.referencePattern,
@@ -52,6 +58,12 @@ export function useAssignmentRulesAdapter(): AssignmentRulesAdapter {
   const companiesQuery = useCompanies();
   const suppliersQuery = useSuppliers();
   const propertiesQuery = useProperties();
+  const businessLinesQuery = useBusinessLines();
+  const usesBusinessLines = (businessLinesQuery.data ?? []).length > 0;
+  const config = useMemo<AssignmentRulesConfig>(
+    () => ({ dimensions: usesBusinessLines ? DIMENSIONS_WITH_BUSINESS_LINES : BASE_DIMENSIONS }),
+    [usesBusinessLines],
+  );
 
   const create = useCreateAssignmentRule();
   const update = useUpdateAssignmentRule();
@@ -79,6 +91,7 @@ export function useAssignmentRulesAdapter(): AssignmentRulesAdapter {
           id: rule.id,
           scope: {
             supplier: rule.supplier_id,
+            businessLine: rule.business_line_id,
             property: rule.property_id,
             company: rule.company_id,
           },
@@ -114,6 +127,12 @@ export function useAssignmentRulesAdapter(): AssignmentRulesAdapter {
         keywords: row.name,
       })),
       supplier: (suppliersQuery.data ?? []).map((row) => ({ id: row.id, label: row.name })),
+      businessLine: (businessLinesQuery.data ?? []).map((row) => ({
+        id: row.id,
+        label: row.code,
+        code: row.code,
+        keywords: row.name,
+      })),
       property: (propertiesQuery.data ?? []).map((row) => ({
         id: row.id,
         label: row.code,
@@ -121,7 +140,7 @@ export function useAssignmentRulesAdapter(): AssignmentRulesAdapter {
         keywords: row.name ?? "",
       })),
     }),
-    [companiesQuery.data, suppliersQuery.data, propertiesQuery.data],
+    [companiesQuery.data, suppliersQuery.data, propertiesQuery.data, businessLinesQuery.data],
   );
 
   const saveRule = useCallback(
@@ -148,7 +167,7 @@ export function useAssignmentRulesAdapter(): AssignmentRulesAdapter {
   );
 
   return {
-    config: ASSIGNMENT_RULES_CONFIG,
+    config,
     rules: {
       data: rules,
       isLoading:

@@ -15,6 +15,9 @@ import { PipelineStages } from "@/components/home/pipeline-stages";
 import { ProcessingCard } from "@/components/home/processing-card";
 import { CompanyVolume, TopSuppliers } from "@/components/home/volume-lists";
 import { VolumeChart } from "@/components/home/volume-chart";
+import { RunNowButton } from "@/components/home/run-now-button";
+import { PERMISSIONS } from "@/config/permissions";
+import { useFeature } from "@/data/use-feature";
 import { useTranslation } from "@/lib/i18n";
 import { FirstStepsCard } from "@/features/onboarding-practice/first-steps-card";
 
@@ -28,6 +31,7 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { t } = useTranslation();
+  const showRunNowButton = useFeature(PERMISSIONS.overviewRunNowButton);
   // Every section owns its period and remembers it across reloads (see useStoredPeriod). This one
   // belongs to the trend chart; the cards, the stages and the ranked panels each carry their own.
   const [period, setPeriod] = useStoredPeriod("chart");
@@ -42,6 +46,11 @@ function Index() {
 
   return (
     <div>
+      {showRunNowButton && (
+        <div className="mb-3 flex justify-end empty:hidden">
+          <RunNowButton />
+        </div>
+      )}
       {/* Setup checklist while it's incomplete, general alerts once it's done. Never both.
           Pipeline errors ride along as the "fehler" item, so the old red banner is retired. */}
       <DashboardAlertStrip />

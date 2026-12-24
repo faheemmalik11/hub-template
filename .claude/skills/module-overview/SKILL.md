@@ -18,6 +18,9 @@ their own name, picture and password.
 | `module.overview` | the whole menu group | no |
 | `page.overview` | See the overview — `/` | yes |
 | `page.profile` | Own profile — `/profil` | yes |
+| `overview.run_now_button` | Start document retrieval button, top right of `/` (off by default) | no |
+
+`overview.run_now_button` links to Document sources (`/inbox`), it starts no run itself. It shows only when the switch is on, `useRunNowEnabled()` is true, the person holds `settings.manage`, and at least one channel is enabled (`src/components/home/run-now-button.tsx`). The Document sources page has no highlight for its run-now controls, so there is no focus parameter.
 
 Switching the module off takes every page with it. Switching a page off takes its
 actions with it. Neither needs a deploy: it is a row in `feature_settings`.

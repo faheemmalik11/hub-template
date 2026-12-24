@@ -1,4 +1,5 @@
 import { TABLE } from "@/config/tables";
+import { BusinessLineLabel } from "@/components/documents/business-line-label";
 import { PERMISSIONS } from "@/config/permissions";
 import { useFeature } from "@/data/use-feature";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -64,6 +65,7 @@ import {
   useBulkInvoiceActions,
   useCompanies,
   useEmployees,
+  useBusinessLines,
 } from "@/data";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/i18n";
@@ -380,6 +382,7 @@ function IncomingInvoicesPage() {
     privateOwner: search.privateOwner,
     lexofficeError: search.lexofficeError,
     catchallOnly: search.catchallOnly,
+    businessLineId: search.businessLine,
   };
   // EVERY filter the list applies goes to the tiles, except `status` -- that one stays out on
   // purpose, so the Erkannt / Zu pruefen tiles keep working as status toggles. `ids` (the AI
@@ -406,6 +409,7 @@ function IncomingInvoicesPage() {
     dueFromDate: filter.dueFromDate,
     dueToDate: filter.dueToDate,
     dueUnknown: filter.dueUnknown,
+    businessLineId: filter.businessLineId,
   };
 
   const paymentsHandledExternally = useFeature(PERMISSIONS.lexofficeDocumentSync);
@@ -467,6 +471,7 @@ function IncomingInvoicesPage() {
 
   const facetsQ = useDocumentsFacets();
   const companiesQ = useCompanies();
+  const businessLinesQ = useBusinessLines();
   const { isAdmin, appUserId } = useAuth();
   // Only an administering role may assign private post (0010_access.sql lets the current owner
   // keep updating their own row, but not hand it to somebody else), so the picker and the filter's
@@ -506,6 +511,7 @@ function IncomingInvoicesPage() {
     !!search.bankMatch ||
     !!search.due ||
     !!search.paymentType ||
+    !!search.businessLine ||
     aiIds !== null;
 
   function resetFilter() {
@@ -528,6 +534,7 @@ function IncomingInvoicesPage() {
       archive: undefined,
       due: undefined,
       paymentType: undefined,
+      businessLine: undefined,
       period: ALL,
       fromDate: undefined,
       toDate: undefined,
@@ -724,6 +731,24 @@ function IncomingInvoicesPage() {
       ],
       onChange: (v) => setSearch({ property: v }),
     },
+    ...((businessLinesQ.data ?? []).length > 0
+      ? [
+          {
+            key: "businessLine",
+            label: t("documents.list.filter.businessLine"),
+            value: search.businessLine,
+            options: [
+              { value: ALL, label: t("documents.list.filter.allBusinessLines") },
+              ...(businessLinesQ.data ?? []).map((line) => ({
+                value: line.id,
+                label: `${line.code} · ${line.name}`,
+                keywords: line.name,
+              })),
+            ],
+            onChange: (v: string | undefined) => setSearch({ businessLine: v }),
+          },
+        ]
+      : []),
     {
       key: "status",
       label: t("documents.list.filter.status"),
@@ -1059,6 +1084,7 @@ function IncomingInvoicesPage() {
             onApply={(q) => setSearch({ q })}
             onOpenAssistant={() => setAiMode(true)}
             labels={aiLabels}
+            tourId="incoming-ai-search"
           />
         )}
 
@@ -1099,6 +1125,7 @@ function IncomingInvoicesPage() {
                   trafficLight: undefined,
                   due: undefined,
                   paymentType: undefined,
+                  businessLine: undefined,
                   period: ALL,
                   fromDate: undefined,
                   toDate: undefined,
@@ -1461,6 +1488,7 @@ function IncomingInvoicesPage() {
                           <TableCell>
                             <CompanyChip code={b.company_code} />
                             <CostCentreRow doc={b} resolver={costCentres} />
+                            <BusinessLineLabel businessLineId={b.business_line_id} />
                           </TableCell>
                           <TableCell className="text-right tabular-nums">
                             <span className="block font-medium">{formatEUR(b.amount_gross)}</span>

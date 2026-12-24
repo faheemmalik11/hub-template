@@ -1,9 +1,19 @@
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_BODY_CHARACTERS = 20_000;
 
-export async function readJsonObject(req: Request): Promise<Record<string, unknown>> {
+export class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export async function readJsonObject(
+  req: Request,
+  maxCharacters = MAX_BODY_CHARACTERS,
+): Promise<Record<string, unknown>> {
   const text = await req.text().catch(() => "");
-  if (text.length === 0 || text.length > MAX_BODY_CHARACTERS) return {};
+  if (text.length > maxCharacters) throw new HttpError(413, "The request is too large.");
+  if (text.length === 0) return {};
   try {
     const parsed: unknown = JSON.parse(text);
     return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)

@@ -71,7 +71,7 @@ export const COSTANALYSIS_SKELETON: readonly CostAnalysisSkeletonRow[] = [
   { key: "preliminary_result", kind: "subtotal", sign: 1, categoryCodes: [] },
 ] as const;
 
-if (import.meta.env.DEV) {
+if (import.meta.env?.DEV) {
   const seen = new Set<string>();
   for (const row of COSTANALYSIS_SKELETON) {
     for (const code of row.categoryCodes) {

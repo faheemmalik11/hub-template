@@ -7,6 +7,15 @@ import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/compon
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useFieldId } from "@/components/ui/feld-context";
+import { FieldErrorText } from "@/components/ui/form-field";
+import {
+  SUPPORTED_MAX_DATE,
+  SUPPORTED_MIN_DATE,
+  dateInputProblem,
+  dateInputProblemMessageKey,
+  parseDateText,
+  type DateInputProblem,
+} from "@/lib/data/date-input";
 
 /**
  * The one date field for the whole app.
@@ -72,25 +81,42 @@ export function DatePicker({
   // parsed, rejected and yanked back on every keystroke; it is committed on blur and on Enter.
   const [text, setText] = useState(() => isoToInput(value, english));
   const types = useRef(false);
+  const [problem, setProblem] = useState<DateInputProblem | null>(null);
   useEffect(() => {
     // Re-sync when the value changes from outside (form reset, a different record loaded, the
     // calendar) -- but never while the field is being typed into.
-    if (!types.current) setText(isoToInput(value, english));
+    if (!types.current) {
+      setText(isoToInput(value, english));
+      setProblem(null);
+    }
   }, [value, english]);
 
   function commit(raw: string) {
     const trimmed = raw.trim();
     if (!trimmed) {
+      setProblem(null);
       if (value) onChange("");
       setText("");
       return;
     }
-    const iso = inputToIso(trimmed);
-    if (iso && iso !== value) onChange(iso);
-    // Snap the text back to the canonical rendering, so "1.8.26" becomes "01.08.2026" and an
-    // unparseable entry returns to the last good value rather than sitting there looking accepted.
-    setText(isoToInput(iso ?? value, english));
+    const iso = parseDateText(trimmed, english ? "en" : "de");
+    const found =
+      iso === null ? "notADate" : iso === value ? null : dateInputProblem(iso, { min, max });
+    if (found || iso === null) {
+      setProblem(found);
+      setText(isoToInput(value, english));
+      return;
+    }
+    setProblem(null);
+    if (iso !== value) onChange(iso);
+    setText(isoToInput(iso, english));
   }
+
+  const problemText = problem
+    ? t(dateInputProblemMessageKey(problem), {
+        date: isoToInput(problem === "beforeMin" ? (min ?? "") : (max ?? ""), english),
+      })
+    : undefined;
 
   // HOW FAR THE CALENDAR CAN NAVIGATE, not just how far its dropdowns list: in react-day-picker v9
   // `startMonth`/`endMonth` bound both. A fixed [now-10, now+5] put a 2014 supplier invoice out of
@@ -103,105 +129,114 @@ export function DatePicker({
     isoToDate(min ?? "")?.getFullYear(),
     isoToDate(max ?? "")?.getFullYear(),
   ].filter((j): j is number => typeof j === "number");
-  const startYear = Math.min(now - 30, ...years);
-  const endYear = Math.max(now + 10, ...years);
+  const startYear = Math.max(Number(SUPPORTED_MIN_DATE.slice(0, 4)), Math.min(now - 30, ...years));
+  const endYear = Math.min(Number(SUPPORTED_MAX_DATE.slice(0, 4)), Math.max(now + 10, ...years));
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverAnchor asChild>
-        <div
-          className={cn(
-            "flex h-9 w-full items-center gap-1 rounded-md border border-input bg-transparent pl-3 pr-1",
-            "focus-within:ring-1 focus-within:ring-ring",
-            invalid && "border-destructive focus-within:ring-destructive/30",
-            disabled && "cursor-not-allowed opacity-50",
-            className,
-          )}
-        >
-          <input
-            id={id ?? fieldId ?? undefined}
-            type="text"
-            inputMode="numeric"
-            autoComplete="off"
-            disabled={disabled}
-            aria-invalid={invalid}
-            aria-label={ariaLabel}
-            value={text}
-            placeholder={placeholder ?? formatHint(english)}
-            onFocus={() => {
-              types.current = true;
-            }}
-            onChange={(e) => setText(e.target.value)}
-            onBlur={(e) => {
-              types.current = false;
-              commit(e.target.value);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                commit(text);
-              }
-              if (e.key === "Escape") {
-                setText(isoToInput(value, english));
-              }
-            }}
-            className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
-          />
-
-          {clearable && !!value && !disabled && (
-            <button
-              type="button"
-              aria-label={t("common.date.clear")}
-              title={t("common.date.clear")}
-              onClick={() => {
-                onChange("");
-                setText("");
-              }}
-              className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-            >
-              <X className="size-3.5" />
-            </button>
-          )}
-
-          <PopoverTrigger asChild>
-            <button
-              type="button"
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverAnchor asChild>
+          <div
+            className={cn(
+              "flex h-9 w-full items-center gap-1 rounded-md border border-input bg-transparent pl-3 pr-1",
+              "focus-within:ring-1 focus-within:ring-ring",
+              (invalid || !!problem) && "border-destructive focus-within:ring-destructive/30",
+              disabled && "cursor-not-allowed opacity-50",
+              className,
+            )}
+          >
+            <input
+              id={id ?? fieldId ?? undefined}
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
               disabled={disabled}
-              aria-label={t("common.date.openCalendar")}
-              title={t("common.date.openCalendar")}
-              className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed"
-            >
-              <CalendarIcon className="size-4" />
-            </button>
-          </PopoverTrigger>
-        </div>
-      </PopoverAnchor>
-      <PopoverContent align="start" className="w-auto p-0">
-        <Calendar
-          mode="single"
-          selected={selected}
-          defaultMonth={selected ?? new Date()}
-          // Month and year as dropdowns rather than one arrow at a time: entering a date from last
-          // year meant twelve clicks otherwise.
-          captionLayout="dropdown"
-          startMonth={new Date(startYear, 0)}
-          endMonth={new Date(endYear, 11)}
-          locale={english ? enUS : deLocale}
-          disabled={[
-            ...(isoToDate(min ?? "") ? [{ before: isoToDate(min ?? "")! }] : []),
-            ...(isoToDate(max ?? "") ? [{ after: isoToDate(max ?? "")! }] : []),
-          ]}
-          onSelect={(d) => {
-            if (!d) return;
-            const iso = dateToIso(d);
-            onChange(iso);
-            setText(isoToInput(iso, english));
-            setOpen(false);
-          }}
-          autoFocus
-        />
-      </PopoverContent>
-    </Popover>
+              aria-invalid={invalid || !!problem}
+              aria-label={ariaLabel}
+              value={text}
+              placeholder={placeholder ?? formatHint(english)}
+              onFocus={() => {
+                types.current = true;
+              }}
+              onChange={(e) => {
+                setProblem(null);
+                setText(e.target.value);
+              }}
+              onBlur={(e) => {
+                types.current = false;
+                commit(e.target.value);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  commit(text);
+                }
+                if (e.key === "Escape") {
+                  setText(isoToInput(value, english));
+                  setProblem(null);
+                }
+              }}
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
+            />
+
+            {clearable && !!value && !disabled && (
+              <button
+                type="button"
+                aria-label={t("common.date.clear")}
+                title={t("common.date.clear")}
+                onClick={() => {
+                  onChange("");
+                  setText("");
+                  setProblem(null);
+                }}
+                className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                disabled={disabled}
+                aria-label={t("common.date.openCalendar")}
+                title={t("common.date.openCalendar")}
+                className="shrink-0 rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed"
+              >
+                <CalendarIcon className="size-4" />
+              </button>
+            </PopoverTrigger>
+          </div>
+        </PopoverAnchor>
+        <PopoverContent align="start" className="w-auto p-0">
+          <Calendar
+            mode="single"
+            selected={selected}
+            defaultMonth={selected ?? new Date()}
+            // Month and year as dropdowns rather than one arrow at a time: entering a date from last
+            // year meant twelve clicks otherwise.
+            captionLayout="dropdown"
+            startMonth={new Date(startYear, 0)}
+            endMonth={new Date(endYear, 11)}
+            locale={english ? enUS : deLocale}
+            disabled={[
+              ...(isoToDate(min ?? "") ? [{ before: isoToDate(min ?? "")! }] : []),
+              ...(isoToDate(max ?? "") ? [{ after: isoToDate(max ?? "")! }] : []),
+            ]}
+            onSelect={(d) => {
+              if (!d) return;
+              const iso = dateToIso(d);
+              setProblem(null);
+              onChange(iso);
+              setText(isoToInput(iso, english));
+              setOpen(false);
+            }}
+            autoFocus
+          />
+        </PopoverContent>
+      </Popover>
+      <FieldErrorText text={problemText} />
+    </>
   );
 }
 
@@ -218,45 +253,6 @@ function isoToInput(iso: string, english: boolean): string {
   const tag = pad(d.getDate());
   const month = pad(d.getMonth() + 1);
   return english ? `${month}/${tag}/${d.getFullYear()}` : `${tag}.${month}.${d.getFullYear()}`;
-}
-
-/**
- * Everything a person might reasonably type or paste, back to ISO. Accepts the German `15.8.2026`,
- * the US `8/15/2026`, the ISO `2026-08-15` the database itself uses, and two-digit years. Returns
- * null when it is not a real date, so `commit` can restore the previous value instead of writing
- * something invented.
- */
-function inputToIso(raw: string): string | null {
-  const s = raw.trim();
-
-  // ISO first: unambiguous, and the format that arrives when a value is pasted out of the app.
-  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(s);
-  if (iso) return build(Number(iso[1]), Number(iso[2]), Number(iso[3]));
-
-  const point = /^(\d{1,2})[.](\d{1,2})[.](\d{2}|\d{4})$/.exec(s); // 15.8.2026 / 15.08.26
-  if (point) return build(year(point[3]), Number(point[2]), Number(point[1]));
-
-  const italic = /^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/.exec(s); // 8/15/2026, month first
-  if (italic) return build(year(italic[3]), Number(italic[1]), Number(italic[2]));
-
-  const compact = /^(\d{2})(\d{2})(\d{4})$/.exec(s); // 15082026, typed without separators
-  if (compact) return build(Number(compact[3]), Number(compact[2]), Number(compact[1]));
-
-  return null;
-}
-
-function year(part: string): number {
-  const n = Number(part);
-  // A two-digit year is this century. "26" is 2026, not 1926 -- nobody is entering 1920s invoices.
-  return part.length === 2 ? 2000 + n : n;
-}
-
-/** Builds ISO only if the parts are a date that exists: 31.02. comes back null, not 03.03. */
-function build(y: number, m: number, d: number): string | null {
-  if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return null;
-  const date = new Date(y, m - 1, d);
-  if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return null;
-  return dateToIso(date);
 }
 
 /** `yyyy-mm-dd` to a local Date. `new Date("2026-08-15")` is UTC midnight, which is the day before
