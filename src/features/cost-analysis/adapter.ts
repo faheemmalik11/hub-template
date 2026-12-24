@@ -48,14 +48,13 @@ export {
 export type { CostAnalysisSkeletonComputed } from "@/lib/data/bwa-skeleton";
 
 export {
-  bookingDateFor,
   coarseCategoryCode,
-  outgoingBookingDateFor,
+  useCostAnalysisLineItems,
   useCostAnalysisScope,
 } from "@/lib/data/use-bwa-scope";
 export type {
-  BookingBasis,
   CostAnalysisAmountBasis,
+  CostAnalysisScopeFilter,
   CostAnalysisScopeItem,
 } from "@/lib/data/use-bwa-scope";
 
@@ -76,12 +75,12 @@ export { PERMISSIONS } from "@/config/permissions";
 export {
   useBankAccounts,
   useCostAnalysisCategories,
-  useConfirmedAllocations,
-  useConfirmedOutgoingAllocations,
+  useCostAnalysisHistory,
   useCompanies,
+  useFeature,
   useProperties,
-  useOutgoingInvoices,
 } from "@/data";
+export type { CostAnalysisItemSelection } from "@/data";
 
 // ---------------------------------------------------------------------------
 // Shared UI. Re-exported here for the same reason as the data layer: so a port is one file's worth

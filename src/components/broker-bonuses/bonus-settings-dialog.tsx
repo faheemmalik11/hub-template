@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { formatDecimalInput } from "@/lib/data/decimal-input";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { Settings2 } from "lucide-react";
 import { toast } from "sonner";
@@ -22,7 +23,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { parseDecimal } from "@/components/commission/deal-form";
+import { AmountInput } from "@/components/ui/amount-input";
+import {
+  amountProblem,
+  amountProblemMessageKey,
+  parseAmountText,
+  PAYOUT_AMOUNT_LIMITS,
+  type AmountKind,
+} from "@/lib/data/amount-problem";
 import { useBonusSettings, useSaveBonusSettings } from "@/data";
 import type {
   BonusSettings,
@@ -60,16 +68,6 @@ const NUMBER_FIELDS: NumberKey[] = [
 ];
 
 const PERCENT_FIELDS: NumberKey[] = ["own_lead_share_percent", "company_lead_share_percent"];
-
-function sanitizeAmountInput(raw: string): string {
-  const digitsAndSeparators = raw.replace(/[^0-9.,]/g, "");
-  const separatorIndex = digitsAndSeparators.search(/[.,]/);
-  if (separatorIndex === -1) return digitsAndSeparators;
-  return (
-    digitsAndSeparators.slice(0, separatorIndex + 1) +
-    digitsAndSeparators.slice(separatorIndex + 1).replace(/[.,]/g, "")
-  );
-}
 
 const DEAL_STAGE_OPTIONS: DealStage[] = ["notarised", "invoiced", "commission_received"];
 const REFERRER_TIER_COUNTS_STATUS_OPTIONS: ReferrerTierCountsStatus[] = DEAL_STAGE_OPTIONS;
@@ -129,24 +127,26 @@ export function BonusSettingsDialog() {
     setBonusCountsStatus(null);
   }, [open]);
 
-  const valueOf = (key: NumberKey) => typed[key] ?? String(settings?.[key] ?? "").replace(".", ",");
+  const valueOf = (key: NumberKey) => typed[key] ?? formatDecimalInput(settings?.[key]);
+  const kindOf = (key: NumberKey): AmountKind =>
+    PERCENT_FIELDS.includes(key) ? "percent" : "money";
+  const limitsOf = (key: NumberKey) =>
+    PERCENT_FIELDS.includes(key) ? undefined : { ...PAYOUT_AMOUNT_LIMITS, min: 0 };
+  const parsedOf = (key: NumberKey) => parseAmountText(kindOf(key), valueOf(key));
+  const problemOf = (key: NumberKey) =>
+    valueOf(key).trim() === ""
+      ? "notANumber"
+      : amountProblem(kindOf(key), valueOf(key), limitsOf(key));
   const errorFor = (key: NumberKey): string | null => {
     if (!touched[key]) return null;
-    const parsed = parseDecimal(valueOf(key));
-    if (parsed === null) return t("brokerBonuses.settings.invalidNumber");
-    if (parsed < 0) return t("brokerBonuses.settings.invalidNegative");
-    if (PERCENT_FIELDS.includes(key) && parsed > 100) {
-      return t("brokerBonuses.settings.invalidPercent");
-    }
-    return null;
+    const problem = problemOf(key);
+    if (!problem) return null;
+    return t(amountProblemMessageKey(kindOf(key), problem));
   };
-  const hasErrors = NUMBER_FIELDS.some((key) => {
-    const parsed = parseDecimal(valueOf(key));
-    return parsed === null || parsed < 0 || (PERCENT_FIELDS.includes(key) && parsed > 100);
-  });
+  const hasErrors = NUMBER_FIELDS.some((key) => problemOf(key) !== null);
   const isDirty =
     !!settings &&
-    (NUMBER_FIELDS.some((key) => parseDecimal(valueOf(key)) !== settings[key]) ||
+    (NUMBER_FIELDS.some((key) => parsedOf(key) !== settings[key]) ||
       (deductsCosts !== null && deductsCosts !== settings.company_lead_deducts_costs) ||
       (referrerDeducted !== null && referrerDeducted !== settings.referrer_reduces_broker_basis) ||
       (countsStatus !== null && countsStatus !== settings.referrer_tier_counts_status) ||
@@ -168,11 +168,11 @@ export function BonusSettingsDialog() {
       broker_bonus_counts_status: bonusCountsStatus ?? settings.broker_bonus_counts_status,
     };
     for (const key of NUMBER_FIELDS) {
-      const value = parseDecimal(valueOf(key));
-      if (value === null || value < 0 || (PERCENT_FIELDS.includes(key) && value > 100)) {
+      if (problemOf(key) !== null) {
         setTouched((current) => ({ ...current, [key]: true }));
         return toast.error(t("brokerBonuses.settings.invalid"));
       }
+      const value = parsedOf(key) as number;
       next[key] = value;
     }
     save.mutate(next, {
@@ -205,12 +205,12 @@ export function BonusSettingsDialog() {
                 return (
                   <div key={key} className="space-y-1.5">
                     <Label>{t(`brokerBonuses.settings.${key}`)}</Label>
-                    <Input
-                      inputMode="decimal"
+                    <AmountInput
+                      kind={kindOf(key)}
+                      limits={limitsOf(key)}
+                      hideProblem
                       value={valueOf(key)}
-                      onChange={(event) =>
-                        setTyped({ ...typed, [key]: sanitizeAmountInput(event.target.value) })
-                      }
+                      onValueChange={(next) => setTyped({ ...typed, [key]: next })}
                       onBlur={() => setTouched((current) => ({ ...current, [key]: true }))}
                       aria-invalid={error ? true : undefined}
                       className={error ? "border-destructive" : undefined}

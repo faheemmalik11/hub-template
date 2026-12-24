@@ -759,6 +759,32 @@ const de = {
     },
   },
 
+  dateField: {
+    problem: {
+      notADate: "Das ist kein echtes Datum. Bitte das Format aus dem Feld verwenden.",
+      outsideSupportedYears: "Bitte ein Datum zwischen 1990 und 2099 eingeben.",
+      beforeMin: "Bitte ein Datum ab dem {{date}} eingeben.",
+      afterMax: "Bitte ein Datum bis zum {{date}} eingeben.",
+    },
+  },
+  amountField: {
+    placeholder: "0,00",
+    priceExample: "610.000",
+    understoodAs: "Gelesen als {{amount}}",
+    problem: {
+      required: "Bitte einen Betrag eingeben.",
+      notANumber: "Bitte geben Sie eine gültige Zahl ein.",
+      tooLarge: "Diese Zahl ist zu groß.",
+      tooManyDecimals: "Bitte höchstens 2 Nachkommastellen verwenden.",
+      negative: "Der Betrag darf nicht negativ sein.",
+      outOfRange: "Dieser Wert liegt außerhalb des erlaubten Bereichs.",
+      percentOutOfRange: "Bitte einen Prozentwert von 0 bis 100 eingeben.",
+      moneyOutOfRange: "Bitte einen Betrag von 0,01 bis 9.999.999.999,99 eingeben.",
+      aboveLimit: "Der Betrag darf höchstens {{limit}} betragen.",
+      notWholeNumber: "Bitte eine ganze Zahl ohne Komma und Vorzeichen eingeben.",
+    },
+  },
+
   access: {
     title: "Kein Zugriff auf diese Seite",
     textAdmin:
@@ -909,8 +935,8 @@ const de = {
     onboardingTourCommissionDeal: "Einen Verkauf samt Provision abrechnen",
     overview: "Übersicht",
     invoices: "Rechnungen",
-    incomingInvoices: "Eingangsrechnungen",
-    outgoingInvoices: "Ausgangsrechnungen",
+    incomingInvoices: "Eingangsrechnungen (Ausgaben)",
+    outgoingInvoices: "Ausgangsrechnungen (Einnahmen)",
     banking: "Bank",
     bankTransactions: "Banktransaktionen",
     bankAccounts: "Bankkonten",
@@ -938,6 +964,7 @@ const de = {
     notifications: "Meldungen & Benachrichtigungen",
     rules: "Regeln",
     tax: "Steuern",
+    businessLines: "Geschäftsbereiche",
     categories: "Kategorien",
     accountMapping: "Kontenzuordnung",
     vatReserve: "Steuerrücklage",
@@ -1096,6 +1123,7 @@ const de = {
       companies: "Gesellschaften",
       properties: "Objekte",
       incomplete: "Einrichtung",
+      datev: "DATEV-Übergabe",
       filing: "Rechnungsablage",
     },
     markAllRead: "Alle als gelesen markieren",
@@ -1310,6 +1338,8 @@ const de = {
         "Ihr Konto kann keine Endfreigabe erteilen. Wir haben das für Sie erledigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
       standInPay:
         "Ihr Konto kann keine Zahlungen bestätigen. Wir haben das für Sie erledigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
+      standInPayNoBankData:
+        "Eine Übungsrechnung hat keine echten Bankdaten zum Abgleichen. Wir haben die Zahlung für Sie bestätigt. Klicken Sie auf „Nächster Schritt“, um fortzufahren.",
       standInPaySynced:
         "Wenn eine Rechnung freigegeben und an Lexware gesendet ist, verfolgt Lexware die echte Bankzahlung und meldet sie Ihrem Hub, sobald sie eingeht, sodass die Rechnung hier von selbst als bezahlt angezeigt wird. Für diese Übungsrechnung haben wir diese Zahlung bereits für Sie bestätigt. Klicken Sie auf den Tab „Zahlung & Abgleich“, um sie zu sehen, und dann auf „Nächster Schritt“, um fortzufahren.",
       lexofficePushToast: "Wird an Lexware gesendet …",
@@ -1365,7 +1395,7 @@ const de = {
       openOutcome:
         "Beim Öffnen sehen Sie die Datei und die erkannten Daten nebeneinander. So prüfen Sie, ob das System richtig gelesen hat.",
       amountInstruction:
-        "Vergleichen Sie den Gesamtbetrag mit der Datei. Korrigieren Sie den Betrag, wenn er falsch ist.",
+        "Der Betrag in der App ist mit Absicht falsch. Vergleichen Sie ihn mit der Datei und ändern Sie ihn auf den Betrag der Datei.",
       amountOutcome:
         "Das System kann sich bei einer Ziffer irren. Ein falscher Betrag würde sonst falsch freigegeben und falsch bezahlt.",
       amountDeviation: "Wer prüft bei Ihnen die Rechnungsbeträge?",
@@ -1585,7 +1615,8 @@ const de = {
         "Zum Beispiel je 50 %, oder zwei beliebige Zahlen, die zusammen 100 ergeben.",
       buyerDiscountInstruction: "Gewähren Sie TEST Buyer einen Rabatt.",
       buyerDiscountOutcome: "Ein Rabatt verringert, was diese eine zahlende Partei schuldet.",
-      buyerDiscountReasonInstruction: "Geben Sie einen Grund für den Rabatt an.",
+      buyerDiscountReasonInstruction:
+        "Tippen Sie einen kurzen Grund für den Rabatt. Er ist freiwillig, Sie können auch außerhalb des Feldes klicken, um weiterzugehen.",
       buyerDiscountReasonOutcome: "Der Grund wird beim Verkauf gespeichert.",
       sellerRateInstruction: "Legen Sie die Provision der Verkäuferseite fest.",
       sellerRateOutcome:
@@ -1628,6 +1659,11 @@ const de = {
     },
   },
   home: {
+    runNow: {
+      button: "Dokumentenabruf starten",
+      title:
+        "Öffnet die Belegquellen. Dort wählen Sie, was jetzt gelesen wird, statt auf den nächsten geplanten Lauf zu warten.",
+    },
     priority: {
       title: "Zuerst erledigen",
       openChecklist: "Checkliste öffnen",
@@ -1850,6 +1886,9 @@ const de = {
 
   // Browser tab titles, one per page. The page name comes first, then the product name.
   pageTitles: {
+    dataExport: "Datenexport",
+    confidenceThresholds: "Erkennungsschwellen",
+    documentTypes: "Belegarten",
     brokerBonuses: "Boni",
     accountMapping: "Kontenzuordnung",
     activityLog: "Protokoll",
@@ -1857,6 +1896,7 @@ const de = {
     bankAccounts: "Bankkonten",
     bankSettings: "Bank-Einstellungen",
     bankTransactions: "Banktransaktionen",
+    businessLines: "Geschäftsbereiche",
     categories: "Kategorien",
     commission: "Provision",
     commissions: "Provisionen",
@@ -1871,14 +1911,14 @@ const de = {
     fileNaming: "Dateibenennung",
     unmaintainedFields: "Nicht gepflegte Felder",
     inbox: "Postfach & Ablage",
-    incomingInvoices: "Eingangsrechnungen",
+    incomingInvoices: "Eingangsrechnungen (Ausgaben)",
     invoiceSettings: "Rechnungseinstellungen",
     manualBookings: "Manuelle Buchungen",
     overview: "Übersicht",
     notifications: "Benachrichtigungen",
     onboarding: "Onboarding",
     openItems: "Offene Posten",
-    outgoingInvoices: "Ausgangsrechnungen",
+    outgoingInvoices: "Ausgangsrechnungen (Einnahmen)",
     profile: "Mein Profil",
     properties: "Objekte",
     property: "Objekt",
@@ -1887,6 +1927,7 @@ const de = {
     team: "Team & Rollen",
     trash: "Papierkorb",
     uploadDocument: "Beleg hochladen",
+    newOutgoingInvoiceDraft: "Neuer Rechnungsentwurf",
     uploadOutgoingInvoice: "Ausgangsrechnung hochladen",
     vatReserve: "Steuerrücklage",
     vatRules: "USt-Regeln",
@@ -2407,6 +2448,8 @@ const de = {
         ohneGesellschaftAktiv: "wird angezeigt",
         objekt: "Objekt",
         alleObjekte: "Alle Objekte",
+        businessLine: "Geschäftsbereich",
+        allBusinessLines: "Alle Geschäftsbereiche",
         ohneObjekt: "Ohne Objekt",
         // NAMED AFTER THE COLUMN IT FILTERS ("KI & Prüfung"). It used to be called "Status", which
         // matched no column header on the screen: someone filtering by it had to work out for
@@ -2639,8 +2682,9 @@ const de = {
         historyNote: "Gesellschaft, Objekt, Belegart und Rechnungsstatus bestätigt.",
       },
       checklist: {
-        automatic: "Automatisch geprüft",
-        manual: "Von Hand prüfen",
+        automatic: "Automatische Prüfungen",
+        automaticSummary: "{{passed}} von {{total}} bestanden",
+        manual: "Manuelle Prüfungen",
         progress: "{{done}} von {{total}} erledigt",
         checkedBy: "Geprüft von {{actor}} am {{when}}",
         markAllChecked: "Alles als geprüft markieren",
@@ -2695,16 +2739,16 @@ const de = {
         keinRecht:
           "Ihnen fehlt das Recht „Rechnungen freigeben“. Ein Administrator kann es unter Team & Rollen erteilen.",
         keinRechtPerson:
-          "{{namen}} hat nicht das Recht „Rechnungen freigeben“ und sieht hier deshalb keine Schritte.",
+          "{{names}} hat nicht das Recht „Rechnungen freigeben“ und sieht hier deshalb keine Schritte.",
         keinFreigeber:
           "Sie handeln als Super Admin und stehen damit außerhalb der Freigabe-Kette. Wählen Sie oben eine Person, um deren Schritte zu sehen.",
         regelOhneFreigeber:
           "Für diesen Beleg greift eine Freigaberegel, in der kein Freigeber hinterlegt ist. Ein Administrator muss die Regel unter Freigaberegeln ergänzen.",
         nichtImRegelwerk:
-          "Für diesen Beleg sind {{namen}} als Freigeber hinterlegt. Nur diese Personen können ihn freigeben. Ein Administrator kann Ihnen den Beleg zuweisen, dann können Sie ihn ebenfalls bearbeiten.",
+          "Für diesen Beleg sind {{names}} als Freigeber hinterlegt. Nur diese Personen können ihn freigeben. Ein Administrator kann Ihnen den Beleg zuweisen, dann können Sie ihn ebenfalls bearbeiten.",
         andererSchritt:
-          "Sie sind für diesen Beleg hinterlegt, aber der nächste Schritt liegt gerade nicht bei Ihnen ({{namen}}).",
-        abgeschlossen: "Der Freigabelauf für diesen Beleg ist abgeschlossen.",
+          "Sie sind für diesen Beleg hinterlegt, aber der nächste Schritt liegt gerade nicht bei Ihnen ({{names}}).",
+        closed: "Der Freigabelauf für diesen Beleg ist abgeschlossen.",
         keineSchritte: "Für Sie ist hier gerade kein Schritt möglich.",
       },
       stufenNav: {
@@ -3058,6 +3102,7 @@ const de = {
         stellerUstId: "USt-IdNr. (Rechnungssteller)",
         kleinbetrag: "Kleinbetrag",
         ohne: "(ohne)",
+        businessLine: "Geschäftsbereich",
         ohneGesellschaftHinweis:
           "Keiner Gesellschaft zugeordnet. Der Beleg bleibt sichtbar und liegt im Sammelbestand, bis eine Gesellschaft gesetzt wird.",
         gesellschaftVorschlag: "Aus dem Objekt ergibt sich {{code}} als Gesellschaft.",
@@ -3451,6 +3496,17 @@ const de = {
         schritt1: "Assistenz",
         schritt2: "Bereichsleitung",
       },
+      requiredProblem: "Dieses Feld darf nicht leer sein.",
+      dateProblem: {
+        dueBeforeInvoice: "Das Fälligkeitsdatum darf nicht vor dem Rechnungsdatum liegen.",
+        periodReversed: "Das Ende darf nicht vor dem Beginn liegen.",
+      },
+      numberProblem: {
+        notANumber: "Bitte eine Zahl eingeben, zum Beispiel 1.234,56.",
+        tooLarge: "Diese Zahl ist zu groß.",
+        tooManyDecimals: "Bitte höchstens 2 Nachkommastellen verwenden.",
+        outOfRange: "Bitte eine Zahl von 0 bis 100 eingeben.",
+      },
       toast: {
         zuordnungGetrennt: "Zuordnung getrennt.",
         gespeichert: "Gespeichert.",
@@ -3542,7 +3598,7 @@ const de = {
         bankRemove: "Bankverbindung entfernen",
         bankNumber: "Bankverbindung {{number}}",
         makeDefault: "Als Standard",
-        ibanInvalid: "Bitte eine vollständige IBAN eingeben.",
+        ibanInvalid: "Diese IBAN ist nicht korrekt. Bitte die Ziffern prüfen.",
         button: "Neu",
         title: "Neuer Lieferant",
         desc: "Kreditor manuell anlegen. Nur der Name ist erforderlich.",
@@ -3717,7 +3773,7 @@ const de = {
           removed: "Bankverbindung „{{iban}}“ entfernt.",
           defaultSet: "„{{iban}}“ ist jetzt die Standard-Bankverbindung.",
           alreadyExists: "Diese IBAN ist bereits erfasst.",
-          invalid: "Das ist keine vollständige IBAN. Bitte prüfen und erneut eingeben.",
+          invalid: "Diese IBAN ist nicht korrekt. Bitte die Ziffern prüfen und erneut eingeben.",
           isDefault:
             "Die Standard-Bankverbindung kann nicht deaktiviert werden. Bitte zuerst eine andere als Standard setzen.",
           failed: "Speichern fehlgeschlagen: {{error}}",
@@ -3733,7 +3789,7 @@ const de = {
         button: "Löschen",
         title: "Lieferant löschen?",
         desc: "Wird ausgeblendet, bleibt aber revisionssicher gespeichert (wiederherstellbar). Verknüpfte Belege bleiben erhalten.",
-        reasonPlaceholder: "Grund (optional)",
+        reasonPlaceholder: "Grund (Pflichtfeld)",
         cancel: "Abbrechen",
         confirm: "Endgültig ausblenden",
       },
@@ -3885,7 +3941,7 @@ const de = {
         button: "Löschen",
         title: "Kunde löschen?",
         desc: "Wird hier ausgeblendet (wiederherstellbar).",
-        reasonPlaceholder: "Grund (optional)",
+        reasonPlaceholder: "Grund (Pflichtfeld)",
         cancel: "Abbrechen",
         confirm: "Endgültig ausblenden",
       },
@@ -3969,7 +4025,7 @@ const de = {
         desc: "Die Gesellschaft verschwindet aus Listen und Auswahlfeldern. Bestehende Belege bleiben unverändert erhalten, und das Archivieren lässt sich jederzeit rückgängig machen.",
         withDocuments_one: "Achtung: {{count}} Beleg ist dieser Gesellschaft zugeordnet.",
         withDocuments_other: "Achtung: {{count}} Belege sind dieser Gesellschaft zugeordnet.",
-        reasonPlaceholder: "Grund (optional)",
+        reasonPlaceholder: "Grund (Pflichtfeld)",
         cancel: "Abbrechen",
         confirm: "Archivieren",
         banner: "Archiviert am {{datum}}. Grund: {{reason}}",
@@ -4353,6 +4409,7 @@ const de = {
     impact: "{{change}} von {{total}}",
     scope: {
       lieferant: "Lieferant",
+      businessLine: "Geschäftsbereich",
       property: "Objekt",
       company: "Gesellschaft",
       verwendungszweck: "Verwendungszweck enthält",
@@ -4536,11 +4593,66 @@ const de = {
       global: "{{count}} für alle Gesellschaften",
     },
   },
+  businessLines: {
+    list: {
+      title: "Geschäftsbereiche",
+      subtitle:
+        "Ein Geschäftsbereich fasst Einnahmen und Kosten danach zusammen, was Sie tun, zum Beispiel vermieten oder verkaufen. Regeln können nur für einen Bereich gelten.",
+      new: "Neuer Geschäftsbereich",
+      search: "Nach Kürzel oder Name suchen",
+      empty: "Noch keine Geschäftsbereiche.",
+    },
+    columns: { code: "Kürzel", name: "Name", vat: "USt", properties: "Objekte" },
+    vat: { taxable: "Steuerpflichtig", exempt: "Steuerfrei", mixed: "Gemischt" },
+    actions: { edit: "Bearbeiten", delete: "Löschen", cancel: "Abbrechen", save: "Speichern" },
+    dialog: {
+      newTitle: "Neuer Geschäftsbereich",
+      editTitle: "Geschäftsbereich bearbeiten",
+      description: "Das Kürzel steht auf Belegen und in Regeln. Halten Sie es kurz.",
+      code: "Kürzel",
+      codeRule: "Nutzen Sie 1 bis 8 Großbuchstaben, Ziffern, Bindestriche oder Unterstriche.",
+      name: "Name",
+      nameEn: "Name auf Englisch (optional)",
+      vat: "Umsatzsteuer",
+      saved: "Geschäftsbereich gespeichert.",
+    },
+    detail: {
+      back: "Alle Geschäftsbereiche",
+      notFound: "Diesen Geschäftsbereich gibt es nicht.",
+      subtitle:
+        "Jedes Objekt gehört in diesem Geschäftsbereich zu einer Gesellschaft. Neue Belege des Objekts bekommen diesen Bereich.",
+      add: "Objekt zuordnen",
+      empty: "Noch keine Objekte zugeordnet.",
+      property: "Objekt",
+      company: "Gesellschaft",
+      note: "Notiz",
+      pickProperty: "Objekt wählen",
+      pickCompany: "Gesellschaft wählen",
+      clash: "Dieses Objekt ist in diesem Geschäftsbereich schon zugeordnet.",
+      newTitle: "Objekt zuordnen",
+      editTitle: "Zuordnung bearbeiten",
+      dialogDescription: "Wählen Sie das Objekt und die Gesellschaft, die es in {{code}} trägt.",
+      saved: "Zuordnung gespeichert.",
+      removeTitle: "Zuordnung entfernen?",
+      removeDescription: "Die Zuordnung kommt in den Papierkorb. Belege behalten ihren Bereich.",
+      removed: "Zuordnung entfernt.",
+    },
+    delete: {
+      title: "{{code}} löschen?",
+      description: "Der Geschäftsbereich kommt in den Papierkorb. Belege behalten ihr Kürzel.",
+      reason: "Warum löschen Sie ihn?",
+      done: "Geschäftsbereich gelöscht.",
+    },
+  },
   categories: {
     list: {
       title: "Kategorien",
       subtitle:
         "Kategorien bündeln Kosten und Erlöse für die Zuordnungsregeln, können Unterkategorien haben und behalten ihren Namen auf Belegen, die sie schon nutzen, auch nach dem Löschen.",
+    },
+    tab: {
+      categories: "Kategorien",
+      chartOfAccounts: "Kontenrahmen",
     },
     search: "Kategorie suchen …",
     noMatches: "Keine Kategorie passt zur Suche.",
@@ -4621,6 +4733,7 @@ const de = {
       category: "Kategorie",
       note: "Notiz",
       confirmed: "Bestätigt",
+      actions: "Aktionen",
     },
     confirmedBy: "Bestätigt von {{name}} am {{date}}",
     notConfirmed: "Noch nicht bestätigt",
@@ -4629,6 +4742,21 @@ const de = {
     cancel: "Abbrechen",
     accountNumber: "Kontonummer",
     accountName: "Kontobezeichnung",
+    fiscalYear: "Geschäftsjahr",
+    emptyForYear: "Für diese Gesellschaft und dieses Jahr gibt es noch keine Konten.",
+    emptyForYearHint: "Über „Konto hinzufügen“ oder „Mit KI importieren“ Konten anlegen.",
+    addAccount: {
+      button: "Konto hinzufügen",
+      title: "Konto hinzufügen",
+      editTitle: "Konto bearbeiten",
+      accountMissing: "Bitte eine Kontonummer eingeben.",
+      categoryMissing: "Bitte eine Kategorie wählen.",
+      alreadyMapped:
+        "Das Konto {{account}} ist für diese Gesellschaft und dieses Jahr schon zugeordnet.",
+      saved: "Konto gespeichert.",
+      readOnlyHint:
+        "Sie können die Konten ansehen. Zum Ändern brauchen Sie das Recht, Regeln zu bearbeiten.",
+    },
     history: {
       button: "Verlauf",
       title: "Verlauf: {{category}}",
@@ -4658,6 +4786,10 @@ const de = {
       title: "Kontenrahmen mit KI importieren",
       desc: "Gesellschaft wählen, dann die Datei vom Steuerberater hochladen (CSV, Excel, PDF oder Bild). Die KI erkennt Kontonummer, Bezeichnung und schlägt pro Konto eine Kategorie vor, vor dem Import bleibt jede Zeile änderbar. Ein importiertes Konto gilt als unbestätigt, bis jemand es bestätigt.",
       selectionMissing: "Bitte zuerst eine Gesellschaft wählen.",
+      years: "Geschäftsjahre",
+      yearsPlaceholder: "Geschäftsjahre wählen …",
+      yearsMissing: "Bitte mindestens ein Geschäftsjahr wählen.",
+      yearFailed: "Import bei {{year}} abgebrochen: {{error}}",
       dropHint: "Datei hierher ziehen oder auswählen",
       dropRelease: "Datei loslassen",
       fileTypes: "CSV, Excel, PDF oder Bild, max. 15 MB",
@@ -5135,6 +5267,9 @@ const de = {
       taxable: "Steuerpflichtig",
       exempt: "Steuerfrei",
       mixed: "Gemischt",
+      steuerpflichtig: "Steuerpflichtig",
+      steuerfrei: "Steuerfrei",
+      gemischt: "Gemischt",
     },
     // Eigenbestand vs. Fremdverwaltung. this clients properties-Tabelle hat die Spalte nicht; die Labels
     // stehen hier, damit ein Umlegen des Capability-Flags keinen Übersetzungslauf nachzieht.
@@ -5278,11 +5413,12 @@ const de = {
       archiveDialog: {
         title: "Objekt archivieren?",
         desc: "Das Objekt verschwindet nicht, es gilt nur nicht mehr als aktiv (z. B. nach einem Verkauf). Bestehende Belege bleiben unverändert zugeordnet.",
-        reasonPlaceholder: "Grund (optional), z. B. Verkauf",
+        reasonPlaceholder: "Grund (Pflichtfeld), z. B. Verkauf",
         withDocuments_one: "{{count}} Beleg bleibt zugeordnet.",
         withDocuments_other: "{{count}} Belege bleiben zugeordnet.",
         confirm: "Archivieren",
       },
+      issuerColumn: "Steller / Nr.",
       col: {
         supplier: "Steller / Nr.",
         company: "Ges.",
@@ -7122,6 +7258,131 @@ const de = {
   // Outgoing invoices (Ausgangsrechnungen) — placeholder page.
   outgoingInvoices: {
     title: "Ausgangsrechnungen (Einnahmen)",
+    lexoffice: {
+      tab: { invoices: "Rechnungen", lexoffice: "LexOffice" },
+      intro:
+        "Jede Gesellschaft nutzt ihren eigenen LexOffice-Schlüssel. Damit liest der Hub Rechnungen und Kunden aus LexOffice.",
+      syncAll: "Alle abrufen",
+      syncingAll: "Alle werden abgerufen...",
+      syncNow: "Jetzt abrufen",
+      syncing: "Wird abgerufen...",
+      empty: "Noch keine Gesellschaft hat einen LexOffice-Schlüssel.",
+      emptyCanSet: "Wählen Sie unten eine Gesellschaft und hinterlegen Sie den Schlüssel.",
+      noCompanies: "Es gibt noch keine Gesellschaften.",
+      col: {
+        company: "Gesellschaft",
+        access: "Zugang",
+        lastSync: "Letzter Abruf",
+        actions: "Aktionen",
+      },
+      keySaved: "Schlüssel gespeichert",
+      keyMissing: "Kein Schlüssel",
+      enabledLabel: "LexOffice für {{company}} nutzen",
+      noteLabel: "Notiz für {{company}}",
+      notePlaceholder: "Notiz hinzufügen",
+      needKeyFirst: "Hinterlegen Sie zuerst einen Schlüssel.",
+      needEnabled: "Schalten Sie LexOffice für diese Gesellschaft zuerst ein.",
+      lastSync: {
+        never: "Noch nicht abgerufen",
+        success: "{{when}}: {{invoices}} Rechnungen, {{customers}} Kunden",
+        error: "Fehlgeschlagen {{when}}",
+      },
+      setKey: "Schlüssel hinterlegen",
+      replaceKey: "Schlüssel ersetzen",
+      removeKey: "Schlüssel entfernen",
+      removeConfirm: {
+        title: "Schlüssel für {{company}} entfernen?",
+        description:
+          "Die Gesellschaft kann dann nichts mehr abrufen und keine Entwürfe in LexOffice anlegen. Sie können später einen neuen Schlüssel hinterlegen.",
+        confirm: "Schlüssel entfernen",
+        cancel: "Abbrechen",
+      },
+      keyDialog: {
+        title: "LexOffice-Schlüssel für {{company}}",
+        description:
+          "Fügen Sie den Schlüssel aus Ihrem LexOffice-Konto ein. Er wird sicher gespeichert und kann nicht mehr angezeigt werden.",
+        apiKey: "Schlüssel",
+        apiKeyPlaceholder: "Schlüssel hier einfügen",
+        keyAlreadySaved:
+          "Ein Schlüssel ist gespeichert. Lassen Sie das Feld leer, um ihn zu behalten.",
+        test: "Schlüssel testen",
+        testing: "Wird getestet...",
+        save: "Speichern",
+        saving: "Wird gespeichert...",
+        cancel: "Abbrechen",
+        keyRequired: "Geben Sie zuerst einen Schlüssel ein.",
+      },
+      toast: {
+        synced: "{{invoices}} Rechnungen und {{customers}} Kunden abgerufen.",
+        syncFailed: "Abruf fehlgeschlagen: {{error}}",
+        partiallyFailed:
+          "Bei einigen Gesellschaften ist der Abruf fehlgeschlagen. Erster Fehler: {{error}}",
+        nothingToSync: "Keine Gesellschaft ist bereit für den Abruf.",
+        keySaved: "Schlüssel gespeichert.",
+        keyRemoved: "Schlüssel entfernt.",
+        keyWorks: "Der Schlüssel funktioniert.",
+        keyRejected: "Der Schlüssel funktioniert nicht: {{error}}",
+        actionFailed: "Das hat nicht geklappt: {{error}}",
+      },
+    },
+    newDraft: {
+      button: "Rechnungsentwurf erstellen",
+      pageTitle: "Neuer Rechnungsentwurf",
+      back: "Zurück zu den Ausgangsrechnungen",
+      title: "Rechnungsentwurf erstellen",
+      subtitle:
+        "Der Entwurf wird in LexOffice und hier gespeichert. Sie können ihn in LexOffice prüfen und versenden.",
+      noKeyNotice:
+        "Keine Gesellschaft hat einen aktiven LexOffice-Schlüssel. Bitten Sie einen Admin, auf dem Tab LexOffice einen zu hinterlegen.",
+      noAccess: "Sie dürfen keine Rechnungsentwürfe erstellen.",
+      field: {
+        company: "Gesellschaft",
+        companyPlaceholder: "Gesellschaft wählen",
+        companyWithoutKey: "Kein LexOffice-Schlüssel",
+        date: "Rechnungsdatum",
+        paymentTerm: "Zahlungsziel (Tage)",
+        paymentTermPlaceholder: "14",
+        customer: "Kunde",
+        customerPlaceholder: "Kunde wählen",
+        customerFirstCompany: "Wählen Sie zuerst eine Gesellschaft",
+        customerNone: "Kein Kunde gefunden",
+        customerWithoutContact: "Noch nicht in LexOffice",
+      },
+      loadingSettings: "Zugänge der Gesellschaften werden geladen ...",
+      lines: {
+        title: "Positionen",
+        add: "Position hinzufügen",
+        remove: "Position entfernen",
+        lastStays: "Eine Rechnung braucht mindestens eine Position.",
+        description: "Beschreibung",
+        descriptionExample: "Beratung, 1 Stunde",
+        quantity: "Menge",
+        unit: "Einheit",
+        unitDefault: "Stk.",
+        unitPrice: "Nettopreis",
+        unitPriceExample: "1.250,00",
+        vat: "USt.",
+      },
+      totalNet: "Summe netto",
+      totalGross: "Summe brutto",
+      submit: "Entwurf erstellen",
+      submitting: "Wird erstellt...",
+      validation: {
+        companyId: "Wählen Sie eine Gesellschaft.",
+        customerId: "Wählen Sie einen Kunden.",
+        voucherDate: "Geben Sie ein gültiges Rechnungsdatum ein.",
+        paymentTermDays: "Das Zahlungsziel muss eine ganze Zahl von 0 bis 365 sein.",
+        description: "Position {{row}}: Geben Sie eine Beschreibung ein.",
+        quantity: "Position {{row}}: Geben Sie eine Menge über 0 ein.",
+        unitPrice: "Position {{row}}: Geben Sie einen Nettopreis ein.",
+        negativeTotal: "Die Summe netto darf nicht unter 0 liegen.",
+      },
+      toast: {
+        created: "Rechnungsentwurf erstellt.",
+        failed: "Der Entwurf wurde nicht erstellt: {{error}}",
+        noKey: "Diese Gesellschaft hat keinen aktiven LexOffice-Schlüssel.",
+      },
+    },
     subtitle:
       "Ausgangsrechnungen entstehen aus genehmigten Verkäufen oder werden manuell hochgeladen und automatisch ausgelesen.",
     subtitleGeneratedOnly: "Ausgangsrechnungen entstehen automatisch aus genehmigten Verkäufen.",
@@ -7134,6 +7395,7 @@ const de = {
     },
     list: {
       expected: "(erwartet)",
+      sourceUploaded: "Hochgeladen",
       queue: {
         open: { label: "Offen", desc: "Gestellt, noch nicht bezahlt" },
         overdue: { label: "Überfällig", desc: "Das Zahlungsziel ist abgelaufen" },
@@ -7213,6 +7475,9 @@ const de = {
         allCompanies: "Alle Gesellschaften",
         status: "Status",
         allStatuses: "Alle",
+        button: "Filter",
+        title: "Rechnungen filtern",
+        reset: "Filter zurücksetzen",
       },
       col: {
         nr: "Nr.",
@@ -7252,6 +7517,8 @@ const de = {
       analyzing: "KI liest die Rechnung …",
       rejected: {
         title: "Dokument nicht erkannt",
+        reasonFallback:
+          "Das Dokument wurde nicht als Ausgangsrechnung einer Ihrer Gesellschaften erkannt.",
         differentFile: "Andere Datei wählen",
       },
       field: {
@@ -7286,6 +7553,7 @@ const de = {
         company: "Bitte eine Gesellschaft wählen.",
         customer: "Bitte einen Kunden wählen oder einen Namen eintragen.",
         invoiceNumber: "Bitte die Rechnungsnummer eintragen.",
+        dueBeforeInvoice: "Das Fälligkeitsdatum darf nicht vor dem Rechnungsdatum liegen.",
         date: "Bitte das Rechnungsdatum wählen.",
         grossMissing: "Bitte den Bruttobetrag eintragen.",
         grossMustBePositive: "Der Bruttobetrag muss größer als 0 sein.",
@@ -7329,6 +7597,8 @@ const de = {
     // Postgres rundweg ab, was vorher als roher 22008-Fehler auf dem Bildschirm landete.
     yearInvalid:
       "Bitte ein Jahr zwischen {{fromDate}} und {{toDate}} eingeben. Angezeigt wird weiterhin {{year}}.",
+    yearInvalidInForm:
+      "Bitte ein vierstelliges Jahr zwischen {{fromDate}} und {{toDate}} eingeben.",
     // Ein Ende vor dem Start ergibt null Monate — die Buchung wäre gespeichert, aber auf keinem
     // Bildschirm sichtbar und damit weder änderbar noch löschbar.
     endBeforeStart: "Das Ende darf nicht vor dem Startmonat liegen.",
@@ -7574,7 +7844,7 @@ const de = {
       deputy: "Vertretung (bei Abwesenheit)",
       escalation: "Eskalation nach (Tagen)",
       escalationPlaceholder: "z. B. 5",
-      escalationInvalid: "Bitte eine positive Anzahl Tage eingeben.",
+      escalationInvalid: "Bitte eine ganze Zahl von 1 bis 365 Tage eingeben.",
       payment: "Zahlungsabwicklung",
       minAmount: "Mindestbetrag (EUR)",
       minAmountHint:
@@ -7843,6 +8113,8 @@ const de = {
       noEntries: "Zu dieser Kategorie gibt es im gewählten Zeitraum keine Belege.",
       totalCosts: "Gesamtkosten (beide Gruppen)",
       directOnCategory: "Ohne Unterkategorie",
+      neutralArea: "Weitere Erträge, neutraler Bereich und Steuern",
+      neutralAreaTotal: "Wirkung insgesamt",
       materialSubtitle: "nach Unterkategorie",
     },
     infoLabel: "Über diese Auswertung",
@@ -7990,6 +8262,25 @@ const de = {
         "Diesem Beleg fehlt eine Kategorie, deshalb zählt er in keiner Zeile oben mit. Zum Öffnen anklicken und dort eine Kategorie setzen.",
       hint_other:
         "Diesen {{count}} Belegen fehlt eine Kategorie, deshalb zählen sie in keiner Zeile oben mit. Zum Öffnen anklicken und dort eine Kategorie setzen.",
+    },
+    subtotalCards: {
+      operating_gross_profit:
+        "Rohertrag plus andere Einnahmen der Firma, die kein Umsatz sind, zum Beispiel Erstattungen.",
+      result_before_taxes:
+        "Betriebsergebnis plus Zinsen und andere Posten, die nicht zur täglichen Arbeit gehören.",
+      preliminary_result:
+        "Das Ergebnis nach Zinsen und Ertragsteuer. Es kann sich noch ändern, weil nur Rechnungen mit zugeordneter Zahlung zählen.",
+    },
+    unmatched: {
+      title: "Keiner Zahlung zugeordnet",
+      card_one:
+        "{{amount}} aus {{count}} Beleg ist noch keiner Zahlung zugeordnet und fehlt in allen Zahlen oben.",
+      card_other:
+        "{{amount}} aus {{count}} Belegen sind noch keiner Zahlung zugeordnet und fehlen in allen Zahlen oben.",
+      hint_one:
+        "Dieser Beleg hat noch keine Zahlung, deshalb zählt er in keiner Zeile oben mit. Zum Öffnen anklicken. Er zählt mit, sobald seine Zahlung zugeordnet ist.",
+      hint_other:
+        "Diese {{count}} Belege haben noch keine Zahlung, deshalb zählen sie in keiner Zeile oben mit. Zum Öffnen anklicken. Ein Beleg zählt mit, sobald seine Zahlung zugeordnet ist.",
     },
     receiptList: {
       more: "{{count}} weitere werden geladen …",
@@ -8142,7 +8433,7 @@ const de = {
       productTypeMissing: "Bitte die Art des Kontos auswählen.",
       currencyMissing: "Bitte eine Währung angeben.",
       ibanMissing: "Bitte die IBAN des Kontos angeben. Nur Karten haben keine.",
-      ibanInvalid: "Das ist keine vollständige IBAN.",
+      ibanInvalid: "Diese IBAN ist nicht korrekt. Bitte die Ziffern prüfen.",
       bicInvalid: "Ein BIC hat 8 oder 11 Zeichen, zum Beispiel MALADE51DKH.",
       currencyInvalid: "Bitte einen Währungscode aus drei Buchstaben angeben, zum Beispiel EUR.",
       holderTooLong: "Der Name des Kontoinhabers ist zu lang.",
@@ -8153,6 +8444,12 @@ const de = {
 
   // Bank connections (Bankverbindungen).
   bankAccounts: {
+    connectionConnected: "Verbunden",
+    connectionConnectedTitle: "Dieses Konto ist mit der Bank verbunden",
+    connectionAvailable: "Möglich",
+    connectionAvailableTitle: "Dieses Konto kann mit der Bank verbunden werden",
+    connectionNone: "Keine",
+    connectionNoneTitle: "Dieses Konto hat keine Bankverbindung",
     // The "Manuell angelegt" tab with nothing in it. Not a fault: most Hubs get every account
     // through a bank connection, and this tab exists so one can be added without one.
     emptyManual: {
@@ -8176,11 +8473,13 @@ const de = {
     group: {
       accounts_one: "{{count}} Konto",
       accounts_other: "{{count}} Konten",
+      emptyNoAccounts: "Diese Verbindung liefert derzeit keine Konten.",
+      emptyByFilter_one: "{{count}} Konto ist durch die aktuellen Filter ausgeblendet.",
+      emptyByFilter_other: "{{count}} Konten sind durch die aktuellen Filter ausgeblendet.",
       other: "Weitere Konten",
       unknownBank: "Unbenannte Bankverbindung",
       lastSync: "Letzter Abgleich {{datum}}",
       connectedBy: "verbunden von {{name}}",
-      connectedByUnknown: "wer verbunden hat, ist nicht erfasst",
     },
     col: {
       account: "Konto",
@@ -8189,6 +8488,7 @@ const de = {
       bank: "Kreditinstitut",
       type: "Art",
       connection: "Anbindung",
+      import: "Import",
     },
     cards: {
       search: "Mitarbeiter, E-Mail oder Position suchen …",
@@ -8600,6 +8900,16 @@ const de = {
       aufgeteilt: "Aufgeteilt",
       storage_nachgeholt: "Storage nachgeholt",
       uebersprungen: "Übersprungen",
+      failed: "Fehlgeschlagen",
+      nicht_ausgelesen: "Nicht lesbar",
+      recognised: "Erkannt",
+      needs_review: "Zu prüfen",
+      error: "Fehler",
+      duplicate: "Duplikat",
+      excluded: "Ausgeschlossen",
+      split: "Aufgeteilt",
+      skipped: "Übersprungen",
+      unreadable: "Nicht lesbar",
     },
   },
 
@@ -8969,6 +9279,7 @@ const de = {
       desc: "Legt ein Konto an. Die Person erhält ein Einmal-Passwort und muss es beim ersten Login ändern.",
       field: {
         name: "Name",
+        namePlaceholder: "Vorname Nachname",
         email: "E-Mail",
         role: "Rolle",
         companies: "Gesellschaften",
@@ -9365,11 +9676,22 @@ const de = {
   errors: {
     serviceNotConfigured:
       "Diese Funktion ist gerade nicht verfügbar. Bitte versuchen Sie es später erneut.",
+    uploadSessionEnded:
+      "Ihre Sitzung ist abgelaufen. Bitte melden Sie sich neu an und laden Sie die Datei noch einmal hoch.",
+    uploadNotAllowed: "Sie dürfen keine Belege hochladen.",
+    uploadTooLarge: "Die Datei ist zu groß. Bitte wählen Sie eine kleinere Datei.",
+    uploadServiceMissing:
+      "Der Dateispeicher ist für diesen Hub noch nicht eingerichtet. Bitte bitten Sie eine Administratorin oder einen Administrator, die Einrichtung abzuschließen.",
+    uploadConnectionLost:
+      "Die Verbindung ist beim Hochladen abgebrochen. Bitte prüfen Sie Ihr Internet und versuchen Sie es noch einmal.",
+    uploadFailed: "Die Datei konnte nicht hochgeladen werden. Bitte versuchen Sie es noch einmal.",
     valueRefused:
       "Einer der Werte ist zu lang oder nicht erlaubt. Bitte kürzen oder korrigieren Sie ihn und versuchen Sie es erneut.",
     noPermission: "Dafür fehlt Ihnen die Berechtigung.",
     dealLocked:
       "Dieser Verkauf kann nicht mehr bearbeitet werden. Es wurden bereits Rechnungen dafür erstellt.",
+    lexwareNotSetUp:
+      "Der Versand an Lexware ist noch nicht eingerichtet. Bitte bitten Sie eine Administratorin oder einen Administrator, die Einrichtung abzuschließen.",
   },
 
   paymentFile: {

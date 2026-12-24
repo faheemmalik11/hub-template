@@ -1,5 +1,6 @@
 import * as React from "react";
 
+import { sanitizeDecimalEdit } from "@/lib/data/decimal-input";
 import { cn } from "../lib/class-names";
 import { useFieldId } from "./field-context";
 
@@ -9,7 +10,7 @@ const NUMBER_INPUT_MODES = new Set(["decimal", "numeric"]);
 const TEXT_LIKE_TYPES = new Set([undefined, "text", "search", "email", "tel", "url", "password"]);
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, id, maxLength, inputMode, ...props }, ref) => {
+  ({ className, type, id, maxLength, inputMode, onChange, ...props }, ref) => {
     const defaultMaxLength = !TEXT_LIKE_TYPES.has(type)
       ? undefined
       : NUMBER_INPUT_MODES.has(inputMode ?? "")
@@ -29,6 +30,20 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         )}
         ref={ref}
         {...props}
+        onChange={(event) => {
+          if (inputMode === "decimal" && type !== "number") {
+            const field = event.target;
+            const edit = sanitizeDecimalEdit(
+              field.value,
+              field.selectionStart ?? field.value.length,
+            );
+            if (edit.text !== field.value) {
+              field.value = edit.text;
+              field.setSelectionRange(edit.caret, edit.caret);
+            }
+          }
+          onChange?.(event);
+        }}
       />
     );
   },

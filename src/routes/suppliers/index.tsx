@@ -39,21 +39,22 @@ import {
 } from "@/components/ui/table";
 import {
   useCreateSupplier,
-  useSupplierDocumentTotals,
-  useSuppliers,
+  useSupplierPage,
+  useSupplierWithoutAddressCount,
+  useSuppliersByIds,
+  type SupplierListSort,
   useMergeSuppliers,
   useSupplierDuplicates,
-  useSupplierBankAccounts,
 } from "@/data";
 import {
   recogniseTaxIds,
-  isPayableIBAN,
   type TaxId,
   errorText,
   formatDate,
   formatEUR,
   formatIBAN,
 } from "@/lib/data/format";
+import { hasValidIbanChecksum } from "@/lib/data/iban-checksum";
 import { ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { FieldErrorText } from "@/components/ui/form-field";
 import { supplierSchema, fieldError } from "@/lib/forms/supplier-schema";
@@ -71,7 +72,6 @@ import { ListToolbar } from "@/components/records/list-toolbar";
 import { BankAccountDrafts } from "@/components/suppliers/bank-account-drafts";
 import type { BankAccountDraft } from "@/components/suppliers/bank-account-draft";
 import type { MergeSuggestion } from "@/components/suppliers/types";
-import { useTableView } from "@/lib/use-table-view";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useAuth } from "@/lib/auth";
 import { PERMISSIONS } from "@/config/permissions";
@@ -98,97 +98,66 @@ function SuppliersPage() {
   const [status, setStatus] = useState<StatusFilter>(STATUS_DEFAULT);
   const [onlyWithoutAddress, setOnlyWithoutAddress] = useState(false);
   const debouncedSearch = useDebouncedValue(search, 300);
-  const includeDeleted = status !== "active";
-  const suppliersQ = useSuppliers({ includeDeleted });
-  const searchedQ = useSuppliers({ includeDeleted, search: debouncedSearch });
-  const totalsQ = useSupplierDocumentTotals();
-  const duplicatesQ = useSupplierDuplicates();
-  // Unscoped, same reason as the history query above: one request feeds every row's default account
-  // instead of one query per supplier.
-  const bankAccountsQ = useSupplierBankAccounts();
-  const suppliers = useMemo(() => suppliersQ.data ?? [], [suppliersQ.data]);
-  const searchedSuppliers = useMemo(() => searchedQ.data ?? [], [searchedQ.data]);
-
-  // Totals AND the invoice frequency now come pre-aggregated from Postgres (view
-  // v_supplier_invoice_totals). This screen used to pull every invoice in the system for two
-  // reasons: to sum per supplier, and to keep the raw rows so computeInvoiceFrequency() could read
-  // their dates. The view computes both, so neither reason survives.
-  const totalsReady = totalsQ.data !== undefined;
-  // useMemo, not a bare `??`: the fallback Map is a new identity on every render, so a
-  // useMemo depending on it re-ran every time even when nothing had changed.
-  const totals = useMemo(
-    () =>
-      totalsQ.data ?? new Map<string, { total: number; count: number; avgDays: number | null }>(),
-    [totalsQ.data],
-  );
-
-  // The invoice frequency (v_supplier_invoice_totals.avg_days_between, still carried by `summen`) is no
-  // longer a column here. Most suppliers have one invoice or none, so the column was mostly
-  // "zu wenig Daten", noise in every row to serve the few that had a number. It stays where it
-  // can be read in context, on the supplier detail page, which computes its own.
-
-  // Most recent IBAN change per supplier, within the "recently changed" window. This is what
-  // turns a row's IBAN amber (briefing Screen 12: "show the previous and new IBAN side by side",
-  // now said in the hover text rather than by a second badge).
-
-  // The account each supplier is actually paid on, read from the flag rather than re-derived by
-  // comparing suppliers.iban against every account row (migration 20260827170000). The count of
-  // OTHER accounts a supplier bills from is deliberately not shown: the column states the default
-  // and nothing more, and the rest are read on the supplier detail page.
-  const defaultAccounts = useMemo(() => {
-    const map = new Map<string, SupplierBankAccount>();
-    for (const account of bankAccountsQ.data ?? []) {
-      if (account.is_default) map.set(account.supplier_id, account);
-    }
-    return map;
-  }, [bankAccountsQ.data]);
-
-  // Suppliers carrying an account nobody has vouched for yet.
-  const suppliersWithNewAccount = useMemo(() => {
-    const set = new Set<string>();
-    for (const account of bankAccountsQ.data ?? []) {
-      if (account.is_active && !account.confirmed_at) set.add(account.supplier_id);
-    }
-    return set;
-  }, [bankAccountsQ.data]);
-
-  // How many suppliers have no address at all. Most of them do not, and until now that was only
-  // visible as a column full of "—" with no way to see the size of it or work through them.
-  const withoutAddressTotal = useMemo(
-    () => suppliers.filter((l) => !l.address?.trim()).length,
-    [suppliers],
-  );
-
-  const filtered = useMemo(() => {
-    return searchedSuppliers.filter((l) => {
-      if (status === "deleted" && !l.deleted_at) return false;
-      if (onlyWithoutAddress && l.address?.trim()) return false;
-      return true;
-    });
-  }, [searchedSuppliers, onlyWithoutAddress, status]);
-
-  const view = useTableView(filtered, {
-    // BY NAME, not by last-updated. Duplicate suppliers are the thing this screen is most often
-    // scanned for, and two rows for the same company are created at different times — so a
-    // recency sort is precisely the order that keeps them apart. Sorted by name they land next to
-    // each other, which is the fallback for whatever the automatic detection still misses.
-    initialSort: "name",
-    initialDir: "asc",
-    resetKey: `${search}|${onlyWithoutAddress}|${status}`,
-    sortValue: (l, key) => {
-      const s = totals.get(l.id) ?? { total: 0, count: 0 };
-      switch (key) {
-        case "total":
-          return s.total;
-        case "createdAt":
-          return l.created_at ?? "";
-        case "updatedAt":
-          return l.updated_at ?? l.created_at ?? "";
-        default:
-          return l.name ?? "";
-      }
-    },
+  const [sort, setSortState] = useState<SupplierListSort>("name");
+  const [dir, setDirState] = useState<"asc" | "desc">("asc");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const filterKey = `${debouncedSearch}|${onlyWithoutAddress}|${status}`;
+  const [seenFilterKey, setSeenFilterKey] = useState(filterKey);
+  if (filterKey !== seenFilterKey) {
+    setSeenFilterKey(filterKey);
+    setPage(1);
+  }
+  const pageQ = useSupplierPage({
+    status,
+    search: debouncedSearch,
+    withoutAddress: onlyWithoutAddress,
+    sort,
+    dir,
+    page,
+    pageSize,
   });
+  const withoutAddressTotal = useSupplierWithoutAddressCount(status).data ?? 0;
+  const duplicatesQ = useSupplierDuplicates();
+  const duplicateIds = useMemo(
+    () => (duplicatesQ.data ?? []).flatMap((group) => group.ids),
+    [duplicatesQ.data],
+  );
+  const duplicateMembersQ = useSuppliersByIds(duplicateIds, status !== "active");
+  const duplicateMembers = useMemo(() => duplicateMembersQ.data ?? [], [duplicateMembersQ.data]);
+  const total = pageQ.data?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const view = {
+    sort,
+    dir,
+    setSort: (key: string) => {
+      setSortState(key as SupplierListSort);
+      setPage(1);
+    },
+    setDir: (next: "asc" | "desc") => {
+      setDirState(next);
+      setPage(1);
+    },
+    toggleSort: (key: string) => {
+      if (key === sort) setDirState(dir === "asc" ? "desc" : "asc");
+      else {
+        setSortState(key as SupplierListSort);
+        setDirState("asc");
+      }
+      setPage(1);
+    },
+    page,
+    setPage,
+    pageSize,
+    setPageSize: (size: number) => {
+      setPageSize(size);
+      setPage(1);
+    },
+    total,
+    totalPages,
+    from: total === 0 ? 0 : (page - 1) * pageSize + 1,
+    to: Math.min(page * pageSize, total),
+  };
 
   // The sortable columns, named once. The table headers below and the mobile sort control inside
   // the filter sheet both read this list, so the two can't offer different columns.
@@ -255,27 +224,19 @@ function SuppliersPage() {
     </div>
   );
 
-  // Derived once per row and shared by both the desktop table and the mobile cards below, so a
-  // future change to one of these lookups can't drift between the two renderings.
   const rows = useMemo(
     () =>
-      view.pageRows.map((l) => {
-        const iban = defaultAccounts.get(l.id)?.iban ?? l.iban;
-        // Amber when an account is waiting to be vouched for, wherever on this supplier it sits:
-        // the row is a prompt to open the supplier, not a statement about this one number.
-        const ibanWarning = suppliersWithNewAccount.has(l.id)
+      (pageQ.data?.rows ?? []).map((row) => ({
+        supplier: row.supplier,
+        iban: row.defaultIban ?? row.supplier.iban,
+        total: row.documentTotal,
+        count: row.documentCount,
+        ibanWarning: row.hasUnconfirmedAccount
           ? t("suppliers.detail.bankAccounts.new.hint")
-          : undefined;
-        return {
-          supplier: l,
-          iban,
-          total: totals.get(l.id)?.total ?? 0,
-          count: totals.get(l.id)?.count ?? 0,
-          ibanWarning,
-          deleted: !!l.deleted_at,
-        };
-      }),
-    [view.pageRows, totals, suppliersWithNewAccount, defaultAccounts, t],
+          : undefined,
+        deleted: !!row.supplier.deleted_at,
+      })),
+    [pageQ.data, t],
   );
 
   return (
@@ -301,7 +262,7 @@ function SuppliersPage() {
               {canWriteMasterData && (
                 <SuppliersMergeSuggestions
                   duplicates={duplicatesQ.data ?? []}
-                  suppliers={suppliers}
+                  suppliers={duplicateMembers}
                 />
               )}
               <FilterPopover
@@ -319,11 +280,11 @@ function SuppliersPage() {
         />
       </div>
 
-      {searchedQ.isError ? (
+      {pageQ.isError ? (
         <div className="mt-4">
-          <ErrorState error={searchedQ.error} onRetry={() => searchedQ.refetch()} />
+          <ErrorState error={pageQ.error} onRetry={() => pageQ.refetch()} />
         </div>
-      ) : searchedQ.isLoading ? (
+      ) : pageQ.isLoading ? (
         <div className="mt-4">
           <TableSkeleton rows={8} cols={7} />
         </div>
@@ -412,7 +373,7 @@ function SuppliersPage() {
                           amount={total}
                           formatAmount={formatEUR}
                           formatCount={(count) => t("suppliers.list.documentCount", { count })}
-                          loading={!totalsReady}
+                          loading={false}
                         />
                       </TableCell>
                       <TableCell className="w-[120px] whitespace-normal text-sm text-muted-foreground">
@@ -464,7 +425,7 @@ function SuppliersPage() {
                       amount={total}
                       formatAmount={formatEUR}
                       formatCount={(count) => t("suppliers.list.documentCount", { count })}
-                      loading={!totalsReady}
+                      loading={false}
                     />
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -495,7 +456,7 @@ function SuppliersPage() {
         </div>
       )}
 
-      {!searchedQ.isError && !searchedQ.isLoading && view.total > 0 && (
+      {!pageQ.isError && !pageQ.isLoading && view.total > 0 && (
         <TablePagination
           page={view.page}
           totalPages={view.totalPages}
@@ -545,7 +506,7 @@ function NewerSupplierDialog() {
 
   // Anything typed into an IBAN has to be payable before the form will submit. The accounts table
   // refuses the rest with a CHECK error, and by then the supplier already exists.
-  const invalidIban = accounts.some((k) => k.iban.trim() !== "" && !isPayableIBAN(k.iban));
+  const invalidIban = accounts.some((k) => k.iban.trim() !== "" && !hasValidIbanChecksum(k.iban));
 
   function reset() {
     setForm(LEER);
@@ -674,7 +635,7 @@ function NewerSupplierDialog() {
           <BankAccountDrafts
             drafts={accounts}
             onChange={setAccounts}
-            isPayable={isPayableIBAN}
+            isPayable={hasValidIbanChecksum}
             labels={{
               section: t("suppliers.detail.section.bankAccounts"),
               hint: t("suppliers.list.new.bankHint"),

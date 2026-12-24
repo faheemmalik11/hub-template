@@ -1,3 +1,5 @@
+import { amountProblem, parseAmountText, PAYOUT_AMOUNT_LIMITS } from "@/lib/data/amount-problem";
+import { formatDecimalInput } from "@/lib/data/decimal-input";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { NoticeFilterBar } from "@/components/layout/notice-filter-bar";
 import { idsFromParam } from "@/lib/focus-targets";
@@ -16,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DatePicker } from "@/components/ui/date-picker";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -358,8 +361,10 @@ function NewBonusDialog() {
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const submit = useSubmitBrokerBonus();
-  const parsedAmount = Number(amount.replace(",", "."));
-  const canSave = Boolean(earnedOn && bonusType && parsedAmount > 0);
+  const amountIsValid =
+    amount.trim() !== "" && !amountProblem("money", amount, PAYOUT_AMOUNT_LIMITS);
+  const parsedAmount = parseAmountText("money", amount) ?? Number.NaN;
+  const canSave = Boolean(earnedOn && bonusType && amountIsValid);
 
   const save = () => {
     if (!bonusType) return;
@@ -398,6 +403,7 @@ function NewBonusDialog() {
                 id="bonus-date"
                 value={earnedOn}
                 onChange={setEarnedOn}
+                max={todayIso()}
                 clearable={false}
               />
             </div>
@@ -418,12 +424,12 @@ function NewBonusDialog() {
             </div>
             <div className="space-y-2">
               <Label htmlFor="bonus-amount">{t("brokerBonuses.newDialog.amount")}</Label>
-              <Input
+              <AmountInput
                 id="bonus-amount"
-                inputMode="decimal"
-                placeholder="0,00"
+                placeholder={t("amountField.placeholder")}
+                limits={PAYOUT_AMOUNT_LIMITS}
                 value={amount}
-                onChange={(event) => setAmount(event.target.value)}
+                onValueChange={setAmount}
               />
             </div>
             <div className="space-y-2">
@@ -461,20 +467,24 @@ function ReviewDialog({ bonus, onClose }: { bonus: BrokerBonus | null; onClose: 
   const [reviewNote, setReviewNote] = useState("");
   const [shownId, setShownId] = useState<string | null>(null);
 
+  if (!bonus && shownId !== null) setShownId(null);
   if (bonus && bonus.id !== shownId) {
     setShownId(bonus.id);
-    setAmount(String(bonus.amount).replace(".", ","));
+    setAmount(formatDecimalInput(bonus.amount));
     setReviewNote("");
   }
 
-  const parsedAmount = Number(amount.replace(",", "."));
+  const amountIsValid =
+    amount.trim() !== "" && !amountProblem("money", amount, PAYOUT_AMOUNT_LIMITS);
+  const parsedAmount = parseAmountText("money", amount) ?? Number.NaN;
   const decide = (status: "approved" | "rejected") => {
     if (!bonus) return;
+    if (status === "approved" && !amountIsValid) return;
     review.mutate(
       {
         id: bonus.id,
         status,
-        amount: parsedAmount > 0 ? parsedAmount : bonus.amount,
+        amount: amountIsValid ? parsedAmount : bonus.amount,
         reviewNote: reviewNote.trim() || null,
       },
       {
@@ -503,11 +513,11 @@ function ReviewDialog({ bonus, onClose }: { bonus: BrokerBonus | null; onClose: 
         <div className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="review-amount">{t("brokerBonuses.reviewDialog.amount")}</Label>
-            <Input
+            <AmountInput
               id="review-amount"
-              inputMode="decimal"
+              limits={PAYOUT_AMOUNT_LIMITS}
               value={amount}
-              onChange={(event) => setAmount(event.target.value)}
+              onValueChange={setAmount}
             />
           </div>
           <div className="space-y-2">
@@ -527,7 +537,7 @@ function ReviewDialog({ bonus, onClose }: { bonus: BrokerBonus | null; onClose: 
           <Button variant="outline" disabled={review.isPending} onClick={() => decide("rejected")}>
             {t("brokerBonuses.reviewDialog.reject")}
           </Button>
-          <Button disabled={review.isPending} onClick={() => decide("approved")}>
+          <Button disabled={review.isPending || !amountIsValid} onClick={() => decide("approved")}>
             {t("brokerBonuses.reviewDialog.approve")}
           </Button>
         </DialogFooter>

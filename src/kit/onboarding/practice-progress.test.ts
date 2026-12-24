@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { validatePracticeProgress } from "./practice-progress.ts";
+import { stepIndexAfterReload, validatePracticeProgress } from "./practice-progress.ts";
 
 const progress = { stepIndex: 3, uploadedIds: ["a", "b"] };
 
@@ -42,5 +42,34 @@ describe("validatePracticeProgress", () => {
 
   it("accepts structurally valid progress when records cannot be checked yet", () => {
     assert.deepEqual(validatePracticeProgress(progress, 10, null), progress);
+  });
+});
+
+describe("stepIndexAfterReload", () => {
+  const steps = [
+    { id: "first" },
+    { id: "second", reloadResumesAtStepId: "first" },
+    { id: "third", reloadResumesAtStepId: "second" },
+    { id: "fourth" },
+    { id: "fifth", reloadResumesAtStepId: "missing" },
+    { id: "sixth", reloadResumesAtStepId: "sixth" },
+  ];
+
+  it("keeps a step that has no resume point", () => {
+    assert.equal(stepIndexAfterReload(steps, 3), 3);
+  });
+
+  it("goes back to the named step", () => {
+    assert.equal(stepIndexAfterReload(steps, 1), 0);
+    assert.equal(stepIndexAfterReload(steps, 2), 1);
+  });
+
+  it("keeps the step when the named step does not exist or is not earlier", () => {
+    assert.equal(stepIndexAfterReload(steps, 4), 4);
+    assert.equal(stepIndexAfterReload(steps, 5), 5);
+  });
+
+  it("keeps an index past the last step", () => {
+    assert.equal(stepIndexAfterReload(steps, 6), 6);
   });
 });

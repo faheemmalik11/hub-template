@@ -1,8 +1,10 @@
 import { ChevronRight } from "lucide-react";
 
 import { TableCell, TableRow } from "@/components/ui/table";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { DisconnectBankDialog } from "@/components/bank/disconnect-bank-dialog";
+import { CompanyChip } from "@/components/documents/badges";
 import { formatDateTime } from "@/lib/data/format";
 import { useTranslation } from "@/lib/i18n";
 
@@ -39,11 +41,12 @@ export type AccountGroup = {
   /** Set = the BANKSapi access was detached from the Hub. The group stays, switched off. */
   disconnectedAt: string | null;
   /** Who connected it, so whose consent it is to renew. Null when that was never recorded. */
-  connectedFromDate: string | null;
+  connectedBy: string | null;
   /** Accounts after search and filters, i.e. what will actually be rendered under this row. */
   count: number;
   /** Accounts before search and filters. A connection with zero of these delivers nothing. */
   countTotal: number;
+  companies: string[];
 };
 
 /**
@@ -101,14 +104,18 @@ export function ConnectionGroupRow({
                     thing that happens TO you and that re-authorising fixes. This one was done on
                     purpose and re-authorising is not the answer, so it says so. */}
                 {isConnection && group.disconnectedAt ? (
-                  <span
-                    className="inline-flex shrink-0 items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground"
-                    title={t("bankAccounts.disconnect.disconnectedTitle", {
-                      datum: formatDateTime(group.disconnectedAt),
-                    })}
-                  >
-                    {t("bankAccounts.disconnect.disconnected")}
-                  </span>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex shrink-0 cursor-default items-center rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                        {t("bankAccounts.disconnect.disconnected")}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-[18rem]">
+                      {t("bankAccounts.disconnect.disconnectedTitle", {
+                        datum: formatDateTime(group.disconnectedAt),
+                      })}
+                    </TooltipContent>
+                  </Tooltip>
                 ) : (
                   isConnection &&
                   group.status && (
@@ -125,12 +132,16 @@ export function ConnectionGroupRow({
                 {/* Not a degree of health but "these figures are fabricated", which no amount of
                     muted text says loudly enough. */}
                 {group.sandbox && (
-                  <span
-                    className="inline-flex shrink-0 items-center rounded-md bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning"
-                    title={t("bankAccounts.sandboxTitle")}
-                  >
-                    {t("bankAccounts.sandbox")}
-                  </span>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="inline-flex shrink-0 cursor-default items-center rounded-md bg-warning-soft px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warning">
+                        {t("bankAccounts.sandbox")}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-[18rem]">
+                      {t("bankAccounts.sandboxTitle")}
+                    </TooltipContent>
+                  </Tooltip>
                 )}
               </div>
               {/* The count, and nothing else. The setup date used to live here to tell two consents
@@ -138,22 +149,33 @@ export function ConnectionGroupRow({
                   connections, and not on one whose subject is the accounts. */}
               <p className="mt-0.5 text-sm text-muted-foreground">
                 {leer ? (
-                  <span className="text-warning" title={t("bankConnections.noAccountsTitle")}>
-                    {t("bankConnections.noAccounts")}
-                  </span>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="cursor-default text-warning">
+                        {t("bankConnections.noAccounts")}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-[20rem]">
+                      {t("bankConnections.noAccountsTitle")}
+                    </TooltipContent>
+                  </Tooltip>
                 ) : (
                   t("bankAccounts.group.accounts", { count: group.count })
                 )}
-                {/* Whose consent this is. A BANKSapi consent belongs to whoever authorised it at
-                    their own bank, and an expired one can only be renewed by that person, so the
-                    row names them. Connections from before this was recorded say so rather than
-                    guessing. */}
-                {isConnection && (
+                {isConnection && group.companies.length > 0 && (
                   <>
                     {" · "}
-                    {group.connectedFromDate
-                      ? t("bankAccounts.group.connectedBy", { name: group.connectedFromDate })
-                      : t("bankAccounts.group.connectedByUnknown")}
+                    <span className="inline-flex flex-wrap items-center gap-1 align-middle">
+                      {group.companies.map((code) => (
+                        <CompanyChip key={code} code={code} />
+                      ))}
+                    </span>
+                  </>
+                )}
+                {isConnection && group.connectedBy && (
+                  <>
+                    {" · "}
+                    {t("bankAccounts.group.connectedBy", { name: group.connectedBy })}
                   </>
                 )}
               </p>

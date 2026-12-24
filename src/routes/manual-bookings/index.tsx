@@ -1,9 +1,12 @@
+import { amountProblem, type AmountLimits } from "@/lib/data/amount-problem";
+import { SUPPORTED_MAX_YEAR, SUPPORTED_MIN_YEAR } from "@/lib/data/date-input";
 import { createFileRoute } from "@tanstack/react-router";
 import { useId, useMemo, useState } from "react";
 import { Plus, Repeat, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -58,6 +61,7 @@ import {
 } from "@/data";
 import { ErrorState, TableSkeleton } from "@/components/documents/query-states";
 import { errorText, formatEUR, parseDecimalInput } from "@/lib/data/format";
+import { currentNumberLocale, formatDecimalInput } from "@/lib/data/decimal-input";
 import { useTranslation } from "@/lib/i18n";
 import type { CostAnalysisCategory, ManualBooking, Property } from "@/lib/data/types";
 import { pageTitle } from "@/config/brand";
@@ -75,11 +79,18 @@ const ALL_COMPANIES = "__alle";
 // literal (`${year}-01-01`), and Postgres rejects a 1- to 3-digit year outright, which surfaced to
 // the user as a raw 22008 error. Generous on purpose — a booking may legitimately be backdated or
 // planned ahead, this only excludes values that cannot be a year at all.
-const YEAR_MIN = 1900;
-const YEAR_MAX = 2999;
+const SIGNED_MONEY_LIMITS: AmountLimits = { allowNegative: true };
+const YEAR_MIN = SUPPORTED_MIN_YEAR;
+const YEAR_MAX = SUPPORTED_MAX_YEAR;
 
 const SORT_KEYS = ["periodAsc", "periodDesc", "amountDesc", "amountAsc", "category"] as const;
 type SortKey = (typeof SORT_KEYS)[number];
+
+function emptyAmountPlaceholder(): string {
+  return (0).toLocaleString(currentNumberLocale() === "en" ? "en-US" : "de-DE", {
+    minimumFractionDigits: 2,
+  });
+}
 
 function isValidYear(raw: string): boolean {
   const n = Number(raw);
@@ -237,14 +248,12 @@ function ManualBookingsPage() {
           </div>
           <div className="w-[100px] space-y-1.5">
             <Label>{t("manualBookings.field.year")}</Label>
-            <Input
-              type="number"
-              inputMode="numeric"
-              min={YEAR_MIN}
-              max={YEAR_MAX}
+            <AmountInput
+              kind="integer"
+              maxLength={4}
+              hideProblem
               value={yearInput}
-              onChange={(e) => {
-                const raw = e.target.value;
+              onValueChange={(raw) => {
                 setYearInput(raw);
                 // Only a plausible 4-digit year reaches the query; anything else leaves the last
                 // good year in place so the list keeps showing something real.
@@ -484,12 +493,14 @@ function BookingDialog({
   const [categoryId, setCategoryId] = useState("");
   const [propertyId, setPropertyId] = useState<string>(LEER);
   const [month, setMonth] = useState(now.getMonth() + 1);
-  const [year, setYear] = useState(now.getFullYear());
+  const [yearText, setYearText] = useState(String(now.getFullYear()));
+  const year = Number(yearText);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [recurring, setRecurring] = useState(false);
   const [endMonth, setEndMonth] = useState<number | null>(null);
-  const [endYear, setEndYear] = useState<number | null>(null);
+  const [endYearText, setEndYearText] = useState("");
+  const endYear = endYearText === "" ? null : Number(endYearText);
 
   function reset() {
     setCompanyId(defaultCompanyId ?? "");
@@ -497,12 +508,12 @@ function BookingDialog({
     setPropertyId(LEER);
     const n = new Date();
     setMonth(n.getMonth() + 1);
-    setYear(n.getFullYear());
+    setYearText(String(n.getFullYear()));
     setAmount("");
     setNote("");
     setRecurring(false);
     setEndMonth(null);
-    setEndYear(null);
+    setEndYearText("");
   }
 
   const amountNum = parseDecimalInput(amount) ?? 0;
@@ -519,13 +530,14 @@ function BookingDialog({
     !!endYear &&
     monthYearToPeriod(endMonth, endYear) < monthYearToPeriod(month, year);
   const yearInvalid =
-    !isValidYear(String(year)) || (recurring && !!endYear && !isValidYear(String(endYear)));
+    !isValidYear(yearText) || (recurring && endYearText !== "" && !isValidYear(endYearText));
   const invalid =
     !companyId ||
     !categoryId ||
     !amount.trim() ||
     !Number.isFinite(amountNum) ||
     amountNum === 0 ||
+    amountProblem("money", amount, SIGNED_MONEY_LIMITS) !== null ||
     endMonthWithoutYear ||
     endBeforeStart ||
     yearInvalid;
@@ -616,10 +628,12 @@ function BookingDialog({
             </div>
             <div className="space-y-1.5">
               <Label>{t("manualBookings.field.year")}</Label>
-              <Input
-                type="number"
-                value={year}
-                onChange={(e) => setYear(Number(e.target.value) || year)}
+              <AmountInput
+                kind="integer"
+                maxLength={4}
+                hideProblem
+                value={yearText}
+                onValueChange={setYearText}
               />
             </div>
           </div>
@@ -633,11 +647,12 @@ function BookingDialog({
           </div>
           <div className="space-y-1.5">
             <Label>{t("manualBookings.field.amount")}</Label>
-            <Input
+            <AmountInput
+              kind="money"
+              limits={SIGNED_MONEY_LIMITS}
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="0,00"
-              inputMode="decimal"
+              onValueChange={setAmount}
+              placeholder={emptyAmountPlaceholder()}
             />
             {/* The sign rule was enforced but never stated: 0 is rejected, a negative is accepted
                 and silently flips the line in the P&L. */}
@@ -681,16 +696,23 @@ function BookingDialog({
               </div>
               <div className="space-y-1.5">
                 <Label>{t("manualBookings.field.untilYear")}</Label>
-                <Input
-                  type="number"
+                <AmountInput
+                  kind="integer"
+                  maxLength={4}
+                  hideProblem
                   disabled={!endMonth}
-                  value={endYear ?? ""}
-                  onChange={(e) => setEndYear(Number(e.target.value) || null)}
+                  value={endYearText}
+                  onValueChange={setEndYearText}
                 />
               </div>
             </div>
           )}
         </div>
+        {yearInvalid && (
+          <p className="text-xs text-amber-700">
+            {t("manualBookings.yearInvalidInForm", { fromDate: YEAR_MIN, toDate: YEAR_MAX })}
+          </p>
+        )}
         {endBeforeStart && (
           <p className="text-xs text-amber-700">{t("manualBookings.endBeforeStart")}</p>
         )}
@@ -736,14 +758,16 @@ function BookingActions({
   // #6: the period and the recurrence were the two things this dialog could NOT change, which are
   // also the two most likely to be wrong.
   const [month, setMonth] = useState(Number(booking.period.slice(5, 7)));
-  const [year, setYear] = useState(Number(booking.period.slice(0, 4)));
+  const [yearText, setYearText] = useState(booking.period.slice(0, 4));
+  const year = Number(yearText);
   const [recurring, setRecurring] = useState(booking.is_recurring);
   const [endMonth, setEndMonth] = useState<number | null>(
     booking.recurrence_until ? Number(booking.recurrence_until.slice(5, 7)) : null,
   );
-  const [endYear, setEndYear] = useState<number | null>(
-    booking.recurrence_until ? Number(booking.recurrence_until.slice(0, 4)) : null,
+  const [endYearText, setEndYearText] = useState(
+    booking.recurrence_until ? booking.recurrence_until.slice(0, 4) : "",
   );
+  const endYear = endYearText === "" ? null : Number(endYearText);
 
   // #4: reseed every field from the row each time the dialog OPENS.
   //
@@ -756,13 +780,13 @@ function BookingActions({
   function seedFromRow() {
     setCategoryId(booking.category_id);
     setPropertyId(booking.property_id ?? LEER);
-    setAmount(String(booking.amount));
+    setAmount(formatDecimalInput(booking.amount, 2));
     setNote(booking.note ?? "");
     setMonth(Number(booking.period.slice(5, 7)));
-    setYear(Number(booking.period.slice(0, 4)));
+    setYearText(booking.period.slice(0, 4));
     setRecurring(booking.is_recurring);
     setEndMonth(booking.recurrence_until ? Number(booking.recurrence_until.slice(5, 7)) : null);
-    setEndYear(booking.recurrence_until ? Number(booking.recurrence_until.slice(0, 4)) : null);
+    setEndYearText(booking.recurrence_until ? booking.recurrence_until.slice(0, 4) : "");
   }
 
   const amountNum = parseDecimalInput(amount) ?? 0;
@@ -772,12 +796,14 @@ function BookingActions({
     !!endMonth &&
     !!endYear &&
     monthYearToPeriod(endMonth, endYear) < monthYearToPeriod(month, year);
+  const yearFormInvalid =
+    !isValidYear(yearText) || (recurring && endYearText !== "" && !isValidYear(endYearText));
   const invalid =
     !amount.trim() ||
     !Number.isFinite(amountNum) ||
     amountNum === 0 ||
-    !isValidYear(String(year)) ||
-    (recurring && !!endYear && !isValidYear(String(endYear))) ||
+    amountProblem("money", amount, SIGNED_MONEY_LIMITS) !== null ||
+    yearFormInvalid ||
     endMonthWithoutYear ||
     endBeforeStart;
 
@@ -831,13 +857,12 @@ function BookingActions({
               </div>
               <div className="space-y-1.5">
                 <Label>{t("manualBookings.field.year")}</Label>
-                <Input
-                  type="number"
-                  inputMode="numeric"
-                  min={YEAR_MIN}
-                  max={YEAR_MAX}
-                  value={year}
-                  onChange={(e) => setYear(Number(e.target.value))}
+                <AmountInput
+                  kind="integer"
+                  maxLength={4}
+                  hideProblem
+                  value={yearText}
+                  onValueChange={setYearText}
                 />
               </div>
             </div>
@@ -851,11 +876,13 @@ function BookingActions({
             </div>
             <div className="space-y-1.5">
               <Label>{t("manualBookings.field.amount")}</Label>
-              <Input
+              <AmountInput
+                kind="money"
+                limits={SIGNED_MONEY_LIMITS}
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
-                inputMode="decimal"
+                onValueChange={setAmount}
               />
+              <p className="text-xs text-muted-foreground">{t("manualBookings.amountHint")}</p>
             </div>
             <div className="space-y-1.5">
               <Label>{t("manualBookings.field.note")}</Label>
@@ -895,20 +922,24 @@ function BookingActions({
                 </div>
                 <div className="space-y-1.5">
                   <Label>{t("manualBookings.field.untilYear")}</Label>
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min={YEAR_MIN}
-                    max={YEAR_MAX}
+                  <AmountInput
+                    kind="integer"
+                    maxLength={4}
+                    hideProblem
                     disabled={!endMonth}
-                    value={endYear ?? ""}
-                    onChange={(e) => setEndYear(Number(e.target.value) || null)}
+                    value={endYearText}
+                    onValueChange={setEndYearText}
                   />
                 </div>
               </div>
             )}
             {/* Say WHY save is disabled. A greyed-out button with no reason is the same dead end
                 as the silent revert this dialog used to produce. */}
+            {yearFormInvalid && (
+              <p className="text-xs text-amber-700">
+                {t("manualBookings.yearInvalidInForm", { fromDate: YEAR_MIN, toDate: YEAR_MAX })}
+              </p>
+            )}
             {endBeforeStart && (
               <p className="text-xs text-amber-700">{t("manualBookings.endBeforeStart")}</p>
             )}

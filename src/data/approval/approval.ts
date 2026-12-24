@@ -152,6 +152,7 @@ export function useApprovalRules() {
 
 export type ApprovalRuleInput = {
   supplier_id?: string | null;
+  business_line_id?: string | null;
   property_id?: string | null;
   company_id?: string | null;
   min_amount?: number;
@@ -238,103 +239,95 @@ export function useResolveApprovalRule(invoiceId: string | null) {
   });
 }
 
+export interface AttentionItem {
+  bucket: "returned" | "rejected" | "assigned";
+  id: string;
+  supplierId: string | null;
+  issuer: string | null;
+  invoiceNumber: string | null;
+  amountGross: number | null;
+  createdAt: string;
+}
+
+export interface AttentionCounts {
+  returned: number;
+  rejected: number;
+  assigned: number;
+  assignedOnly: number;
+}
+
 /**
- * Invoices whose most recent return of `type` is addressed to this person.
+ * How many documents wait on this person, in three groups: a query addressed to them, a rejection
+ * addressed to them, and a document handed to them that is still in the approval phase.
  *
- * The target is read off the invoice_history row the return action itself wrote. Since migration
- * 20260901160500 the app writes `data.recipient_user_id`, a real account reference; rows written
- * before that carry only `data.returned_to`, a display name, so both are matched. The name half is
- * a legacy path and will go quiet on its own as old rows age out -- do not build anything new on
- * it, and note it is the half that broke silently whenever somebody was renamed.
+ * Who a query or rejection is addressed to is decided in the database from the newest history
+ * entry of that type: `data.recipient_user_id` when it is set, otherwise the legacy
+ * `data.returned_to` name. `assignedOnly` leaves out assigned documents that are also returned
+ * to the person, so a panel does not count one document twice.
  */
-export function useInvoicesReturnedByType(
-  historyType: "query" | "rejection",
-  workflowStatus: WorkflowStatus,
-  queryName: string,
-  myUserId: string | null,
-  myName: string | null,
-) {
+export function useMyAttentionCounts(myUserId: string | null, myName: string | null) {
   const gated = useFeatureGate(PERMISSIONS.documentsRead);
   return useQuery({
-    queryKey: ["belege", queryName, myUserId, myName],
-    // The shell shows this as a badge, so it runs on every screen.
+    queryKey: ["belege", "my-attention-counts", myUserId, myName],
     enabled: gated && (!!myUserId || !!myName),
     staleTime: STALE,
-    queryFn: async (): Promise<Document[]> => {
-      const { data: invoices, error } = await sb
-        .from(TABLE.documents)
-        .select("*")
-        .eq("workflow_status", workflowStatus)
-        .is("deleted_at", null);
-      if (error) throw error;
-      const ids = ((invoices ?? []) as Document[]).map((b) => b.id);
-      if (ids.length === 0) return [];
-
-      const { data: history, error: histError } = await sb
-        .from(TABLE.documentHistory)
-        .select("document_id, data, created_at")
-        .eq("type", historyType)
-        .in("document_id", ids)
-        .order("created_at", { ascending: false });
-      if (histError) throw histError;
-
-      // First occurrence per invoice wins -- history is ordered newest first.
-      type Target = { recipient_user_id?: string; returned_to?: string };
-      const targetProDocument = new Map<string, Target>();
-      for (const row of history ?? []) {
-        if (!targetProDocument.has(row.document_id)) {
-          targetProDocument.set(row.document_id, (row.data as Target | null) ?? {});
-        }
-      }
-
-      return (invoices as Document[]).filter((b) => {
-        const target = targetProDocument.get(b.id);
-        if (!target) return false;
-        if (target.recipient_user_id) return target.recipient_user_id === myUserId;
-        return !!myName && (target.returned_to ?? "").toLowerCase() === myName.toLowerCase();
+    queryFn: async (): Promise<AttentionCounts> => {
+      const { data, error } = await sb.rpc("my_attention_counts", {
+        p_user: myUserId,
+        p_name: myName,
       });
+      if (error) throw error;
+      const row = ((data ?? []) as Record<string, number | null>[])[0] ?? {};
+      return {
+        returned: Number(row.returned_count ?? 0),
+        rejected: Number(row.rejected_count ?? 0),
+        assigned: Number(row.assigned_count ?? 0),
+        assignedOnly: Number(row.assigned_only_count ?? 0),
+      };
     },
   });
 }
 
-// Invoices parked in 'query' with the query addressed to this person -- the in-app "returned
-// to me" notification (no email/push, per the app's recompute-live philosophy).
-export function useInvoicesReturnedToMe(myUserId: string | null, myName: string | null) {
-  return useInvoicesReturnedByType("query", "query", "query_to_me", myUserId, myName);
-}
-
-/**
- * Invoices handed to this person explicitly, and still somewhere in the approval phase.
- *
- * The plainest "this is waiting on you" signal the app has: unlike the rule-resolved chain it is
- * set because a human said so, so it needs no resolution to read back. Matched on
- * `assigned_user_id` (migration 20260901160400); the old `assigned_to` name match is deliberately
- * NOT included, because it is exactly the thing that broke whenever somebody was renamed.
- *
- * Terminal and post-approval statuses are excluded: an assignment that survives onto a paid,
- * rejected or handed-over invoice is a record of who dealt with it, not an open task, and listing
- * those under "waiting on you" would mean the count never drops.
- *
- * `workflow_status` is filtered client-side rather than with `.in()` because the column is
- * nullable and a NULL there means 'received' everywhere else in this codebase (see
- * nextLegalActions, which defaults it) -- a server-side `.in()` drops NULL rows silently, which
- * would hide exactly the freshest assignments.
- */
-export function useInvoicesAssignedToMe(myUserId: string | null) {
+/** The newest documents waiting on this person, at most `limit`. */
+export function useMyAttentionItems(
+  myUserId: string | null,
+  myName: string | null,
+  limit: number,
+  options: { dedupe: boolean; bucket?: AttentionItem["bucket"]; enabled?: boolean } = {
+    dedupe: false,
+  },
+) {
+  const gated = useFeatureGate(PERMISSIONS.documentsRead);
   return useQuery({
-    queryKey: ["belege", "zugewiesen_an_mich", myUserId],
-    enabled: !!myUserId,
+    queryKey: [
+      "belege",
+      "my-attention-items",
+      myUserId,
+      myName,
+      limit,
+      options.dedupe,
+      options.bucket ?? "",
+    ],
+    enabled: gated && (options.enabled ?? true) && (!!myUserId || !!myName),
     staleTime: STALE,
-    queryFn: async (): Promise<Document[]> => {
-      const { data, error } = await sb
-        .from(TABLE.documents)
-        .select("*")
-        .eq("assigned_user_id", myUserId!)
-        .is("deleted_at", null);
+    queryFn: async (): Promise<AttentionItem[]> => {
+      const { data, error } = await sb.rpc("my_attention_items", {
+        p_user: myUserId,
+        p_name: myName,
+        p_limit: limit,
+        p_dedupe: options.dedupe,
+        p_bucket: options.bucket ?? null,
+      });
       if (error) throw error;
-      return ((data ?? []) as Document[]).filter((b) =>
-        APPROVAL_PHASE_STATUSES.includes((b.workflow_status ?? "received") as WorkflowStatus),
-      );
+      return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+        bucket: r.bucket as AttentionItem["bucket"],
+        id: r.id as string,
+        supplierId: (r.supplier_id as string | null) ?? null,
+        issuer: (r.issuer as string | null) ?? null,
+        invoiceNumber: (r.invoice_number as string | null) ?? null,
+        amountGross: r.amount_gross == null ? null : Number(r.amount_gross),
+        createdAt: r.created_at as string,
+      }));
     },
   });
 }

@@ -15,6 +15,7 @@ import {
   discardCommissionDealPracticeRecords,
   findLiveCommissionDealPracticeRecordIds,
 } from "@/features/onboarding-practice/find-live-commission-deal-records";
+import { PracticeAvailabilityGate } from "@/features/onboarding-practice/practice-availability-gate";
 import { seedPracticeData } from "@/features/onboarding-practice/seed-practice-data";
 import { seedCommissionDealPracticeData } from "@/features/onboarding-practice/seed-commission-deal-practice-data";
 
@@ -30,35 +31,37 @@ function CommissionDealPracticePage() {
   if (activeTaskId) return null;
   const stepCount = buildCommissionDealPracticeTask((key) => key).steps.length;
   return (
-    <OnboardingPracticeStart
-      taskId={COMMISSION_DEAL_PRACTICE_TASK_ID}
-      appUserId={appUserId}
-      stepCount={stepCount}
-      title={t("onboarding.commissionDeal.startTitle")}
-      intro={t("onboarding.commissionDeal.startIntro")}
-      hidesData={t("onboarding.practice.startHidesData")}
-      startButtonLabel={t("onboarding.practice.startButton")}
-      resumeButtonLabel={t("onboarding.practice.resumeButton")}
-      resumeIntroLabel={t("onboarding.practice.resumeIntro")}
-      restartButtonLabel={t("onboarding.practice.restartButton")}
-      endModeButtonLabel={t("onboarding.practice.endModeButton")}
-      checkingLabel={t("onboarding.practice.startChecking")}
-      howToLeaveLabel={t("onboarding.practice.startHowToLeave")}
-      staleNoticeLabel={t("onboarding.practice.staleNotice")}
-      seedPracticeData={seedPracticeData}
-      seedTaskRecords={seedCommissionDealPracticeData}
-      findLiveRecordIds={findLiveCommissionDealPracticeRecordIds}
-      discardRecords={discardCommissionDealPracticeRecords}
-      onStartFailed={(reason) =>
-        toast.error(
-          t(
-            reason === "network"
-              ? "onboarding.practice.startFailedNetwork"
-              : "onboarding.practice.startFailed",
-          ),
-        )
-      }
-      onProgressLost={() => toast.info(t("onboarding.commissionDeal.progressLost"))}
-    />
+    <PracticeAvailabilityGate practiceId="commission-deal">
+      <OnboardingPracticeStart
+        taskId={COMMISSION_DEAL_PRACTICE_TASK_ID}
+        appUserId={appUserId}
+        stepCount={stepCount}
+        title={t("onboarding.commissionDeal.startTitle")}
+        intro={t("onboarding.commissionDeal.startIntro")}
+        hidesData={t("onboarding.practice.startHidesData")}
+        startButtonLabel={t("onboarding.practice.startButton")}
+        resumeButtonLabel={t("onboarding.practice.resumeButton")}
+        resumeIntroLabel={t("onboarding.practice.resumeIntro")}
+        restartButtonLabel={t("onboarding.practice.restartButton")}
+        endModeButtonLabel={t("onboarding.practice.endModeButton")}
+        checkingLabel={t("onboarding.practice.startChecking")}
+        howToLeaveLabel={t("onboarding.practice.startHowToLeave")}
+        staleNoticeLabel={t("onboarding.practice.staleNotice")}
+        seedPracticeData={seedPracticeData}
+        seedTaskRecords={seedCommissionDealPracticeData}
+        findLiveRecordIds={findLiveCommissionDealPracticeRecordIds}
+        discardRecords={discardCommissionDealPracticeRecords}
+        onStartFailed={(reason) =>
+          toast.error(
+            t(
+              reason === "network"
+                ? "onboarding.practice.startFailedNetwork"
+                : "onboarding.practice.startFailed",
+            ),
+          )
+        }
+        onProgressLost={() => toast.info(t("onboarding.commissionDeal.progressLost"))}
+      />
+    </PracticeAvailabilityGate>
   );
 }

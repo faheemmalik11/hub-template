@@ -16,6 +16,8 @@ import { createHash } from "node:crypto";
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { moneyAmountSchema } from "./amount-schemas";
+import { isoDateSchema } from "./date-schemas";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { classifyTransactionType } from "@/lib/bank-import/classify";
@@ -166,9 +168,9 @@ export const createManualBankAccount = createServerFn({ method: "POST" })
 // ---------------------------------------------------------------------------
 
 const NormalizedRowSchema = z.object({
-  booking_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  value_date: z.string().nullable(),
-  amount: z.number().finite(),
+  booking_date: isoDateSchema,
+  value_date: z.preprocess((raw) => (raw === "" ? null : raw), isoDateSchema.nullable()),
+  amount: moneyAmountSchema,
   currency: z.string().nullable(),
   counterparty_holder: z.string().nullable(),
   counterparty_iban: z.string().nullable(),

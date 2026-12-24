@@ -62,5 +62,32 @@ Deno.test("a body that is not a json object reads as empty", async () => {
   assertEquals(await readJsonObject(post("[1]")), {});
   assertEquals(await readJsonObject(post("null")), {});
   assertEquals(await readJsonObject(post("nope")), {});
-  assertEquals(await readJsonObject(post(`{"a":"${"x".repeat(25000)}"}`)), {});
+  const tooLarge = await readJsonObject(post(`{"a":"${"x".repeat(25000)}"}`)).catch((e) => e);
+  assertEquals(tooLarge.status, 413);
+  assertEquals(tooLarge.message, "The request is too large.");
+  const big = `{"a":"${"x".repeat(25000)}"}`;
+  assertEquals((await readJsonObject(post(big), 64_000)).a, "x".repeat(25000));
+  const stillTooLarge = await readJsonObject(post(`{"a":"${"x".repeat(70000)}"}`), 64_000)
+    .catch((e) => e);
+  assertEquals(stillTooLarge.status, 413);
+});
+
+Deno.test("payment amounts: only finite positive numbers up to the cap pass", () => {
+  const cap = 10_000_000;
+  assertEquals(asAmount(Number.NaN, cap), null);
+  assertEquals(asAmount(Infinity, cap), null);
+  assertEquals(asAmount(-Infinity, cap), null);
+  assertEquals(asAmount("5", cap), null);
+  assertEquals(asAmount(0, cap), null);
+  assertEquals(asAmount(-5, cap), null);
+  assertEquals(asAmount(0.001, cap), 0.001);
+  assertEquals(asAmount(cap, cap), cap);
+  assertEquals(asAmount(10_000_000.01, cap), null);
+});
+
+Deno.test("payment amounts: rounding to whole cents catches sub-cent values", () => {
+  const roundedToCents = (amount: number) => Math.round(amount * 100) / 100;
+  assertEquals(roundedToCents(0.001) < 0.01, true);
+  assertEquals(roundedToCents(0.004) < 0.01, true);
+  assertEquals(roundedToCents(0.005) < 0.01, false);
 });

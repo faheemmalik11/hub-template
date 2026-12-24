@@ -196,7 +196,7 @@ export const VALIDATION_MODIFIER = new Set(["kleinbetrag", "is_small_amount"]);
  * nobody has thought of yet, and a new gate will surface rather than be silently swallowed, which
  * is the failure mode that matters here.
  */
-function detailFailed(entry: ValidationDetailEntry | undefined): boolean {
+export function detailFailed(entry: ValidationDetailEntry | undefined): boolean {
   const s = (entry?.status ?? "").trim().toLowerCase();
   if (!s) return false;
   return s !== "ok" && s !== "not_applicable" && s !== "skipped";
@@ -621,3 +621,14 @@ export function withoutChecks(
   const card = checkCard(doc);
   return card.reasons.length === 0 && card.passed.length === 0;
 }
+
+export const GATE_DETAIL_FIELD: Record<(typeof VALIDATION_GATES)[number], string> = {
+  brutto_vorhanden: "gross_present",
+  steller_vorhanden: "issuer_present",
+  datum_vorhanden: "date_present",
+  rechnungsnr_vorhanden: "invoice_number_present",
+  summe_ok: "sum_matches",
+  ust_satz_ok: "vat_rate_valid",
+  iban_ok: "iban_checksum_valid",
+  datum_plausibel: "date_not_future",
+};

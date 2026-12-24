@@ -53,10 +53,10 @@ function ReportsPage() {
       search: (prev: Record<string, unknown>) => {
         const next: Record<string, unknown> = { ...prev, ...patch };
         // "alle" is NOT dropped: since the default period became the last 30 days, an absent
-        // zeitraum means 30 days, so dropping an explicit "all time" would silently narrow the
+        // period means 30 days, so dropping an explicit "all time" would silently narrow the
         // view the user just widened. Only genuinely empty values go.
         for (const [k, v] of Object.entries(next)) {
-          if (v === "" || v === undefined || (v === "alle" && k !== "zeitraum")) delete next[k];
+          if (v === "" || v === undefined || (v === "alle" && k !== "period")) delete next[k];
         }
         return next;
       },

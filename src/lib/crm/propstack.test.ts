@@ -102,6 +102,35 @@ describe("property", () => {
     );
   });
 
+  test("a value that does not fit its database column maps to null instead of failing the sync", () => {
+    const property = toSyncedProperty({
+      ...soldHouse,
+      price: { label: "Kaufpreis", value: 1e12 },
+      sold_price: { label: "Realisierter Preis", value: "-5" },
+      living_space: { label: "Wohnfläche", value: 99999999.99 },
+      plot_area: { label: "Grundstück", value: 1e10 },
+      number_of_rooms: { label: "Zimmer", value: "10000" },
+    });
+    assert.equal(property.asking_price, null);
+    assert.equal(property.sold_price, -5);
+    assert.equal(property.living_space, 99999999.99);
+    assert.equal(property.plot_area, null);
+    assert.equal(property.room_count, null);
+  });
+
+  test("a value that only overflows its column after rounding also maps to null", () => {
+    const property = toSyncedProperty({
+      ...soldHouse,
+      number_of_rooms: { label: "Zimmer", value: 9999.96 },
+    });
+    assert.equal(property.room_count, null);
+    const fits = toSyncedProperty({
+      ...soldHouse,
+      number_of_rooms: { label: "Zimmer", value: 9999.94 },
+    });
+    assert.equal(fits.room_count, 9999.94);
+  });
+
   test("keeps the whole record, including fields nobody mapped", () => {
     const record = {
       ...soldHouse,

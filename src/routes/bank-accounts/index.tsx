@@ -563,6 +563,16 @@ function AccountsTab({
       totalProConnection.set(a.connection_id, (totalProConnection.get(a.connection_id) ?? 0) + 1);
     }
 
+    const companiesPerConnection = new Map<string, string[]>();
+    for (const [id, rows] of byConnection) {
+      const codes = new Set<string>();
+      for (const a of rows) {
+        const code = a.company_id ? companyById.get(a.company_id)?.code : undefined;
+        if (code) codes.add(code);
+      }
+      companiesPerConnection.set(id, [...codes].sort());
+    }
+
     const out: { group: AccountGroup; accounts: BankAccount[] }[] = connections
       .map((c) => ({
         group: {
@@ -573,10 +583,11 @@ function AccountsTab({
           sandbox: c.is_sandbox,
           createdAt: c.created_at ?? null,
           lastSyncAt: c.last_sync_at ?? null,
-          disconnectedAt: c.disconnected_at ?? null,
-          connectedFromDate: c.connected_by_user?.name ?? c.connected_by_email ?? null,
+          disconnectedAt: c.deleted_at ?? null,
+          connectedBy: c.connected_by_user?.name ?? c.connected_by_email ?? null,
           count: byConnection.get(c.id)?.length ?? 0,
           countTotal: totalProConnection.get(c.id) ?? 0,
+          companies: companiesPerConnection.get(c.id) ?? [],
         } satisfies AccountGroup,
         accounts: byConnection.get(c.id) ?? [],
       }))
@@ -591,10 +602,11 @@ function AccountsTab({
         sandbox: false,
         createdAt: null,
         lastSyncAt: null,
-        connectedFromDate: null,
+        connectedBy: null,
         disconnectedAt: null,
         count: rows.length,
         countTotal: total,
+        companies: [],
       } satisfies AccountGroup,
       accounts: rows,
     });
@@ -608,7 +620,7 @@ function AccountsTab({
       out.push(attachment(GROUP_UNKNOWN, t("bankAccounts.group.other"), unknown, unknownTotal));
     }
     return out;
-  }, [grouped, connections, accounts, allAccounts, t]);
+  }, [grouped, connections, accounts, allAccounts, companyById, t]);
 
   // An empty group is only worth a row in the ACTIVE, unfiltered view, where it means "this
   // connection delivers nothing", which is what the old connections screen hid. Under a filter, or

@@ -9,7 +9,6 @@ export {
   useCreateRole,
   useDeleteEmployee,
   useEmployees,
-  useInvoicesRejectedToMe,
   useLastDispatchRun,
   useMarkNotificationsSeen,
   useNotificationChannels,
@@ -38,7 +37,8 @@ export {
   useSlackDirectory,
   useTeamLoginStatus,
   useTransactionUploads,
-  useTrash,
+  useTrashPage,
+  fetchTrashKeys,
   useTrashTables,
   useUpdateEmployeeProfile,
   useUpdateEmployeeRole,
@@ -46,6 +46,9 @@ export {
   hasDeleteBlockers,
 } from "./team";
 export type {
+  TrashKey,
+  TrashPageQuery,
+  TrashSort,
   AssignableRole,
   BankMatchingCounts,
   CommissionDealAssignee,

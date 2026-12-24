@@ -15,6 +15,7 @@ import type {
   RuleSuggestion,
 } from "@/lib/data/types";
 import type { AssignmentRuleInput } from "@/data/rules";
+import { planCategoryImport, type ExistingCategoryAccount } from "./chart-of-accounts-plan";
 
 // ---- Category taxonomy, account mapping & rule suggestions (migration 0030) ----
 
@@ -180,21 +181,21 @@ export function useReorderCostAnalysisCategories() {
   });
 }
 
-// Category-to-account mapping for one company. Not year-scoped -- the real table tracks one
-// ongoing mapping per company+category+direction, enforced by its own unique index, not a
-// snapshot per fiscal year the way DATEV's own chart of accounts is.
-export function useCostAnalysisAccountMapping(companyId: string | null) {
+// The ongoing mapping (no fiscal year) is one account per category; a fiscal year, when given, picks that year's chart.
+export function useCostAnalysisAccountMapping(companyId: string | null, fiscalYear?: number) {
   return useQuery({
-    queryKey: ["category_account_mapping", companyId],
+    queryKey: ["category_account_mapping", companyId, fiscalYear ?? "ongoing"],
     staleTime: STALE,
     enabled: !!companyId,
     queryFn: async (): Promise<CostAnalysisAccountMapping[]> => {
-      const { data, error } = await sb
+      const base = sb
         .from(TABLE.categoryAccountMapping)
         .select("*")
         .eq("company_id", companyId)
-        .eq("is_active", true)
-        .order("account_number", { ascending: true });
+        .eq("is_active", true);
+      const { data, error } = await (
+        fiscalYear === undefined ? base.is("fiscal_year", null) : base.eq("fiscal_year", fiscalYear)
+      ).order("account_number", { ascending: true });
       if (error) throw error;
       return (data ?? []) as CostAnalysisAccountMapping[];
     },
@@ -218,21 +219,45 @@ export function useImportCostAnalysisAccountMapping() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (args: { companyId: string; rows: CostAnalysisAccountMappingRow[] }) => {
-      const { error } = await sb.from(TABLE.categoryAccountMapping).upsert(
-        args.rows.map((r) => ({
-          category_id: r.category_id,
-          company_id: args.companyId,
-          account_number: r.account_number,
-          account_name: r.account_name ?? null,
-          direction: r.direction,
-          note: r.note ?? null,
-          confirmed_at: null,
-          confirmed_by: null,
-          updated_at: new Date().toISOString(),
-        })),
-        { onConflict: "company_id,category_id,direction" },
+      const existing = await fetchAllRows<ExistingCategoryAccount>((from, to, withCount) =>
+        sb
+          .from(TABLE.categoryAccountMapping)
+          .select("id, category_id, direction", withCount ? { count: "exact" } : undefined)
+          .eq("company_id", args.companyId)
+          .is("fiscal_year", null)
+          .eq("is_active", true)
+          .order("id", { ascending: true })
+          .range(from, to),
       );
-      if (error) throw error;
+      const plan = planCategoryImport(existing, args.rows);
+      const stamp = new Date().toISOString();
+      if (plan.inserts.length > 0) {
+        const { error } = await sb.from(TABLE.categoryAccountMapping).insert(
+          plan.inserts.map((r) => ({
+            category_id: r.category_id,
+            company_id: args.companyId,
+            account_number: r.account_number,
+            account_name: r.account_name ?? null,
+            direction: r.direction,
+            note: r.note ?? null,
+          })),
+        );
+        if (error) throw error;
+      }
+      for (const { id, row } of plan.updates) {
+        const { error } = await sb
+          .from(TABLE.categoryAccountMapping)
+          .update({
+            account_number: row.account_number,
+            account_name: row.account_name ?? null,
+            note: row.note ?? null,
+            confirmed_at: null,
+            confirmed_by: null,
+            updated_at: stamp,
+          })
+          .eq("id", id);
+        if (error) throw error;
+      }
     },
     onSuccess: () => invalidateCategoryState(qc),
   });

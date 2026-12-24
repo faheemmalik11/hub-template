@@ -257,6 +257,7 @@ function RulesTab({
         target: "cost_category" as const,
         category_id: previewDraft.categoryId || null,
         supplier_id: previewDraft.scope.supplier ?? null,
+        business_line_id: previewDraft.scope.businessLine ?? null,
         property_id: previewDraft.scope.property ?? null,
         company_id: previewDraft.scope.company ?? null,
         reference_pattern: previewDraft.referencePattern,

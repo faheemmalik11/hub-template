@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
+import { MultiCombobox, type MultiComboboxOption } from "@/components/ui/multi-combobox";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -25,7 +26,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
-import { useExtractChartOfAccounts, useImportCostAnalysisAccountMapping } from "@/data";
+import {
+  ChartImportYearError,
+  useExtractChartOfAccounts,
+  useImportChartOfAccountsByYear,
+  useImportCostAnalysisAccountMapping,
+} from "@/data";
 import type { CostAnalysisAccountMappingRow } from "@/data";
 import { useTranslation } from "@/lib/i18n";
 import type { CostAnalysisCategory, Company } from "@/lib/data/types";
@@ -73,10 +79,12 @@ export function AiImportChartOfAccountsDialog({
   companies,
   categories,
   defaultCompanyId,
+  fiscalYearChoices,
 }: {
   companies: Company[];
   categories: CostAnalysisCategory[];
   defaultCompanyId?: string | null;
+  fiscalYearChoices?: { options: MultiComboboxOption[]; defaultYear: number };
 }) {
   const { t } = useTranslation();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -87,10 +95,12 @@ export function AiImportChartOfAccountsDialog({
   const [filename, setFilename] = useState<string | null>(null);
   const [rows, setRows] = useState<PreviewRow[]>([]);
   const [companyId, setCompanyId] = useState<string | null>(defaultCompanyId ?? null);
+  const [years, setYears] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
 
   const extract = useExtractChartOfAccounts();
   const importMutation = useImportCostAnalysisAccountMapping();
+  const importByYear = useImportChartOfAccountsByYear();
 
   function reset() {
     setPhase("drop");
@@ -172,7 +182,7 @@ export function AiImportChartOfAccountsDialog({
 
   const categoryById = new Map(categories.map((c) => [c.id, c]));
   const recognized = rows.filter((r) => r.categoryId);
-  const canUpload = !!companyId;
+  const canUpload = !!companyId && (!fiscalYearChoices || years.length > 0);
 
   async function save() {
     if (!companyId) return;
@@ -185,12 +195,27 @@ export function AiImportChartOfAccountsDialog({
 
     setSaving(true);
     try {
-      await importMutation.mutateAsync({ companyId, rows: payload });
+      if (fiscalYearChoices) {
+        await importByYear.mutateAsync({
+          companyId,
+          fiscalYears: years.map(Number).sort((a, b) => a - b),
+          rows: payload,
+        });
+      } else {
+        await importMutation.mutateAsync({ companyId, rows: payload });
+      }
       toast.success(t("chartOfAccounts.aiImport.toast.imported", { count: payload.length }));
       setOpen(false);
       reset();
     } catch (e) {
-      toast.error(t("chartOfAccounts.aiImport.toast.importFailed", { error: errorText(e) }));
+      toast.error(
+        e instanceof ChartImportYearError
+          ? t("chartOfAccounts.aiImport.yearFailed", {
+              year: e.fiscalYear,
+              error: errorText(e.reason),
+            })
+          : t("chartOfAccounts.aiImport.toast.importFailed", { error: errorText(e) }),
+      );
     } finally {
       setSaving(false);
     }
@@ -204,6 +229,7 @@ export function AiImportChartOfAccountsDialog({
         if (o) {
           // Re-seeds on every open: the dialog doesn't remount, so a stale value would otherwise carry over.
           setCompanyId(defaultCompanyId ?? null);
+          setYears(fiscalYearChoices ? [String(fiscalYearChoices.defaultYear)] : []);
         } else {
           reset();
         }
@@ -233,6 +259,18 @@ export function AiImportChartOfAccountsDialog({
           />
         </div>
 
+        {fiscalYearChoices && (
+          <div className="space-y-1.5">
+            <Label>{t("chartOfAccounts.aiImport.years")}</Label>
+            <MultiCombobox
+              values={years}
+              onValuesChange={setYears}
+              options={fiscalYearChoices.options}
+              placeholder={t("chartOfAccounts.aiImport.yearsPlaceholder")}
+            />
+          </div>
+        )}
+
         {phase === "drop" && (
           <div
             onDragOver={(e) => {
@@ -261,7 +299,11 @@ export function AiImportChartOfAccountsDialog({
             <div>
               <p className="text-sm font-medium text-foreground">
                 {!canUpload
-                  ? t("chartOfAccounts.aiImport.selectionMissing")
+                  ? t(
+                      companyId
+                        ? "chartOfAccounts.aiImport.yearsMissing"
+                        : "chartOfAccounts.aiImport.selectionMissing",
+                    )
                   : dragOver
                     ? t("chartOfAccounts.aiImport.dropRelease")
                     : t("chartOfAccounts.aiImport.dropHint")}

@@ -38,18 +38,18 @@ import { PERMISSIONS } from "@/config/permissions";
 import { Trans, useTranslation } from "@/lib/i18n";
 import type { InvoiceKindLabel, InvoiceSettings } from "@/lib/data/types";
 import { pageTitle } from "@/config/brand";
-import { errorText, formatDateTime, parseDecimalInput } from "@/lib/data/format";
+import { errorText, formatDateTime } from "@/lib/data/format";
+import {
+  amountProblem,
+  parseAmountText,
+  PAYOUT_AMOUNT_LIMITS,
+  type AmountKind,
+  type AmountLimits,
+} from "@/lib/data/amount-problem";
+import { AmountInput } from "@/components/ui/amount-input";
+import { formatDecimalInput } from "@/lib/data/decimal-input";
 
-function sanitizeAmountInput(raw: string): string {
-  const digitsAndSeparators = raw.replace(/[^0-9.,]/g, "");
-  const separatorIndex = digitsAndSeparators.search(/[.,]/);
-  if (separatorIndex === -1) return digitsAndSeparators;
-  return (
-    digitsAndSeparators.slice(0, separatorIndex + 1) +
-    digitsAndSeparators.slice(separatorIndex + 1).replace(/[.,]/g, "")
-  );
-}
-
+const DAYS_LIMITS: AmountLimits = { min: 0, max: 365 };
 const KIND_SHAPE = /^[a-z][a-z0-9_]*$/;
 const COUNTRY_CODE_SHAPE = /^[A-Z]{2}$/;
 const TIMEZONE_OPTIONS = Intl.supportedValuesOf("timeZone").map((zone) => ({
@@ -165,7 +165,9 @@ function SettingsForm({
   const updateSettings = useUpdateInvoiceSettings();
   const saveKindLabels = useSaveInvoiceKindLabels();
 
-  const [defaultVatRate, setDefaultVatRate] = useState(String(settings.default_vat_rate));
+  const [defaultVatRate, setDefaultVatRate] = useState(
+    formatDecimalInput(settings.default_vat_rate, 2),
+  );
   const [countryCode, setCountryCode] = useState(settings.country_code);
   const [invoiceFallbackLabel, setInvoiceFallbackLabel] = useState(settings.invoice_fallback_label);
   const [invoiceUnitName, setInvoiceUnitName] = useState(settings.invoice_unit_name);
@@ -199,7 +201,7 @@ function SettingsForm({
     lastChangedByNameQ.data ?? settings.updated_by ?? t("invoiceSettings.unknown");
 
   function resetToSaved() {
-    setDefaultVatRate(String(settings.default_vat_rate));
+    setDefaultVatRate(formatDecimalInput(settings.default_vat_rate, 2));
     setCountryCode(settings.country_code);
     setInvoiceFallbackLabel(settings.invoice_fallback_label);
     setInvoiceUnitName(settings.invoice_unit_name);
@@ -220,36 +222,23 @@ function SettingsForm({
 
   useEffect(resetToSaved, [settings, kindLabels]);
 
-  const parsedVatRate = parseDecimalInput(defaultVatRate);
-  const vatRateInvalid =
-    parsedVatRate === null ||
-    Number.isNaN(parsedVatRate) ||
-    parsedVatRate < 0 ||
-    parsedVatRate > 100;
-  const countryCodeInvalid = !COUNTRY_CODE_SHAPE.test(countryCode);
-  const parsedPaymentTermDays = parseDecimalInput(paymentTermDays);
-  const paymentTermDaysInvalid =
-    parsedPaymentTermDays === null ||
-    Number.isNaN(parsedPaymentTermDays) ||
-    !Number.isInteger(parsedPaymentTermDays) ||
-    parsedPaymentTermDays < 0 ||
-    parsedPaymentTermDays > 365;
+  const parsedVatRate = parseAmountText("percent", defaultVatRate);
+  const parsedPaymentTermDays = parseAmountText("integer", paymentTermDays);
   const parsedBuyerPaymentTermDays =
-    buyerPaymentTermDays.trim() === "" ? null : parseDecimalInput(buyerPaymentTermDays);
+    buyerPaymentTermDays.trim() === "" ? null : parseAmountText("integer", buyerPaymentTermDays);
+  const parsedPaymentDueDateReminderDays = parseAmountText("integer", paymentDueDateReminderDays);
+  const vatRateInvalid =
+    defaultVatRate.trim() === "" || amountProblem("percent", defaultVatRate) !== null;
+  const countryCodeInvalid = !COUNTRY_CODE_SHAPE.test(countryCode);
+  const paymentTermDaysInvalid =
+    paymentTermDays.trim() === "" ||
+    amountProblem("integer", paymentTermDays, DAYS_LIMITS) !== null;
   const buyerPaymentTermDaysInvalid =
     buyerPaymentTermDays.trim() !== "" &&
-    (parsedBuyerPaymentTermDays === null ||
-      Number.isNaN(parsedBuyerPaymentTermDays) ||
-      !Number.isInteger(parsedBuyerPaymentTermDays) ||
-      parsedBuyerPaymentTermDays < 0 ||
-      parsedBuyerPaymentTermDays > 365);
-  const parsedPaymentDueDateReminderDays = parseDecimalInput(paymentDueDateReminderDays);
+    amountProblem("integer", buyerPaymentTermDays, DAYS_LIMITS) !== null;
   const paymentDueDateReminderDaysInvalid =
-    parsedPaymentDueDateReminderDays === null ||
-    Number.isNaN(parsedPaymentDueDateReminderDays) ||
-    !Number.isInteger(parsedPaymentDueDateReminderDays) ||
-    parsedPaymentDueDateReminderDays < 0 ||
-    parsedPaymentDueDateReminderDays > 365;
+    paymentDueDateReminderDays.trim() === "" ||
+    amountProblem("integer", paymentDueDateReminderDays, DAYS_LIMITS) !== null;
   const textInvalid =
     invoiceFallbackLabel.trim() === "" ||
     invoiceUnitName.trim() === "" ||
@@ -366,7 +355,8 @@ function SettingsForm({
           <Field
             label={t("invoiceSettings.field.defaultVatRate")}
             value={defaultVatRate}
-            onChange={(value) => setDefaultVatRate(sanitizeAmountInput(value))}
+            kind="percent"
+            onChange={setDefaultVatRate}
             disabled={editingDisabled}
             invalid={vatRateInvalid}
             errorText={t("invoiceSettings.defaultVatRateInvalid")}
@@ -449,7 +439,9 @@ function SettingsForm({
           <Field
             label={t("invoiceSettings.field.paymentTermDays")}
             value={paymentTermDays}
-            onChange={(value) => setPaymentTermDays(sanitizeAmountInput(value))}
+            kind="integer"
+            limits={DAYS_LIMITS}
+            onChange={setPaymentTermDays}
             disabled={editingDisabled}
             invalid={paymentTermDaysInvalid}
             errorText={t("invoiceSettings.paymentTermDaysInvalid")}
@@ -458,7 +450,9 @@ function SettingsForm({
             <Field
               label={t("invoiceSettings.field.buyerPaymentTermDays")}
               value={buyerPaymentTermDays}
-              onChange={(value) => setBuyerPaymentTermDays(sanitizeAmountInput(value))}
+              kind="integer"
+              limits={DAYS_LIMITS}
+              onChange={setBuyerPaymentTermDays}
               disabled={editingDisabled}
               invalid={buyerPaymentTermDaysInvalid}
               errorText={t("invoiceSettings.buyerPaymentTermDaysInvalid")}
@@ -544,7 +538,9 @@ function SettingsForm({
             <Field
               label={t("invoiceSettings.field.paymentDueDateReminderDays")}
               value={paymentDueDateReminderDays}
-              onChange={(value) => setPaymentDueDateReminderDays(sanitizeAmountInput(value))}
+              kind="integer"
+              limits={DAYS_LIMITS}
+              onChange={setPaymentDueDateReminderDays}
               disabled={editingDisabled}
               invalid={paymentDueDateReminderDaysInvalid}
               errorText={t("invoiceSettings.paymentDueDateReminderDaysInvalid")}
@@ -694,23 +690,21 @@ function DonationThresholdRow() {
   const settings = settingsQuery.data;
   const seedKey = settings ? `${settings.threshold_amount}:${settings.donation_amount}` : null;
   if (settings && seedKey !== seededFor) {
-    setThresholdAmount(String(settings.threshold_amount));
-    setDonationAmount(String(settings.donation_amount));
+    setThresholdAmount(formatDecimalInput(settings.threshold_amount, 2));
+    setDonationAmount(formatDecimalInput(settings.donation_amount, 2));
     setSeededFor(seedKey);
   }
 
   if (!settings) return null;
 
-  const parsedThresholdAmount = parseDecimalInput(thresholdAmount);
+  const parsedThresholdAmount = parseAmountText("money", thresholdAmount);
   const thresholdAmountInvalid =
-    parsedThresholdAmount === null ||
-    Number.isNaN(parsedThresholdAmount) ||
-    parsedThresholdAmount <= 0;
-  const parsedDonationAmount = parseDecimalInput(donationAmount);
+    thresholdAmount.trim() === "" ||
+    amountProblem("money", thresholdAmount, PAYOUT_AMOUNT_LIMITS) !== null;
+  const parsedDonationAmount = parseAmountText("money", donationAmount);
   const donationAmountInvalid =
-    parsedDonationAmount === null ||
-    Number.isNaN(parsedDonationAmount) ||
-    parsedDonationAmount <= 0;
+    donationAmount.trim() === "" ||
+    amountProblem("money", donationAmount, PAYOUT_AMOUNT_LIMITS) !== null;
   const invalid = thresholdAmountInvalid || donationAmountInvalid;
   const dirty =
     parsedThresholdAmount !== settings.threshold_amount ||
@@ -718,8 +712,8 @@ function DonationThresholdRow() {
   const disabled = saveSettings.isPending;
 
   function discard() {
-    setThresholdAmount(String(settings!.threshold_amount));
-    setDonationAmount(String(settings!.donation_amount));
+    setThresholdAmount(formatDecimalInput(settings!.threshold_amount, 2));
+    setDonationAmount(formatDecimalInput(settings!.donation_amount, 2));
   }
 
   function save() {
@@ -742,7 +736,9 @@ function DonationThresholdRow() {
       <Field
         label={t("invoiceSettings.field.donationThresholdAmount")}
         value={thresholdAmount}
-        onChange={(value) => setThresholdAmount(sanitizeAmountInput(value))}
+        kind="money"
+        limits={PAYOUT_AMOUNT_LIMITS}
+        onChange={setThresholdAmount}
         disabled={disabled}
         invalid={thresholdAmountInvalid}
         errorText={t("invoiceSettings.donationThresholdAmountInvalid")}
@@ -750,7 +746,9 @@ function DonationThresholdRow() {
       <Field
         label={t("invoiceSettings.field.donationAmount")}
         value={donationAmount}
-        onChange={(value) => setDonationAmount(sanitizeAmountInput(value))}
+        kind="money"
+        limits={PAYOUT_AMOUNT_LIMITS}
+        onChange={setDonationAmount}
         disabled={disabled}
         invalid={donationAmountInvalid}
         errorText={t("invoiceSettings.donationAmountInvalid")}
@@ -775,6 +773,8 @@ function Field({
   invalid,
   errorText,
   maxLength,
+  kind,
+  limits,
 }: {
   label: string;
   value: string;
@@ -783,17 +783,32 @@ function Field({
   invalid: boolean;
   errorText: string;
   maxLength?: number;
+  kind?: AmountKind;
+  limits?: AmountLimits;
 }) {
   return (
     <div className="space-y-1">
       <Label className="text-xs text-muted-foreground">{label}</Label>
-      <Input
-        value={value}
-        disabled={disabled}
-        maxLength={maxLength}
-        aria-invalid={invalid}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      {kind ? (
+        <AmountInput
+          kind={kind}
+          limits={limits}
+          hideProblem
+          value={value}
+          disabled={disabled}
+          maxLength={maxLength}
+          aria-invalid={invalid}
+          onValueChange={onChange}
+        />
+      ) : (
+        <Input
+          value={value}
+          disabled={disabled}
+          maxLength={maxLength}
+          aria-invalid={invalid}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
       {invalid && <p className="text-xs text-amber-700">{errorText}</p>}
     </div>
   );

@@ -6,17 +6,21 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
+import { OPTIONAL_PROPERTY_COLUMNS } from "@/config/property-columns";
 import { TABLE } from "@/config/tables";
 import { STALE, actorEmail, sb } from "@/data/client";
 import { queryKeys } from "@/data/keys";
 import { requiredReason } from "@/data/shared";
+import { propertySelectColumns } from "@/lib/data/property-review";
 import type { Company, Property, PropertyCompany } from "@/lib/data/types";
 
 // `objekte` (Migration 0004) is newer than the generated Database type, so it isn't known to the
 // typed client — reads go through the untyped `sb` cast, like the writes.
-const PROPERTY_COLUMNS =
+const PROPERTY_COLUMNS = propertySelectColumns(
   "id, code, name, address, vat_status, filing_binding, source, " +
-  "external_id, created_at, updated_at, deleted_at, deleted_by, delete_reason, is_demo";
+    "external_id, created_at, updated_at, deleted_at, deleted_by, delete_reason, is_demo",
+  OPTIONAL_PROPERTY_COLUMNS,
+);
 
 export interface PropertyChoice {
   id: string;

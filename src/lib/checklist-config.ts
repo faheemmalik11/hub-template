@@ -1,4 +1,3 @@
-import type { BankConnection, DatevRoute, Company, Property } from "@/lib/data/types";
 import type { SourceView } from "@/lib/data/channel-sources";
 import { PERMISSIONS, type PermissionKey } from "@/config/permissions";
 
@@ -9,6 +8,16 @@ export interface ChecklistStepResult {
   state: SetupStepState;
   problemCount: number;
   problemKinds: string[];
+}
+
+export interface SetupProgress {
+  bankLiveCount: number;
+  bankBrokenCount: number;
+  bankHasWorkingConnection: boolean;
+  companyCount: number;
+  propertyCount: number;
+  handoverCoveredCompanyCount: number;
+  filingMissingCompanyCount: number;
 }
 
 export interface ChecklistStepLink {
@@ -22,11 +31,7 @@ export interface ChecklistData {
   // store the pipeline reads. It used to be a mail_settings row, the Hub's own copy.
   mail: SourceView | undefined;
   drive: SourceView | undefined;
-  bankConnections: BankConnection[];
-  companies: Company[];
-  properties: Property[];
-  datevRoutes: DatevRoute[];
-  now: number;
+  progress: SetupProgress | undefined;
   errors: Record<SetupStepKey, boolean>;
   can: (permission: PermissionKey) => boolean;
 }
@@ -39,7 +44,15 @@ export interface ChecklistStepConfig {
   link: (state: SetupStepState, problemKinds: string[]) => ChecklistStepLink;
 }
 
-const STALE_LIMIT_MS = 26 * 60 * 60 * 1000;
+const NO_PROGRESS: SetupProgress = {
+  bankLiveCount: 0,
+  bankBrokenCount: 0,
+  bankHasWorkingConnection: false,
+  companyCount: 0,
+  propertyCount: 0,
+  handoverCoveredCompanyCount: 0,
+  filingMissingCompanyCount: 0,
+};
 
 const MAILBOX_FOCUS: Record<string, { hash: string; focus: string }> = {
   "mail-address": { hash: "mail", focus: "mailbox_address" },
@@ -80,21 +93,11 @@ export const CHECKLIST_STEPS: ChecklistStepConfig[] = [
     key: "bank",
     visible: (d) => d.can(PERMISSIONS.pageBankConnections) && !d.errors.bank,
     evaluate: (d) => {
-      const staleBefore = d.now - STALE_LIMIT_MS;
-      const live = d.bankConnections.filter((c) => !c.disconnected_at);
-      const broken = live.filter(
-        (c) =>
-          c.status === "error" ||
-          c.status === "expired" ||
-          (c.status === "active" &&
-            c.last_sync_at !== null &&
-            Date.parse(c.last_sync_at) < staleBefore),
-      );
-      const hasActive = live.some((c) => c.status === "active" && !broken.includes(c));
+      const p = d.progress ?? NO_PROGRESS;
       return {
-        state: broken.length > 0 ? "problem" : hasActive ? "done" : "open",
-        problemCount: broken.length,
-        problemKinds: broken.length > 0 ? ["connection"] : [],
+        state: p.bankBrokenCount > 0 ? "problem" : p.bankHasWorkingConnection ? "done" : "open",
+        problemCount: p.bankBrokenCount,
+        problemKinds: p.bankBrokenCount > 0 ? ["connection"] : [],
       };
     },
     link: () => ({ to: "/bank-accounts", search: { focus: "connections" } }),
@@ -103,7 +106,7 @@ export const CHECKLIST_STEPS: ChecklistStepConfig[] = [
     key: "companies",
     visible: (d) => !d.errors.companies,
     evaluate: (d) => ({
-      state: d.companies.length === 0 ? "open" : "done",
+      state: (d.progress ?? NO_PROGRESS).companyCount === 0 ? "open" : "done",
       problemCount: 0,
       problemKinds: [],
     }),
@@ -113,7 +116,7 @@ export const CHECKLIST_STEPS: ChecklistStepConfig[] = [
     key: "properties",
     visible: (d) => !d.errors.properties,
     evaluate: (d) => ({
-      state: d.properties.length === 0 ? "open" : "done",
+      state: (d.progress ?? NO_PROGRESS).propertyCount === 0 ? "open" : "done",
       problemCount: 0,
       problemKinds: [],
     }),
@@ -123,13 +126,9 @@ export const CHECKLIST_STEPS: ChecklistStepConfig[] = [
     key: "datev",
     visible: (d) => d.can(PERMISSIONS.pageHandover) && !d.errors.datev,
     evaluate: (d) => {
-      const enabledIds = new Set(
-        d.datevRoutes
-          .filter((r) => r.direction === "incoming" && r.is_enabled)
-          .map((r) => r.company_id),
-      );
-      const covered = d.companies.filter((g) => enabledIds.has(g.id)).length;
-      const uncovered = d.companies.length - covered;
+      const p = d.progress ?? NO_PROGRESS;
+      const covered = p.handoverCoveredCompanyCount;
+      const uncovered = p.companyCount - covered;
       return {
         state: covered === 0 ? "open" : uncovered > 0 ? "problem" : "done",
         problemCount: uncovered,
@@ -142,9 +141,10 @@ export const CHECKLIST_STEPS: ChecklistStepConfig[] = [
     key: "filing",
     visible: (d) => d.can(PERMISSIONS.outgoingInvoicesSharepointFiling) && !d.errors.filing,
     evaluate: (d) => {
-      const missing = d.companies.filter((g) => !g.outgoing_invoice_filing_binding).length;
+      const p = d.progress ?? NO_PROGRESS;
+      const missing = p.filingMissingCompanyCount;
       return {
-        state: d.companies.length === 0 ? "open" : missing > 0 ? "problem" : "done",
+        state: p.companyCount === 0 ? "open" : missing > 0 ? "problem" : "done",
         problemCount: missing,
         problemKinds: missing > 0 ? ["folder"] : [],
       };

@@ -8,6 +8,8 @@ export const PAYMENT_FILE_PRACTICE_INVOICE_COUNT = 1;
 
 const PAYMENT_PAGE_PATH = "/payment-file";
 
+export const PAYMENT_CHOOSE_COMPANY_STEP_ID = "payment-choose-company";
+
 export function buildPaymentFilePracticeTask(t: PracticeTranslate): OnboardingTask {
   const text = (key: string) => t(`onboarding.paymentFile.${key}`);
   const pagePayment = text("pagePayment");
@@ -18,7 +20,7 @@ export function buildPaymentFilePracticeTask(t: PracticeTranslate): OnboardingTa
     roles: ["preparer"],
     steps: [
       {
-        id: "payment-choose-company",
+        id: PAYMENT_CHOOSE_COMPANY_STEP_ID,
         group: text("groupPrepare"),
         type: "check",
         role: "preparer",
@@ -32,6 +34,7 @@ export function buildPaymentFilePracticeTask(t: PracticeTranslate): OnboardingTa
       },
       {
         id: "payment-open-accounts",
+        reloadResumesAtStepId: PAYMENT_CHOOSE_COMPANY_STEP_ID,
         group: text("groupPrepare"),
         type: "check",
         role: "preparer",
@@ -44,6 +47,7 @@ export function buildPaymentFilePracticeTask(t: PracticeTranslate): OnboardingTa
       },
       {
         id: "payment-see-payer-account",
+        reloadResumesAtStepId: PAYMENT_CHOOSE_COMPANY_STEP_ID,
         group: text("groupPrepare"),
         type: "check",
         role: "preparer",
@@ -57,6 +61,7 @@ export function buildPaymentFilePracticeTask(t: PracticeTranslate): OnboardingTa
       },
       {
         id: "payment-select-invoices",
+        reloadResumesAtStepId: PAYMENT_CHOOSE_COMPANY_STEP_ID,
         group: text("groupPrepare"),
         type: "check",
         role: "preparer",
@@ -73,6 +78,7 @@ export function buildPaymentFilePracticeTask(t: PracticeTranslate): OnboardingTa
       },
       {
         id: "payment-build-file",
+        reloadResumesAtStepId: PAYMENT_CHOOSE_COMPANY_STEP_ID,
         group: text("groupPrepare"),
         type: "check",
         role: "preparer",
@@ -85,6 +91,7 @@ export function buildPaymentFilePracticeTask(t: PracticeTranslate): OnboardingTa
       },
       {
         id: "payment-check-list",
+        reloadResumesAtStepId: PAYMENT_CHOOSE_COMPANY_STEP_ID,
         group: text("groupCheck"),
         type: "info",
         role: "preparer",
@@ -97,6 +104,7 @@ export function buildPaymentFilePracticeTask(t: PracticeTranslate): OnboardingTa
       },
       {
         id: "payment-download-file",
+        reloadResumesAtStepId: PAYMENT_CHOOSE_COMPANY_STEP_ID,
         group: text("groupCheck"),
         type: "check",
         role: "preparer",
@@ -110,6 +118,7 @@ export function buildPaymentFilePracticeTask(t: PracticeTranslate): OnboardingTa
       },
       {
         id: "payment-open-track",
+        reloadResumesAtStepId: PAYMENT_CHOOSE_COMPANY_STEP_ID,
         group: text("groupTrack"),
         type: "check",
         role: "preparer",
@@ -122,6 +131,7 @@ export function buildPaymentFilePracticeTask(t: PracticeTranslate): OnboardingTa
       },
       {
         id: "payment-mark-paid",
+        reloadResumesAtStepId: PAYMENT_CHOOSE_COMPANY_STEP_ID,
         group: text("groupTrack"),
         type: "confirm",
         role: "preparer",

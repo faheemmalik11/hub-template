@@ -226,9 +226,9 @@ function AssignmentEditor({
       )}
       {dialog && (
         <AssignmentDialog
-          fest={{ art: "objekt", propertyId: property.id }}
+          fixedSide={{ kind: "property", propertyId: property.id }}
           link={dialog.link}
-          assign={rows.map((z) => z.link.company_id)}
+          alreadyAssignedIds={rows.map((z) => z.link.company_id)}
           onClose={() => setDialog(null)}
         />
       )}

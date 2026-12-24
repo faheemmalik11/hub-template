@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { RequiredStern } from "@/components/ui/form-field";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/lib/auth";
@@ -33,17 +34,17 @@ import { useTranslation } from "@/lib/i18n";
  * because a wrong number goes straight to the tax adviser. Assigning stays open to everyone.
  */
 export function AssignmentDialog({
-  fest,
+  fixedSide,
   link,
-  assign,
+  alreadyAssignedIds,
   onClose,
 }: {
   /** The side that is fixed: the page the modal was opened from. */
-  fest: { art: "objekt"; propertyId: string } | { art: "gesellschaft"; companyId: string };
+  fixedSide: { kind: "property"; propertyId: string } | { kind: "company"; companyId: string };
   /** The assignment being edited, or null to add one. */
   link: PropertyCompany | null;
   /** Ids already assigned on the other side, which cannot be picked twice. */
-  assign: string[];
+  alreadyAssignedIds: string[];
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -52,7 +53,7 @@ export function AssignmentDialog({
   const propertiesQ = useProperties();
   const save = useSavePropertyCompanyLink();
 
-  const choosesCompany = fest.art === "objekt";
+  const choosesCompany = fixedSide.kind === "property";
   const [selection, setSelection] = useState<string>(
     (choosesCompany ? link?.company_id : link?.property_id) ?? "",
   );
@@ -64,12 +65,12 @@ export function AssignmentDialog({
   const current = choosesCompany ? link?.company_id : link?.property_id;
   const options = choosesCompany
     ? (companiesQ.data ?? [])
-        .filter((g) => g.id === current || !assign.includes(g.id))
+        .filter((g) => g.id === current || !alreadyAssignedIds.includes(g.id))
         .map((g) => ({ value: g.id, label: `${g.code} · ${g.name}`, keywords: g.name }))
     : (propertiesQ.data ?? [])
         // An archived property is not offered for a new assignment, but stays in the list when it
         // is the one being edited.
-        .filter((o) => o.id === current || (!o.deleted_at && !assign.includes(o.id)))
+        .filter((o) => o.id === current || (!o.deleted_at && !alreadyAssignedIds.includes(o.id)))
         .map((o) => ({
           value: o.id,
           label: o.name ? `${o.code} · ${o.name}` : o.code,
@@ -93,8 +94,8 @@ export function AssignmentDialog({
     const numberValue = input === "" ? null : Number(input);
     save.mutate(
       {
-        propertyId: fest.art === "objekt" ? fest.propertyId : selection,
-        companyId: fest.art === "gesellschaft" ? fest.companyId : selection,
+        propertyId: fixedSide.kind === "property" ? fixedSide.propertyId : selection,
+        companyId: fixedSide.kind === "company" ? fixedSide.companyId : selection,
         linkId: link?.id ?? null,
         previousPropertyId: link?.property_id ?? null,
         previousCompanyId: link?.company_id ?? null,
@@ -159,11 +160,13 @@ export function AssignmentDialog({
             <Label className="text-xs text-muted-foreground">
               {t("properties.detail.costCentreLabel")}
             </Label>
-            <Input
-              inputMode="numeric"
+            <AmountInput
+              kind="integer"
+              maxLength={9}
+              hideProblem
               value={number}
-              onChange={(e) => {
-                setNumber(e.target.value);
+              onValueChange={(next) => {
+                setNumber(next);
                 setError((f) => ({ ...f, number: undefined }));
               }}
               onKeyDown={(e) => {

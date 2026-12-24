@@ -87,9 +87,9 @@ export const ROUTES: RouteEntry[] = [
   },
 
   {
-    path: "/open-items",
-    labelKey: "nav.openItems",
-    key: PERMISSIONS.pageOpenItems,
+    path: "/bank-accounts",
+    labelKey: "nav.bankAccounts",
+    key: PERMISSIONS.pageBankAccounts,
     module: PERMISSIONS.modulePayments,
   },
   {
@@ -99,9 +99,9 @@ export const ROUTES: RouteEntry[] = [
     module: PERMISSIONS.modulePayments,
   },
   {
-    path: "/bank-accounts",
-    labelKey: "nav.bankAccounts",
-    key: PERMISSIONS.pageBankAccounts,
+    path: "/open-items",
+    labelKey: "nav.openItems",
+    key: PERMISSIONS.pageOpenItems,
     module: PERMISSIONS.modulePayments,
   },
   {
@@ -151,6 +151,12 @@ export const ROUTES: RouteEntry[] = [
     path: "/categories",
     labelKey: "nav.categories",
     key: PERMISSIONS.pageCategories,
+    module: PERMISSIONS.moduleMasterData,
+  },
+  {
+    path: "/business-lines",
+    labelKey: "nav.businessLines",
+    key: PERMISSIONS.pageBusinessLines,
     module: PERMISSIONS.moduleMasterData,
   },
   {

@@ -1,3 +1,4 @@
+import { parseDecimalText } from "@/lib/data/decimal-input";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Sparkles, Trash2 } from "lucide-react";
 
@@ -67,7 +68,11 @@ export function ManualImportAiPreviewStep({
         if (i !== index) return row;
         const value = raw.trim();
         const parsed: string | number | null =
-          value === "" ? null : field === "amount" ? Number(value.replace(",", ".")) : value;
+          value === ""
+            ? null
+            : field === "amount"
+              ? (parseDecimalText(value) ?? Number.NaN)
+              : value;
         const isValid = parsed !== null && !(typeof parsed === "number" && Number.isNaN(parsed));
         return {
           ...row,

@@ -13,7 +13,7 @@ import {
   COMPANY_WITHOUT,
   overviewPeriodRange,
 } from "@/lib/data/format";
-import { useOverviewInvoices } from "@/data";
+import { useOverviewTopCompanies, useOverviewTopIssuers } from "@/data";
 import { useTranslation } from "@/lib/i18n";
 
 /**
@@ -34,35 +34,23 @@ export function TopSuppliers() {
       }),
     [period],
   );
-  const invoicesQ = useOverviewInvoices(range.fromDate, range.toDate);
+  const invoicesQ = useOverviewTopIssuers(range.fromDate, range.toDate, RANKED_ROWS);
 
   const { rows, total } = useMemo(() => {
-    const data = invoicesQ.data ?? [];
-    const byIssuer = new Map<string, { sum: number; supplierId: string | null }>();
-    for (const r of data) {
-      const key = (r.issuer ?? "").trim();
-      const entry = byIssuer.get(key) ?? { sum: 0, supplierId: null };
-      entry.sum += r.amount_gross ?? 0;
-      entry.supplierId ??= r.supplier_id;
-      byIssuer.set(key, entry);
-    }
-    const total = data.reduce((s, r) => s + (r.amount_gross ?? 0), 0);
-    const absTotal = data.reduce((s, r) => s + Math.abs(r.amount_gross ?? 0), 0);
-    const rows: RankedBarRow[] = [...byIssuer.entries()]
-      .sort((a, b) => b[1].sum - a[1].sum)
-      .slice(0, 5)
-      .map(([issuer, v]) => ({
-        key: issuer || "__none",
-        label: issuer || t("home.top.unknown"),
-        valueText: formatEURCompact(v.sum),
-        sharePct: absTotal > 0 ? (Math.abs(v.sum) / absTotal) * 100 : 0,
-        link: v.supplierId
-          ? { to: "/suppliers/$id", params: { id: v.supplierId } }
-          : issuer
-            ? { to: "/incoming-invoices", search: { q: issuer } }
-            : undefined,
-      }));
-    return { rows, total };
+    const data = invoicesQ.data;
+    const absTotal = data?.totalAbsolute ?? 0;
+    const rows: RankedBarRow[] = (data?.rows ?? []).map((v) => ({
+      key: v.key || "__none",
+      label: v.key || t("home.top.unknown"),
+      valueText: formatEURCompact(v.amountGross),
+      sharePct: absTotal > 0 ? (Math.abs(v.amountGross) / absTotal) * 100 : 0,
+      link: v.supplierId
+        ? { to: "/suppliers/$id", params: { id: v.supplierId } }
+        : v.key
+          ? { to: "/incoming-invoices", search: { q: v.key } }
+          : undefined,
+    }));
+    return { rows, total: data?.totalGross ?? 0 };
   }, [invoicesQ.data, t]);
 
   return (
@@ -98,34 +86,22 @@ export function CompanyVolume() {
       }),
     [period],
   );
-  const invoicesQ = useOverviewInvoices(range.fromDate, range.toDate);
+  const invoicesQ = useOverviewTopCompanies(range.fromDate, range.toDate, RANKED_ROWS);
 
   const { rows, total } = useMemo(() => {
-    const data = invoicesQ.data ?? [];
-    const byCompany = new Map<string, number>();
-    for (const r of data) {
-      let key = (r.company_code ?? "").trim();
-      // NZO is the catch-all "assigned to none" code; to the reader it is the same bucket as a
-      // missing company, and the invoice list's "ohne Gesellschaft" filter treats it that way too.
-      if (key === COMPANY_WITHOUT) key = "";
-      byCompany.set(key, (byCompany.get(key) ?? 0) + (r.amount_gross ?? 0));
-    }
-    const total = data.reduce((s, r) => s + (r.amount_gross ?? 0), 0);
-    const absTotal = data.reduce((s, r) => s + Math.abs(r.amount_gross ?? 0), 0);
-    const rows: RankedBarRow[] = [...byCompany.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 5)
-      .map(([code, sum]) => ({
-        key: code || "__none",
-        label: code || t("home.companies.unassigned"),
-        valueText: formatEURCompact(sum),
-        sharePct: absTotal > 0 ? (Math.abs(sum) / absTotal) * 100 : 0,
-        link: {
-          to: "/incoming-invoices",
-          search: { company: code || COMPANY_WITHOUT },
-        },
-      }));
-    return { rows, total };
+    const data = invoicesQ.data;
+    const absTotal = data?.totalAbsolute ?? 0;
+    const rows: RankedBarRow[] = (data?.rows ?? []).map((v) => ({
+      key: v.key || "__none",
+      label: v.key || t("home.companies.unassigned"),
+      valueText: formatEURCompact(v.amountGross),
+      sharePct: absTotal > 0 ? (Math.abs(v.amountGross) / absTotal) * 100 : 0,
+      link: {
+        to: "/incoming-invoices",
+        search: { company: v.key || COMPANY_WITHOUT },
+      },
+    }));
+    return { rows, total: data?.totalGross ?? 0 };
   }, [invoicesQ.data, t]);
 
   return (

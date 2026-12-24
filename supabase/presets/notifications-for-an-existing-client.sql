@@ -19,7 +19,7 @@ create table if not exists public.notification_dispatch_log (
     started_at timestamptz not null default now(),
     finished_at timestamptz,
     ok boolean,
-    events integer not null default 0,
+    events jsonb not null default '{}'::jsonb,
     digests integer not null default 0,
     errors jsonb
 );

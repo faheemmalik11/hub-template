@@ -72,3 +72,13 @@ export function validatePracticeProgress(
   const stepIndex = Math.min(Math.max(progress.stepIndex, 0), stepCount);
   return { stepIndex, uploadedIds };
 }
+
+export function stepIndexAfterReload(
+  steps: ReadonlyArray<{ id: string; reloadResumesAtStepId?: string }>,
+  stepIndex: number,
+): number {
+  const resumeStepId = steps[stepIndex]?.reloadResumesAtStepId;
+  if (!resumeStepId) return stepIndex;
+  const resumeIndex = steps.findIndex((step) => step.id === resumeStepId);
+  return resumeIndex >= 0 && resumeIndex < stepIndex ? resumeIndex : stepIndex;
+}

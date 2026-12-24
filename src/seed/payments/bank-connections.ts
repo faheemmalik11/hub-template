@@ -13,7 +13,6 @@ export const bankConnections = [
     is_sandbox: false,
     last_sync_at: "2026-09-21T06:00:00Z",
     last_sync_status: "ok",
-    disconnected_at: null,
     connected_by: "owner@example.com",
     connected_by_email: "owner@example.com",
     created_at: "2026-01-12T09:00:00Z",

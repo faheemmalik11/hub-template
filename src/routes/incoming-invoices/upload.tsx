@@ -191,7 +191,7 @@ function UploadPage() {
         emitOnboardingEvent({ type: "document_uploaded", recordId: uploaded.invoiceId });
       }
     } catch (e) {
-      toast.error(t("upload.toast.failed", { error: errorText(e) }));
+      toast.error(t("upload.toast.failed", { error: errorText(e) }), { duration: 10000 });
     } finally {
       setSubmitting(false);
     }

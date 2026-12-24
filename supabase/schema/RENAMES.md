@@ -47,7 +47,7 @@ Stored values are English now. The screen still reads German, from the locale fi
 | `documents.workflow_status` | eingegangen, in_pruefung, rueckfrage, freigegeben_assistenz, freigegeben_vorgesetzter, bezahlt, uebergeben_datev, abgeschlossen, abgelehnt, nicht_relevant | received, in_review, query, approved_first, approved_final, paid, handed_over, closed, rejected, not_relevant |
 | `documents.traffic_light` | gruen, gelb, rot | green, yellow, red |
 | `documents.income_tax_treatment` | herstellungsaufwand, erhaltungsaufwand | capital_expense, maintenance_expense |
-| `documents.status` (filter) | aufgeteilt | split |
+| `documents.status` | erkannt, zu_pruefen, aufgeteilt, duplikat, ausgeschlossen, nicht_ausgelesen | recognised, needs_review, split, duplicate, excluded, unreadable |
 | `bank_transactions.matching_status` | offen, zugeordnet, ignoriert | open, matched, ignored |
 | match `status` | kandidat, auto, bestaetigt, abgelehnt | candidate, auto, confirmed, rejected |
 | `assignment_rules.vat_treatment` | steuerpflichtig, steuerfrei, kleinunternehmer | taxable, exempt, small_business |

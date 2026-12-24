@@ -6,9 +6,8 @@ import { useAuth } from "@/lib/auth";
 import {
   useActingAs,
   useBankMatchingCounts,
-  useInvoicesAssignedToMe,
-  useInvoicesRejectedToMe,
-  useInvoicesReturnedToMe,
+  useMyAttentionCounts,
+  useMyAttentionItems,
   useNotificationCounts,
   useNotificationSettings,
   usePingsForMe,
@@ -25,6 +24,7 @@ const PING_ACK_KEY = "ping:at";
 const PING_KEY_PREFIX = "ping:id:";
 const PING_SENT_PREFIX = "ping:sent:";
 const PING_HISTORY = 5;
+const ASSIGNED_ROWS_IN_BELL = 50;
 // One key per assigned receipt, so the bell can link each to its own document. All of them share
 // the single "assigned" toggle on /benachrichtigungen. Exported so useNotificationAcks can prune
 // an acked key once its document is no longer assigned, instead of keeping one entry per document
@@ -74,9 +74,11 @@ export function useNotificationItems(): {
   const { appUserId } = useAuth();
   const countsQ = useNotificationCounts(appUserId ?? null);
   const { actingAs } = useActingAs();
-  const returnedQ = useInvoicesReturnedToMe(actingAs?.id ?? null, actingAs?.name ?? null);
-  const rejectedQ = useInvoicesRejectedToMe(actingAs?.id ?? null, actingAs?.name ?? null);
-  const assignedQ = useInvoicesAssignedToMe(actingAs?.id ?? null);
+  const attentionQ = useMyAttentionCounts(actingAs?.id ?? null, actingAs?.name ?? null);
+  const assignedQ = useMyAttentionItems(actingAs?.id ?? null, null, ASSIGNED_ROWS_IN_BELL, {
+    dedupe: false,
+    bucket: "assigned",
+  });
   const bankQ = useBankMatchingCounts();
   const healthQ = usePipelineHealth();
   const settingsQ = useNotificationSettings(appUserId ?? null);
@@ -85,8 +87,8 @@ export function useNotificationItems(): {
   const referrerAddressQ = useReferrersWithMissingAddress();
 
   const counts = countsQ.data;
-  const returned = returnedQ.data?.length ?? 0;
-  const rejected = rejectedQ.data?.length ?? 0;
+  const returned = attentionQ.data?.returned ?? 0;
+  const rejected = attentionQ.data?.rejected ?? 0;
   // One row per assigned receipt rather than a single count, for the same reason the pings below
   // are per-ping: a count linking to the unfiltered invoice list answers "how many" and not
   // "which", and there is no assigned-to-me filter on that list to link into. Each row goes
@@ -180,7 +182,7 @@ export function useNotificationItems(): {
       },
     ];
     for (const doc of assigned) {
-      const number = doc.invoice_number?.trim();
+      const number = doc.invoiceNumber?.trim();
       all.push({
         key: `${ASSIGNED_KEY_PREFIX}${doc.id}`,
         label: t("settings.event.assigned"),
@@ -340,8 +342,7 @@ export function useNotificationItems(): {
     seenAt: counts?.seenAt ?? null,
     loading:
       countsQ.isLoading ||
-      returnedQ.isLoading ||
-      rejectedQ.isLoading ||
+      attentionQ.isLoading ||
       bankQ.isLoading ||
       assignedQ.isLoading ||
       healthQ.isLoading ||

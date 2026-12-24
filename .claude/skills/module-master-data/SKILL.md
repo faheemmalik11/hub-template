@@ -21,6 +21,7 @@ refers to a row from one of these five lists.
 | `page.properties` | Properties — `/properties` | no |
 | `properties.crm_sync` | Properties from the CRM — a section of `page.properties` | no |
 | `page.categories` | Categories — `/categories` | no |
+| `page.business_lines` | Business lines — `/business-lines`, off by default | no |
 
 Switching the module off takes every page with it. Switching a page off takes its
 actions with it. Neither needs a deploy: it is a row in `feature_settings`.
@@ -261,3 +262,15 @@ node scripts/codebase/walk-screens.mjs        # every screen, including this mod
 node scripts/build/copy-edge-shared.mjs --check   # propstack.ts (and sealed.ts) match their src/ source
 npm test                                    # the Propstack mapping and CRM field rules, pure functions
 ```
+
+## Chart of accounts tab (off by default)
+
+Key `categories.chart_of_accounts_tab` (section of `page.categories`, default off) adds a second tab to
+`/categories`: company and fiscal year selectors, search, Add account, Edit (category can change), 25 per
+page with the paging done in the query. Editing and importing need `rules.write`. Files:
+`src/components/assignment/chart-of-accounts-tab.tsx`, `chart-account-dialog.tsx`,
+`chart-of-accounts-years.ts`, `src/data/categories/chart-of-accounts.ts` and `chart-of-accounts-plan.ts`.
+Schema `0192` adds a nullable `fiscal_year` to `category_account_mapping`; null keeps the old one account
+per category rule, a year allows many accounts per category and one account per company, year and direction.
+The AI import dialog takes a fiscal year multi-select and the server function checks `rules.write`.
+Plan: `.dev/plans/features/chart-of-accounts-tab.md`.

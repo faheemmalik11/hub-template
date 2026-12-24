@@ -32,6 +32,7 @@ const InputSchema = z.object({
   mime: z.enum(OUTGOING_INVOICE_UPLOAD_MIME),
   // Raw base64, no "data:...;base64," prefix — added server-side once the mime is validated.
   fileBase64: z.string().min(1).max(MAX_OUTGOING_INVOICE_UPLOAD_BASE64_CHARS),
+  language: z.enum(["de", "en"]).default("de"),
 });
 
 interface ExtractedFields {
@@ -64,7 +65,7 @@ function errorMessage(e: unknown): string {
   }
 }
 
-function buildJsonSchema(companyCodes: string[]) {
+function buildJsonSchema(companyCodes: string[], language: "de" | "en") {
   return {
     type: "object",
     properties: {
@@ -78,7 +79,7 @@ function buildJsonSchema(companyCodes: string[]) {
       },
       reason: {
         type: ["string", "null"],
-        description: "One short sentence explaining the is_outgoing_invoice verdict, in German.",
+        description: `One short sentence explaining the is_outgoing_invoice verdict, in ${language === "en" ? "English" : "German"}.`,
       },
       issuer_name: { type: ["string", "null"] },
       issuer_tax_number: { type: ["string", "null"] },
@@ -135,6 +136,7 @@ async function callOpenAi(
   filename: string,
   fileBase64: string,
   companies: { code: string; name: string }[],
+  language: "de" | "en",
 ): Promise<ExtractionResult> {
   const apiKey = await tenantCredential("OPENAI_API_KEY");
   const model = process.env.OPENAI_EXTRACTION_MODEL || DEFAULT_MODEL;
@@ -180,7 +182,10 @@ async function callOpenAi(
           format: {
             type: "json_schema",
             name: "outgoing_invoice_extraction",
-            schema: buildJsonSchema(companies.map((c) => c.code)),
+            schema: buildJsonSchema(
+              companies.map((c) => c.code),
+              language,
+            ),
             strict: true,
           },
         },
@@ -309,6 +314,7 @@ export const extractOutgoingInvoiceFields = createServerFn({ method: "POST" })
       data.filename,
       data.fileBase64,
       (companies ?? []) as { code: string; name: string }[],
+      data.language,
     );
 
     // Deliberately NOT thrown as a typed error: only Error.message is guaranteed to survive a
@@ -318,9 +324,7 @@ export const extractOutgoingInvoiceFields = createServerFn({ method: "POST" })
     if (!result.isOutgoingInvoice) {
       return {
         isOutgoingInvoice: false as const,
-        reason:
-          result.reason ??
-          "Das Dokument wurde nicht als Ausgangsrechnung einer unserer Gesellschaften erkannt.",
+        reason: result.reason,
         extracted: result.extracted,
         matchedCompanyId: null,
         matchedCustomerId: null,

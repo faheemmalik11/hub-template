@@ -6,11 +6,12 @@ import { BUCKET } from "@/config/buckets";
 //
 // The file is already in Storage before this runs: the browser uploads straight to the bucket
 // (src/features/file-upload) and hands over the resulting path, so nothing large passes through
-// this function. An orphaned Storage object with no DB row is harmless clutter; a DB row with no
-// file behind it is a ghost invoice with nothing to show, so the rows are written last and any
-// partial state is disclosed in the thrown error rather than silently swallowed.
+// this function. When a write fails, everything this call created is removed again before the
+// error is thrown, so a failed attempt leaves no customer, invoice row or file behind.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { moneyAmountSchema, percentSchema } from "./amount-schemas";
+import { isoDateSchema } from "./date-schemas";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AppError, ValidationError } from "./errors";
@@ -34,11 +35,11 @@ const CreateUploadedInvoiceSchema = z
     customerId: z.string().uuid().nullish(),
     newCustomer: NewCustomerSchema.nullish(),
     voucherNumber: z.string().min(1),
-    voucherDate: z.string().min(1), // ISO date, e.g. "2026-07-30"
-    dueDate: z.string().nullish(),
-    amountNet: z.number().nullish(),
-    amountGross: z.number(),
-    vatRate: z.number().nullish(),
+    voucherDate: isoDateSchema,
+    dueDate: isoDateSchema.nullish(),
+    amountNet: moneyAmountSchema.nullish(),
+    amountGross: moneyAmountSchema,
+    vatRate: percentSchema.nullish(),
     currency: z.string().length(3).default("EUR"),
     invoiceId: z.string().uuid(),
     filename: z.string().min(1).max(255),
@@ -49,10 +50,15 @@ const CreateUploadedInvoiceSchema = z
   })
   .refine((d) => !!d.customerId || !!d.newCustomer, {
     message: "Either customerId or newCustomer is required",
+  })
+  .refine((d) => !d.dueDate || d.dueDate >= d.voucherDate, {
+    message: "The due date cannot be before the invoice date",
   });
 
 function errorMessage(e: unknown): string {
   if (e instanceof Error) return e.message;
+  const message = (e as { message?: unknown } | null)?.message;
+  if (typeof message === "string" && message.trim()) return message;
   try {
     return JSON.stringify(e);
   } catch {
@@ -67,11 +73,13 @@ function sanitizeFilename(name: string): string {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Db = any;
 
+type ResolvedCustomer = { id: string; created: boolean };
+
 async function resolveCustomerId(
   db: Db,
   companyId: string,
   data: z.infer<typeof CreateUploadedInvoiceSchema>,
-): Promise<string> {
+): Promise<ResolvedCustomer> {
   if (data.customerId) {
     // Re-check ownership rather than trusting a well-formed but possibly foreign id (a customer
     // from a different company must never be attachable to this invoice).
@@ -86,7 +94,7 @@ async function resolveCustomerId(
     if (!existing) {
       throw new ValidationError("customerId does not belong to the given company");
     }
-    return data.customerId;
+    return { id: data.customerId, created: false };
   }
 
   const { data: created, error } = await db
@@ -103,7 +111,40 @@ async function resolveCustomerId(
     .select("id")
     .single();
   if (error) throw new AppError(errorMessage(error), 500, "DB_ERROR");
-  return created.id as string;
+  return { id: created.id as string, created: true };
+}
+
+async function undoUpload(
+  db: Db,
+  created: {
+    invoiceId: string;
+    companyId: string;
+    storagePath: string;
+    customerId: string | null;
+    invoiceRowWritten: boolean;
+    keepStoredFile: boolean;
+  },
+): Promise<void> {
+  if (created.invoiceRowWritten) {
+    const { error: filesError } = await db
+      .from(TABLE.outgoingInvoiceFiles)
+      .delete()
+      .eq("outgoing_invoice_id", created.invoiceId);
+    const { error: invoiceError } = await db
+      .from(TABLE.outgoingInvoices)
+      .delete()
+      .eq("id", created.invoiceId);
+    if (filesError || invoiceError) return;
+  }
+  if (created.customerId) {
+    await db.from(TABLE.customers).delete().eq("id", created.customerId);
+  }
+  if (
+    !created.keepStoredFile &&
+    created.storagePath.startsWith(`${created.companyId}/${created.invoiceId}/`)
+  ) {
+    await db.storage.from(STORAGE_BUCKET).remove([created.storagePath]);
+  }
 }
 
 export const createUploadedOutgoingInvoice = createServerFn({ method: "POST" })
@@ -132,10 +173,19 @@ export const createUploadedOutgoingInvoice = createServerFn({ method: "POST" })
     if (companyError) throw new AppError(errorMessage(companyError), 500, "DB_ERROR");
     if (!company) throw new ValidationError("companyId not found");
 
-    const customerId = await resolveCustomerId(db, data.companyId, data);
+    const customer = await resolveCustomerId(db, data.companyId, data);
+    const customerId = customer.id;
 
     const invoiceId = data.invoiceId;
     const storagePath = data.storagePath;
+    const undoState = {
+      invoiceId,
+      companyId: data.companyId,
+      storagePath,
+      customerId: customer.created ? customerId : null,
+      invoiceRowWritten: false,
+      keepStoredFile: false,
+    };
 
     const { error: invoiceError } = await db.from(TABLE.outgoingInvoices).insert({
       id: invoiceId,
@@ -152,12 +202,13 @@ export const createUploadedOutgoingInvoice = createServerFn({ method: "POST" })
       created_by: actor,
     });
     if (invoiceError) {
-      throw new AppError(
-        `File was uploaded to Storage (path ${storagePath}) but the invoice row failed to save: ${errorMessage(invoiceError)}`,
-        500,
-        "DB_ERROR",
-      );
+      undoState.keepStoredFile =
+        (invoiceError as { code?: string }).code === "23505" &&
+        errorMessage(invoiceError).includes("outgoing_invoices_pkey");
+      await undoUpload(db, undoState);
+      throw new AppError(errorMessage(invoiceError), 500, "DB_ERROR");
     }
+    undoState.invoiceRowWritten = true;
 
     const { error: fileError } = await db.from(TABLE.outgoingInvoiceFiles).insert({
       outgoing_invoice_id: invoiceId,
@@ -170,11 +221,8 @@ export const createUploadedOutgoingInvoice = createServerFn({ method: "POST" })
       created_by: actor,
     });
     if (fileError) {
-      throw new AppError(
-        `Invoice ${invoiceId} was created but its file record failed to save: ${errorMessage(fileError)}`,
-        500,
-        "DB_ERROR",
-      );
+      await undoUpload(db, undoState);
+      throw new AppError(errorMessage(fileError), 500, "DB_ERROR");
     }
 
     await db.from(TABLE.changeHistory).insert({

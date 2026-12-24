@@ -1,7 +1,13 @@
 export const PERMISSION_GROUPS = [
   {
     id: "basics",
-    keys: ["page.overview", "page.profile", "page.onboarding_tour", "page.notifications"],
+    keys: [
+      "page.overview",
+      "overview.run_now_button",
+      "page.profile",
+      "page.onboarding_tour",
+      "page.notifications",
+    ],
   },
   {
     id: "invoicesView",
@@ -21,6 +27,9 @@ export const PERMISSION_GROUPS = [
       "outgoing_invoices.upload",
       "outgoing_invoices.accounting_check",
       "outgoing_invoices.sharepoint_filing",
+      "outgoing_invoices.simple_list",
+      "outgoing_invoices.lexoffice_tab",
+      "outgoing_invoices.create_draft",
       "documents.sharepoint_filing",
       "documents.property_assignment",
       "documents.voice_dictation",
@@ -71,6 +80,8 @@ export const PERMISSION_GROUPS = [
       "page.companies",
       "page.properties",
       "page.categories",
+      "categories.chart_of_accounts_tab",
+      "page.business_lines",
       "properties.crm_sync",
     ],
   },
@@ -94,7 +105,16 @@ export const PERMISSION_GROUPS = [
   },
   {
     id: "reports",
-    keys: ["page.reports", "page.handover", "page.data_export", "page.tax_reserve"],
+    keys: [
+      "page.reports",
+      "reports.unmatched_receipts_warning",
+      "reports.result_subtotal_cards",
+      "reports.materials_single_line",
+      "reports.neutral_area_table",
+      "page.handover",
+      "page.data_export",
+      "page.tax_reserve",
+    ],
   },
   {
     id: "settings",
@@ -116,6 +136,7 @@ export const PERMISSION_GROUPS = [
       "sources.dropbox",
       "sources.filing_destination",
       "lexoffice.webhook",
+      "lexoffice.company_keys",
     ],
   },
   {

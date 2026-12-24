@@ -1,3 +1,4 @@
+import { parseDecimalText } from "../../../lib/data/decimal-input.ts";
 import type { InvoiceDetailRecord } from "../../adapters/invoice-detail";
 
 export const NONE = "__none";
@@ -62,10 +63,7 @@ export function detailsFormFrom(invoice: InvoiceDetailRecord): DetailsForm {
 }
 
 export function parseNumber(value: string): number | null {
-  const trimmed = value.trim();
-  if (trimmed === "") return null;
-  const n = Number(trimmed.replace(",", "."));
-  return Number.isFinite(n) ? n : NaN;
+  return parseDecimalText(value);
 }
 
 export function changedFields(

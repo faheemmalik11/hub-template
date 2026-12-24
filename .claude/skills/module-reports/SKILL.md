@@ -16,6 +16,10 @@ history and a CSV export.
 |---|---|---|
 | `module.reports` | the whole menu group | no |
 | `page.reports` | See reports — `/auswertungen` | no |
+| `reports.unmatched_receipts_warning` | warning card for receipts without a payment, off by default | no |
+| `reports.result_subtotal_cards` | second row of cards: operating gross profit, result before taxes, preliminary result; off by default | no |
+| `reports.materials_single_line` | materials and goods as one line in the breakdown; off by default | no |
+| `reports.neutral_area_table` | table for other income, neutral area and taxes with a net effect total; off by default | no |
 
 Switching the module off takes every page with it. Switching a page off takes its
 actions with it. Neither needs a deploy: it is a row in `feature_settings`.
@@ -30,7 +34,7 @@ actions with it. Neither needs a deploy: it is a row in `feature_settings`.
 carries them and a removal deletes them. Another 132 files are
 shared with other modules: never delete one of those on the way out.
 
-- `src/features/cost-analysis/` — adapter.ts, aufschluesselung.tsx, basis-umschalter.tsx, bwa-report.ts, config.ts, erklaerung.tsx, hinweis-karte.tsx, index.ts, kennzahlen-reihe.tsx, kostenanalyse.tsx, use-infinite-rows.ts, verlauf.tsx
+- `src/features/cost-analysis/` — adapter.ts, bwa-report.ts, config.ts, cost-analysis.tsx, index.ts, and components/ (basis-switch, breakdown, explanation, hint-card, history, metrics-row, rows-glossary, use-infinite-rows)
 - `src/routes/auswertungen/` — index.tsx
 
 Regenerate this list rather than trusting it: `node scripts/codebase/module-map.mjs`.
@@ -86,9 +90,7 @@ no cash-basis figures; a client without Properties has no breakdown by property.
 say so rather than show a zero, because a zero reads as "nothing was spent" and not as "this is
 switched off".
 
-`src/features/cost-analysis/` is still the one place with German file names in the app
-(`kostenanalyse`, `aufschluesselung`, `verlauf`). Rename them when the screen is next worked on, not
-as a sweep of its own.
+The screen's figures come from one database call per period, `cost_analysis_overview` (summary, flags and history in one pass); the item lists load page by page from `cost_analysis_items`. Colours come from the theme tokens (brand, success, warning, destructive), never fixed palette classes. With the switch `reports.unmatched_receipts_warning` on, the receipts that no figure counts because they have no payment yet get their own warning card, loaded from `cost_analysis_unmatched_summary` and `cost_analysis_unmatched_items` (`0189`).
 
 ## Porting it
 

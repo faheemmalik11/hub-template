@@ -22,7 +22,9 @@ import {
   MAX_CHART_OF_ACCOUNTS_UPLOAD_BASE64_CHARS,
   MAX_CHART_OF_ACCOUNTS_TEXT_CHARS,
 } from "./chart-of-accounts-extraction-shared";
+import { PERMISSIONS } from "@/config/permissions";
 import { TABLE } from "@/config/tables";
+import { requireAnyPermission } from "./caller-permission";
 import { tenantCredential } from "@/lib/inbox/channel-credentials.server";
 
 const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
@@ -200,6 +202,7 @@ export const extractChartOfAccounts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(InputSchema)
   .handler(async ({ data, context }) => {
+    await requireAnyPermission(context.claims, [PERMISSIONS.rulesWrite]);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const db = context.supabase as any;
 

@@ -31,35 +31,18 @@ export type MetricTone = "revenue" | "grossProfit" | "cost" | "result";
  * line doing the first line's job, and four of them inside an outer bordered panel was three levels
  * of box for one row of numbers.
  */
-const TON: Record<MetricTone, { card: string; emphasised: string; tile: string; symbol: string }> =
-  {
-    revenue: {
-      card: "bg-emerald-50",
-      emphasised: "bg-emerald-100/70",
-      tile: "bg-emerald-100",
-      symbol: "text-emerald-700",
-    },
-    // Deliberately not a second green. The reference gave revenue and gross profit the same green,
-    // so two different figures read as one repeated card.
-    grossProfit: {
-      card: "bg-sky-50",
-      emphasised: "bg-sky-100/70",
-      tile: "bg-sky-100",
-      symbol: "text-sky-700",
-    },
-    cost: {
-      card: "bg-rose-50",
-      emphasised: "bg-rose-100/70",
-      tile: "bg-rose-100",
-      symbol: "text-rose-700",
-    },
-    result: {
-      card: "bg-violet-50",
-      emphasised: "bg-violet-100/70",
-      tile: "bg-violet-100",
-      symbol: "text-violet-700",
-    },
-  };
+const BRAND_TONE = {
+  card: "bg-brand-tint",
+  emphasised: "bg-brand-soft/30",
+  tile: "bg-brand-soft/30",
+  symbol: "text-brand-dark",
+};
+const TON: Record<MetricTone, typeof BRAND_TONE> = {
+  revenue: BRAND_TONE,
+  grossProfit: BRAND_TONE,
+  cost: BRAND_TONE,
+  result: BRAND_TONE,
+};
 
 export interface MetricField {
   key: string;
@@ -119,7 +102,7 @@ function ComparisonRow({
     // Colour appears HERE and nowhere else on the card. The reference design tinted the whole card
     // by metric identity (revenue green, costs red) and then coloured the arrow by judgement, so a
     // worsening loss sat on a green ground with a green arrow. One colour system, one meaning.
-    <span className={cn("flex items-center gap-1", gut ? "text-emerald-700" : "text-red-700")}>
+    <span className={cn("flex items-center gap-1", gut ? "text-success" : "text-destructive")}>
       <Arrow className="size-3 shrink-0" />
       <span className="tabular-nums">
         {delta > 0 ? "+" : ""}
@@ -144,6 +127,7 @@ export function MetricsRow({
   noData,
   laden,
   marginsHint,
+  columns = 4,
 }: {
   fields: MetricField[];
   /** Nothing in scope. Values render as "—" rather than as a confident 0,00 €. */
@@ -157,12 +141,18 @@ export function MetricsRow({
   laden?: boolean;
   /** Shown when margins had to be withheld, so "—" is explained rather than just printed. */
   marginsHint?: { title: string; text: string } | null;
+  columns?: 3 | 4;
 }) {
   return (
     <section>
       {/* No heading and no "amounts are in EUR" line: the cards name themselves, the period is
           already stated by the chips above, and every figure on the screen carries its € sign. */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div
+        className={cn(
+          "grid grid-cols-1 gap-3 sm:grid-cols-2",
+          columns === 3 ? "xl:grid-cols-3" : "xl:grid-cols-4",
+        )}
+      >
         {fields.map((f) => {
           const Icon = f.icon;
           const ton = f.ton ? TON[f.ton] : null;

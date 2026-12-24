@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { TABLE } from "@/config/tables";
 import { queryKeys } from "@/data/keys";
@@ -52,6 +52,151 @@ export function useSuppliers(opts?: { includeDeleted?: boolean; search?: string 
           count?: number | null;
         }>;
       });
+    },
+  });
+}
+
+export type SupplierListStatus = "active" | "deleted" | "all";
+export type SupplierListSort = "name" | "total" | "createdAt" | "updatedAt";
+
+export interface SupplierPageFilter {
+  status: SupplierListStatus;
+  search?: string;
+  withoutAddress?: boolean;
+  sort: SupplierListSort;
+  dir: "asc" | "desc";
+  page: number;
+  pageSize: number;
+}
+
+export interface SupplierPageRow {
+  supplier: Supplier;
+  documentCount: number;
+  documentTotal: number;
+  defaultIban: string | null;
+  hasUnconfirmedAccount: boolean;
+}
+
+export function useSupplierPage(filter: SupplierPageFilter) {
+  const search = (filter.search ?? "").trim();
+  return useQuery({
+    queryKey: ["suppliers", "page", { ...filter, search }],
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<{ rows: SupplierPageRow[]; total: number }> => {
+      const { data: page, error: pageError } = await sb.rpc("supplier_page", {
+        p_status: filter.status,
+        p_search: search,
+        p_without_address: filter.withoutAddress ?? false,
+        p_sort: filter.sort,
+        p_dir: filter.dir,
+        p_limit: filter.pageSize,
+        p_offset: (filter.page - 1) * filter.pageSize,
+      });
+      if (pageError) throw pageError;
+      const records = (page ?? []) as {
+        id: string;
+        document_count: number | string;
+        document_total: number | string;
+        default_iban: string | null;
+        has_unconfirmed_account: boolean;
+        total_count: number | string;
+      }[];
+      const total = Number(records[0]?.total_count ?? 0);
+      if (records.length === 0) return { rows: [], total };
+      const { data, error } = await sb
+        .from(TABLE.suppliers)
+        .select("*")
+        .in(
+          "id",
+          records.map((r) => r.id),
+        );
+      if (error) throw error;
+      const byId = new Map(((data ?? []) as Supplier[]).map((row) => [row.id, row]));
+      const rows = records.flatMap((r) => {
+        const supplier = byId.get(r.id);
+        return supplier
+          ? [
+              {
+                supplier,
+                documentCount: Number(r.document_count),
+                documentTotal: Number(r.document_total),
+                defaultIban: r.default_iban,
+                hasUnconfirmedAccount: r.has_unconfirmed_account,
+              },
+            ]
+          : [];
+      });
+      return { rows, total };
+    },
+  });
+}
+
+export function useSupplierWithoutAddressCount(status: SupplierListStatus) {
+  return useQuery({
+    queryKey: ["suppliers", "without-address-count", status],
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<number> => {
+      const { data, error } = await sb.rpc("supplier_without_address_count", { p_status: status });
+      if (error) throw error;
+      return Number(data ?? 0);
+    },
+  });
+}
+
+export function useSuppliersByIds(ids: string[], includeDeleted: boolean) {
+  const wanted = [...new Set(ids)].sort();
+  return useQuery({
+    queryKey: ["suppliers", "by-id", includeDeleted, wanted.join(",")],
+    staleTime: STALE,
+    enabled: wanted.length > 0,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<Supplier[]> => {
+      let query = sb.from(TABLE.suppliers).select("*").in("id", wanted);
+      if (!includeDeleted) query = query.is("deleted_at", null);
+      const { data, error } = await query;
+      if (error) throw error;
+      return (data ?? []) as Supplier[];
+    },
+  });
+}
+
+export function useSupplierNamesByIds(ids: string[]) {
+  const wanted = [...new Set(ids)].sort();
+  return useQuery({
+    queryKey: ["suppliers", "names-by-id", wanted.join(",")],
+    staleTime: STALE,
+    enabled: wanted.length > 0,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<Map<string, string>> => {
+      const { data, error } = await sb.from(TABLE.suppliers).select("id, name").in("id", wanted);
+      if (error) throw error;
+      return new Map(((data ?? []) as { id: string; name: string }[]).map((r) => [r.id, r.name]));
+    },
+  });
+}
+
+export function useSupplierNames() {
+  return useQuery({
+    queryKey: ["suppliers", "names"],
+    staleTime: STALE,
+    queryFn: async (): Promise<Map<string, string>> => {
+      const rows = await fetchAllRows<{ id: string; name: string }>(
+        (from, to, withCount) =>
+          sb
+            .from(TABLE.suppliers)
+            .select("id, name", withCount ? { count: "exact" } : undefined)
+            .is("deleted_at", null)
+            .order("name", { ascending: true })
+            .order("id")
+            .range(from, to) as unknown as Promise<{
+            data: { id: string; name: string }[] | null;
+            error: unknown;
+            count?: number | null;
+          }>,
+      );
+      return new Map(rows.map((row) => [row.id, row.name]));
     },
   });
 }

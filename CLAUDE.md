@@ -255,6 +255,8 @@ locale, never a rendered string typed into a component.
 
 ## Key references
 
+- `src/config/features/README.md` — the one place for every switch, flag and default; start here for
+  what a client can turn off. `FEATURES.md` next to it is generated.
 - `.dev/plans/features/project-roadmap.md` — the client's 7-step product vision.
 - `.dev/plans/features/eingangsrechnungen-feature.md` — the incoming-invoices screen.
 - `.dev/plans/features/hub-action-items.md` — current front-end to-dos.

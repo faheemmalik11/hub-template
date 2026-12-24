@@ -62,7 +62,7 @@ import {
   useDocumentsForPropertyPages,
   useFetchNextSentinel,
   useSuppliers,
-  usePropertyDocumentAggregate,
+  usePropertyDetailTotals,
   useProperties,
   usePropertyCompanyIndex,
   useTranslation,
@@ -87,6 +87,11 @@ import type { PropertyData, PropertyAssignment, PropertiesConfig } from "./confi
 // (see `zeitraum-optionen`), so this screen no longer derives months and years from its own rows.
 const ALL_PERIODS = PERIOD_ALL;
 const VAT_STATUS_OPTIONS = ["taxable", "exempt", "gemischt"] as const;
+
+function vatStatusChoices(current: string): string[] {
+  const known: string[] = [...VAT_STATUS_OPTIONS];
+  return current === "__none" || known.includes(current) ? known : [...known, current];
+}
 const OWNERSHIP_OPTIONS = ["own", "client"] as const;
 
 type OForm = {
@@ -165,33 +170,6 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
     documentsQ.fetchNextPage,
   );
 
-  /**
-   * The narrow projection every page-level figure is computed from.
-   *
-   * The header total, the period picker's options and the company-mismatch warning all describe the
-   * COMPLETE set, so none of them can come from one page of rows.
-   */
-  const aggregateQ = usePropertyDocumentAggregate(
-    property?.id ?? null,
-    code,
-    !propertiesQ.isLoading,
-  );
-  const allDocuments = useMemo(() => aggregateQ.data ?? [], [aggregateQ.data]);
-  const totalsReady = aggregateQ.data !== undefined;
-
-  // The same period the rows are fetched for, applied to the aggregate set, so the total in the
-  // heading describes exactly the rows underneath it.
-  const documentsImPeriod = useMemo(() => {
-    if (!range.fromDate && !range.toDate) return allDocuments;
-    return allDocuments.filter((b) => {
-      if (!b.document_date) return false;
-      if (range.fromDate && b.document_date < range.fromDate) return false;
-      if (range.toDate && b.document_date > range.toDate) return false;
-      return true;
-    });
-  }, [allDocuments, range]);
-  const total = documentsImPeriod.reduce((s, b) => s + (b.amount_gross ?? 0), 0);
-
   // Memoised, not derived inline: a fresh array on every render makes every useMemo below it
   // recompute every render, which is exactly what the dependency it feeds is there to avoid.
   const companies = useMemo(
@@ -218,12 +196,23 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
    * Counted over the aggregate set, not the loaded page: a warning that grows as you scroll is
    * describing the scroll position rather than the property.
    */
-  const assignedCodes = useMemo(() => new Set(companies.map((c) => c.code)), [companies]);
+  const assignedCodes = useMemo(() => companies.map((c) => c.code), [companies]);
   const companyMatchesNot = (documentCompanyCode: string | null | undefined) =>
-    !!documentCompanyCode && assignedCodes.size > 0 && !assignedCodes.has(documentCompanyCode);
-  const differingDocuments = documentsImPeriod.filter((b) =>
-    companyMatchesNot(b.company_code),
-  ).length;
+    !!documentCompanyCode &&
+    assignedCodes.length > 0 &&
+    !assignedCodes.includes(documentCompanyCode);
+
+  const totalsQ = usePropertyDetailTotals(
+    property?.id ?? null,
+    code,
+    range,
+    assignedCodes,
+    !propertiesQ.isLoading,
+  );
+  const totalsReady = totalsQ.data !== undefined;
+  const allDocumentsCount = totalsQ.data?.allTimeCount ?? 0;
+  const total = totalsQ.data?.periodTotal ?? 0;
+  const differingDocuments = totalsQ.data?.periodCompanyMismatchCount ?? 0;
 
   const supplierById = useMemo(
     () => new Map((suppliersQ.data ?? []).map((l) => [l.id, l])),
@@ -511,10 +500,10 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
               <AlertDialogTitle>{t("properties.detail.archiveDialog.title")}</AlertDialogTitle>
               <AlertDialogDescription>
                 {t("properties.detail.archiveDialog.desc")}
-                {totalsReady && allDocuments.length > 0
+                {totalsReady && allDocumentsCount > 0
                   ? " " +
                     t("properties.detail.archiveDialog.withDocuments", {
-                      count: allDocuments.length,
+                      count: allDocumentsCount,
                     })
                   : ""}
               </AlertDialogDescription>
@@ -817,7 +806,7 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
                 <Table containerClassName="max-h-[26rem]">
                   <TableHeader>
                     <TableRow className="bg-muted/40 [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-muted">
-                      <TableHead>{t("properties.detail.col.supplier")}</TableHead>
+                      <TableHead>{t("properties.detail.issuerColumn")}</TableHead>
                       <TableHead>{t("properties.detail.col.company")}</TableHead>
                       <TableHead>{t("properties.detail.col.date")}</TableHead>
                       <TableHead>{t("properties.detail.col.vat")}</TableHead>
@@ -880,7 +869,7 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
                     {documentsReady && documents.length === 0 && (
                       <TableRow>
                         <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
-                          {allDocuments.length === 0
+                          {allDocumentsCount === 0
                             ? t("properties.detail.noDocuments")
                             : t("properties.detail.noDocumentsInPeriod")}
                         </TableCell>
@@ -947,7 +936,7 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
                 {!documentsReady && <SectionSkeleton className="h-40" />}
                 {documentsReady && documents.length === 0 && (
                   <p className="rounded-lg border border-border px-4 py-12 text-center text-sm text-muted-foreground">
-                    {allDocuments.length === 0
+                    {allDocumentsCount === 0
                       ? t("properties.detail.noDocuments")
                       : t("properties.detail.noDocumentsInPeriod")}
                   </p>
@@ -1020,7 +1009,7 @@ export function PropertyDetail({ code, config }: { code: string; config: Propert
                   placeholder="—"
                   options={[
                     { value: "__none", label: t("properties.none") },
-                    ...VAT_STATUS_OPTIONS.map((s) => ({
+                    ...vatStatusChoices(f.vat_status).map((s) => ({
                       value: s,
                       label: t(`properties.vatStatus.${s}`),
                     })),

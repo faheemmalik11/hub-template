@@ -97,7 +97,7 @@ Deno.serve(async (req) => {
   try {
     const url = new URL(req.url);
     const batchSize = Math.min(
-      Math.max(Number(url.searchParams.get("batch")) || DEFAULT_BATCH, 1),
+      Math.max(Math.floor(Number(url.searchParams.get("batch"))) || DEFAULT_BATCH, 1),
       200,
     );
     const cfg = pleoConfig();

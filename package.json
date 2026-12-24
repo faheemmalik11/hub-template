@@ -9,6 +9,7 @@
     "dev": "node scripts/build/copy-pdfjs-wasm.mjs && vite dev",
     "format": "prettier --write .",
     "lint": "eslint .",
+    "e2e": "playwright test -c tests/practice-smoke/smoke.config.ts",
     "test": "node --import ./scripts/test/resolve-aliases.mjs --test \"src/**/*.test.ts\"",
     "postinstall": "node scripts/build/copy-pdfjs-wasm.mjs",
     "preview": "vite preview",

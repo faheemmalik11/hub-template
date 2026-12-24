@@ -60,6 +60,7 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { layout?: DialogLayout }
 >(({ className, children, layout = "sections", ...props }, ref) => {
   const sections = layout === "sections" ? splitSections(children) : null;
+  const hasBody = !!sections && sections.body.length > 0;
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -77,19 +78,26 @@ const DialogContent = React.forwardRef<
         {sections ? (
           <>
             {sections.header.length > 0 && (
-              <div className="shrink-0 border-b px-4 pb-4 pr-12 pt-5 sm:px-6 sm:pt-6">
+              <div
+                className={cn(
+                  "shrink-0 px-4 pb-4 pr-12 pt-5 sm:px-6 sm:pt-6",
+                  (hasBody || sections.footer.length === 0) && "border-b",
+                )}
+              >
                 {sections.header}
               </div>
             )}
-            <div
-              className={cn(
-                "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto px-4 sm:px-6",
-                sections.header.length > 0 ? "pt-4" : "pt-5 sm:pt-6",
-                sections.footer.length > 0 ? "pb-4" : "pb-5 sm:pb-6",
-              )}
-            >
-              {sections.body}
-            </div>
+            {hasBody && (
+              <div
+                className={cn(
+                  "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto px-4 sm:px-6",
+                  sections.header.length > 0 ? "pt-4" : "pt-5 sm:pt-6",
+                  sections.footer.length > 0 ? "pb-4" : "pb-5 sm:pb-6",
+                )}
+              >
+                {sections.body}
+              </div>
+            )}
             {sections.footer.length > 0 && (
               <div className="shrink-0 border-t px-4 py-3 sm:px-6 sm:py-4">{sections.footer}</div>
             )}

@@ -1,3 +1,5 @@
+import { parseDecimalText } from "@/lib/data/decimal-input";
+import { SUPPORTED_MAX_YEAR, SUPPORTED_MIN_YEAR } from "@/lib/data/date-input";
 import { useMemo, useState } from "react";
 import { Plus, Repeat, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -37,8 +39,8 @@ import { englishManualBookingsLabels, type ManualBookingsLabels } from "./labels
 
 const ALL = "__all";
 const NONE = "__none";
-const YEAR_MIN = 1900;
-const YEAR_MAX = 2999;
+const YEAR_MIN = SUPPORTED_MIN_YEAR;
+const YEAR_MAX = SUPPORTED_MAX_YEAR;
 
 type SortKey = "periodAsc" | "periodDesc" | "amountDesc" | "amountAsc" | "category";
 
@@ -386,7 +388,7 @@ function BookingDialog({
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const amountNum = Number(amount.replace(",", "."));
+  const amountNum = parseDecimalText(amount) ?? Number.NaN;
   const endMonthWithoutYear = recurring && !!endMonth && !endYear;
   const endBeforeStart =
     recurring && !!endMonth && !!endYear && periodOf(endMonth, endYear) < periodOf(month, year);

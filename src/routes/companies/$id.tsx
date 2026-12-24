@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useShellLeafLabel } from "@/kit/components/shell";
 import { useEffect, useMemo, useState } from "react";
 import {
   Archive,
@@ -38,6 +39,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldErrorText, RequiredStern } from "@/components/ui/form-field";
@@ -176,6 +178,7 @@ function CompanyDetailPage() {
     setVisitedTabs((prev) => (prev.has(tab) ? prev : new Set(prev).add(tab)));
   }, [tab]);
   const companyQ = useCompany(id);
+  useShellLeafLabel(companyQ.data?.name ?? null);
   const companyCode = companyQ.data?.code;
   const propertiesQ = useProperties();
   const propertyCompaniesQ = usePropertyCompanies();
@@ -465,10 +468,7 @@ function CompanyDetailPage() {
     if (outgoingSiteUrl !== (g.outgoing_invoice_filing_site_url ?? null))
       changes.outgoing_invoice_filing_site_url = outgoingSiteUrl;
     const overhead = f.overhead.trim();
-    if (overhead !== "" && !/^[1-9]\d{0,8}$/.test(overhead)) {
-      setError({ overhead: t("companies.detail.field.overheadCentreInvalid") });
-      return;
-    }
+    const overheadInvalid = overhead !== "" && !/^[1-9]\d{0,8}$/.test(overhead);
     const overheadNumber = overhead === "" ? null : Number(overhead);
     if (overheadNumber !== (g.overhead_cost_centre ?? null)) {
       changes.overhead_cost_centre = overheadNumber;
@@ -486,8 +486,12 @@ function CompanyDetailPage() {
     // Same shared schema as the create dialog, so both ask for exactly the same thing and both
     // can point at the offending field instead of firing one toast that names every problem.
     const parsed = companySchema(t).safeParse({ code: f.code, name: f.name });
-    if (!parsed.success) {
-      setError(fieldError(parsed.error));
+    const problems = {
+      ...(parsed.success ? {} : fieldError(parsed.error)),
+      ...(overheadInvalid ? { overhead: t("companies.detail.field.overheadCentreInvalid") } : {}),
+    };
+    if (Object.keys(problems).length > 0) {
+      setError(problems);
       return;
     }
     setError({});
@@ -863,9 +867,9 @@ function CompanyDetailPage() {
             )}
             {assignmentDialog && (
               <AssignmentDialog
-                fest={{ art: "gesellschaft", companyId: id }}
+                fixedSide={{ kind: "company", companyId: id }}
                 link={assignmentDialog.link}
-                assign={[...propertyLinks.keys()]}
+                alreadyAssignedIds={[...propertyLinks.keys()]}
                 onClose={() => setAssignmentDialog(null)}
               />
             )}
@@ -1170,10 +1174,12 @@ function CompanyDetailPage() {
                 SQL. Updating a company is admin-only, so this field is too. */}
             <div className="space-y-1">
               <Label>{t("companies.detail.field.overheadCentre")}</Label>
-              <Input
-                inputMode="numeric"
+              <AmountInput
+                kind="integer"
+                maxLength={9}
+                hideProblem
                 value={f.overhead}
-                onChange={(e) => setF("overhead", e.target.value)}
+                onValueChange={(next) => setF("overhead", next)}
                 aria-invalid={!!error.overhead}
                 placeholder={t("companies.detail.field.overheadCentrePlaceholder")}
               />

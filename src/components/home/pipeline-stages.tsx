@@ -4,7 +4,7 @@ import { DashboardPanel } from "@/components/dashboard/panel";
 import { StageTiles, type StageTile } from "@/components/dashboard/stage-tiles";
 import { PeriodPicker, useStoredPeriod } from "@/components/home/period-picker";
 import { overviewPeriodRange } from "@/lib/data/format";
-import { useDocumentsKanbanCounts } from "@/data";
+import { useOverviewWorkflowCounts } from "@/data";
 import { useTranslation } from "@/lib/i18n";
 
 // Nine workflow_status values summed into six tiles; the mapping below is explicit so the sum stays auditable.
@@ -41,10 +41,7 @@ export function PipelineStages() {
       }),
     [period],
   );
-  const countsQ = useDocumentsKanbanCounts({
-    fromDate: range.fromDate ?? undefined,
-    toDate: range.toDate ?? undefined,
-  });
+  const countsQ = useOverviewWorkflowCounts(range.fromDate, range.toDate);
 
   const stages = useMemo<StageTile[]>(() => {
     const counts = countsQ.data ?? {};

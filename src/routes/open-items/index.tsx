@@ -32,27 +32,23 @@ import {
   useBankTransactionsPage,
   useDocument,
   useCostAnalysisCategories,
-  useConfirmedAllocations,
-  useConfirmedOutgoingAllocations,
+  useConfirmedAllocationsForTransactions,
   useCompanies,
-  useSuppliers,
-  useNotMatchableDocuments,
+  useSupplierNamesByIds,
+  useOpenInvoiceBlockedCount,
+  useOpenInvoicePage,
   useActingCapabilities,
   useLexwareLinkedIds,
-  useOpenDocuments,
   useOutgoingInvoice,
-  useOutgoingInvoices,
   useSetTransactionCategory,
 } from "@/data";
 import { useCategoryOptions } from "@/components/assignment/new-rule-dialog";
 import {
-  coveredAmount,
   errorText,
   formatDate,
   formatEUR,
   formatSignedEUR,
   todayLocal,
-  isFullyCovered,
   daysSince,
   dueBucket,
   DUE_BUCKETS,
@@ -205,8 +201,6 @@ interface OpenInvoiceRow {
   due: string | null;
   /** Why this row can never be settled by a bank movement. Null for a normal open item. */
   blocker: OpenItemBlocker | null;
-  /** Everything the counterparty box searches, lower-cased and joined once at build time. */
-  searchText: string;
   cashDiscount: DiscountOpportunity | null;
 }
 
@@ -323,7 +317,6 @@ function OpenItemPage() {
   const [sortMissing, setSortMissing] = useState<MissingSort>(sortMissingParam ?? "date");
   const [dirMissing, setDirMissing] = useState<SortDir>(dirMissingParam ?? "desc");
 
-  const openQ = useOpenDocuments();
   const lexwareLinked = useLexwareLinkedIds(paymentsHandledExternally).data;
   const mayMarkPaid = useActingCapabilities().canAlsPerson(PERMISSIONS.paymentsWrite);
   const paidAction = (row: { id: string; type: string; nr?: string | null }) => {
@@ -336,11 +329,8 @@ function OpenItemPage() {
       return <span className="text-xs text-muted-foreground">{t("openItems.notInLexware")}</span>;
     return <MarkPaidButton documentId={row.id} name={row.nr ?? "—"} />;
   };
-  const blockedQ = useNotMatchableDocuments();
-  const allocationsQ = useConfirmedAllocations();
-  const outgoingInvoicesQ = useOutgoingInvoices();
-  const outgoingAllocationsQ = useConfirmedOutgoingAllocations();
-  const suppliersQ = useSuppliers();
+  const blockedCountQ = useOpenInvoiceBlockedCount();
+  const blockedCount = blockedCountQ.data ?? 0;
   const companiesQ = useCompanies();
   const companyById = useMemo(
     () => new Map((companiesQ.data ?? []).map((g) => [g.id, g])),
@@ -395,139 +385,15 @@ function OpenItemPage() {
   // The match panel fetches its own candidate/search pools internally (see match-panel/), scoped
   // to whichever single row it's open for -- nothing to load here at the page level for it.
 
-  // Memoized: the ?? fallback would mint a fresh Map on every render, which would then invalidate
-  // every useMemo below on every render.
-  const allocatedByTxn = useMemo(
-    () => allocationsQ.data?.byTransaction ?? new Map<string, number>(),
-    [allocationsQ.data],
-  );
-  const outgoingMatchedByInvoice = useMemo(
-    () => outgoingAllocationsQ.data?.byInvoice ?? new Map<string, number>(),
-    [outgoingAllocationsQ.data],
-  );
-  const outgoingAllocatedByTxn = useMemo(
-    () => outgoingAllocationsQ.data?.byTransaction ?? new Map<string, number>(),
-    [outgoingAllocationsQ.data],
-  );
-  const supplierById = useMemo(
-    () => new Map((suppliersQ.data ?? []).map((l) => [l.id, l])),
-    [suppliersQ.data],
-  );
+  const allocationsQ = useConfirmedAllocationsForTransactions(missingRows.map((txn) => txn.id));
+  const allocatedFor = (txn: BankTransaction) => {
+    const figures = allocationsQ.data?.get(txn.id);
+    return (txn.amount < 0 ? figures?.incoming : figures?.outgoing) ?? 0;
+  };
   // The LOCAL day. `new Date().toISOString().slice(0,10)` is the UTC one, which between local
   // midnight and 01:00/02:00 is still yesterday, so an invoice that fell due at midnight was not
   // flagged overdue for the first hour or two of the day. See heuteLokal() in format.ts.
   const today = todayLocal();
-
-  // An invoice stays an open item until it is actually COVERED, not merely until it has a match: a
-  // 1.000 invoice with 400 matched still owes 600, so it has to remain here and remain pickable in
-  // the manual tab. That test now lives in the database (view v_open_items, migration
-  // 20260819210000) instead of being recomputed in the browser out of the whole invoices table.
-  // which is what made this screen load 5.7 MB to render 28 rows.
-  // Memoized: the ?? fallback would mint a fresh array on every render, which would then
-  // invalidate the row-assembly memo below on every render.
-  const openDocuments = useMemo(() => openQ.data ?? [], [openQ.data]);
-  const blockedDocuments = useMemo(() => blockedQ.data ?? [], [blockedQ.data]);
-  // Outgoing-direction mirror (migration 0045). Outgoing invoices have no view of their own: there
-  // are few of them and their coverage math is the same helper, so they stay client-side.
-  //
-  // status === "open" is required alongside the coverage check: a draft (not yet a real
-  // invoice) or a voided (cancelled) outgoing invoice can still have amount_gross set and no
-  // confirmed match, so coverage alone let it show up here as "open" money owed to us that isn't
-  // real. useOpenOutgoingInvoicesInfinite (the manual-search picker's own query, see
-  // match-panel/manual-search.tsx) already filters on status server-side for exactly this
-  // reason; this client-side list now matches it.
-  const openOutgoingInvoices = useMemo(
-    () =>
-      (outgoingInvoicesQ.data ?? []).filter(
-        (oi) =>
-          oi.status === "open" &&
-          // The alreadyPaid flag only ever mattered for a "paidoff" voucher, which the guard above
-          // already excludes -- always false here, not oi.status === "paidoff" (which TS
-          // correctly flags as unreachable once narrowed to "open").
-          !isFullyCovered(
-            oi.amount_gross,
-            coveredAmount(oi.amount_gross, outgoingMatchedByInvoice.get(oi.id) ?? 0, false),
-          ),
-      ),
-    [outgoingInvoicesQ.data, outgoingMatchedByInvoice],
-  );
-
-  // Tab A, unified: both directions merged into ONE list (a Typ badge per row instead of two
-  // separately-shaped tables), filtered, then sorted by whichever header was clicked.
-  const allDocumentsRows = useMemo<OpenInvoiceRow[]>(() => {
-    const rows: OpenInvoiceRow[] = [];
-    const source = showBlocked ? blockedDocuments : openDocuments;
-    for (const b of source) {
-      const issuerName =
-        (b.supplier_id ? supplierById.get(b.supplier_id)?.name : null) ?? b.issuer ?? "";
-      const company = b.company_id ? companyById.get(b.company_id) : undefined;
-      rows.push({
-        type: "incoming",
-        id: b.id,
-        companyId: b.company_id,
-        supplierId: b.supplier_id,
-        counterparty: issuerName || "—",
-        nr: b.invoice_number,
-        amount: b.amount_gross,
-        matched: b.matched_sum,
-        datum: b.created_at,
-        invoiceDate: b.document_date,
-        due: b.due_date,
-        cashDiscount: discountOpportunity(b, today),
-        blocker: b.open_blocker,
-        searchText: searchTextFor([
-          issuerName,
-          b.invoice_number,
-          b.company_code,
-          company?.name,
-          b.property_code,
-          b.cost_category,
-          b.amount_gross,
-        ]),
-      });
-    }
-    // The blocker list is an incoming-side concept only (it comes out of v_open_items), so the
-    // outgoing half is skipped entirely while it is being shown rather than appearing unfiltered
-    // beside rows that mean something else.
-    if (!showBlocked) {
-      for (const oi of openOutgoingInvoices) {
-        const customerName = oi.customers?.name ?? "";
-        const company = oi.company_id ? companyById.get(oi.company_id) : undefined;
-        rows.push({
-          type: "outgoing",
-          id: oi.id,
-          companyId: oi.company_id,
-          supplierId: null,
-          counterparty: customerName || "—",
-          nr: oi.invoice_number,
-          amount: oi.amount_gross,
-          matched: outgoingMatchedByInvoice.get(oi.id) ?? 0,
-          datum: oi.created_at,
-          invoiceDate: oi.invoice_date,
-          due: oi.due_date,
-          cashDiscount: null,
-          blocker: null,
-          searchText: searchTextFor([
-            customerName,
-            oi.invoice_number,
-            company?.code,
-            company?.name,
-            oi.amount_gross,
-          ]),
-        });
-      }
-    }
-    return rows;
-  }, [
-    today,
-    showBlocked,
-    blockedDocuments,
-    openDocuments,
-    openOutgoingInvoices,
-    outgoingMatchedByInvoice,
-    supplierById,
-    companyById,
-  ]);
 
   const invoiceRange = useMemo(
     () =>
@@ -538,39 +404,55 @@ function OpenItemPage() {
     [periodInvoices],
   );
   const searchDocuments = useDebouncedValue(fCounterpartyDocuments, SEARCH_DEBOUNCE_MS);
-  const openItemRows = useMemo<OpenInvoiceRow[]>(() => {
-    const term = normaliseSearch(searchDocuments);
-    const filtered = allDocumentsRows.filter((row) => {
-      if (cashDiscountParam === "closing" && row.cashDiscount?.state !== "closing") return false;
-      // Invoice date, falling back to the ingest date for rows the extraction never dated —
-      // the same fallback sortDatum() uses, so filtering and sorting agree on which day a row is.
-      const datum = (row.invoiceDate ?? row.datum)?.slice(0, 10);
-      if (invoiceRange.fromDate && (!datum || datum < invoiceRange.fromDate)) return false;
-      if (invoiceRange.toDate && (!datum || datum > invoiceRange.toDate)) return false;
-      if (fDue !== "all" && dueBucket(row.due, today) !== fDue) return false;
-      if (!showBlocked && fDocumentsType !== "all" && row.type !== fDocumentsType) return false;
-      if (fCompanyDocuments === WITHOUT_COMPANY) {
-        if (row.companyId !== null) return false;
-      } else if (fCompanyDocuments !== ALL_COMPANIES && row.companyId !== fCompanyDocuments) {
-        return false;
-      }
-      // Every term has to appear somewhere in the row, so "hansen 2024" narrows rather than widens.
-      return term.every((part) => row.searchText.includes(part));
-    });
-    return sortDocumentRows(filtered, sortDocuments, dirDocuments);
-  }, [
-    allDocumentsRows,
-    invoiceRange,
-    cashDiscountParam,
-    showBlocked,
-    fDocumentsType,
-    fDue,
-    today,
-    fCompanyDocuments,
-    searchDocuments,
-    sortDocuments,
-    dirDocuments,
-  ]);
+  const invoicesQ = useOpenInvoicePage({
+    companyId:
+      fCompanyDocuments === ALL_COMPANIES || fCompanyDocuments === WITHOUT_COMPANY
+        ? undefined
+        : fCompanyDocuments,
+    withoutCompany: fCompanyDocuments === WITHOUT_COMPANY,
+    type: fDocumentsType === "all" ? undefined : fDocumentsType,
+    due: fDue,
+    fromDate: invoiceRange.fromDate ?? undefined,
+    toDate: invoiceRange.toDate ?? undefined,
+    search: searchDocuments,
+    closingDiscount: cashDiscountParam === "closing",
+    blocked: showBlocked,
+    sort: sortDocuments,
+    dir: dirDocuments,
+    page: pageDocuments,
+    pageSize,
+  });
+  const documentRows = useMemo<OpenInvoiceRow[]>(
+    () =>
+      (invoicesQ.data?.rows ?? []).map((row) => ({
+        type: row.type,
+        id: row.id,
+        companyId: row.companyId,
+        supplierId: row.supplierId,
+        counterparty: row.counterparty || "—",
+        nr: row.nr,
+        amount: row.amount,
+        matched: row.matched,
+        datum: row.datum,
+        invoiceDate: row.invoiceDate,
+        due: row.due,
+        cashDiscount:
+          row.type === "incoming"
+            ? discountOpportunity(
+                {
+                  early_payment_deadline: row.earlyPaymentDeadline,
+                  early_payment_discount_percent: row.earlyPaymentDiscountPercent,
+                  early_payment_discount_amount: row.earlyPaymentDiscountAmount,
+                  amount_gross: row.amount,
+                },
+                today,
+              )
+            : null,
+        blocker: row.blocker,
+      })),
+    [invoicesQ.data, today],
+  );
+  const documentTotal = invoicesQ.data?.total ?? 0;
 
   // Partially allocated transactions keep matching_status 'open' (migration 0024), so they arrive
   // here on their own and stay available for the receipts that still have to explain the rest.
@@ -591,8 +473,7 @@ function OpenItemPage() {
   );
 
   function openRest(txn: BankTransaction): number {
-    const assigned = (txn.amount < 0 ? allocatedByTxn : outgoingAllocatedByTxn).get(txn.id) ?? 0;
-    return Math.max(Math.abs(txn.amount) - assigned, 0);
+    return Math.max(Math.abs(txn.amount) - allocatedFor(txn), 0);
   }
 
   // Split on purpose. A type filter still has an empty state worth naming ("no open outgoing
@@ -627,10 +508,9 @@ function OpenItemPage() {
 
   const page = tab === "invoices" ? pageDocuments : pageMissing;
   const setPage = tab === "invoices" ? setPageDocuments : setPageMissing;
-  const rows = tab === "missing" ? missingRows : openItemRows;
   // The payments tab is paged by the server, so its total is the count that came back with the
   // page, not the length of what is in memory.
-  const total = tab === "missing" ? missingTotal : openItemRows.length;
+  const total = tab === "missing" ? missingTotal : documentTotal;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   // Clamp rather than reset: if the list shrinks under you (a link removes both sides), land on the
   // last real page instead of an empty one.
@@ -638,10 +518,8 @@ function OpenItemPage() {
   const fromDate = total === 0 ? 0 : (safePage - 1) * pageSize + 1;
   const toDate = Math.min(safePage * pageSize, total);
   // The payments tab already holds exactly one page; only the invoice side still slices.
-  const pageRows =
-    tab === "missing" ? rows : rows.slice((safePage - 1) * pageSize, safePage * pageSize);
-  const documentsPage = tab === "invoices" ? (pageRows as OpenInvoiceRow[]) : [];
-  const missingPage = tab === "missing" ? (pageRows as BankTransaction[]) : [];
+  const documentsPage = tab === "invoices" ? documentRows : [];
+  const missingPage = tab === "missing" ? missingRows : [];
 
   function writeSortParam(patch: Record<string, unknown>) {
     void navigate({
@@ -744,7 +622,7 @@ function OpenItemPage() {
 
   const matchRowInList =
     openMatch?.kind === "invoice"
-      ? (allDocumentsRows.find((r) => r.id === openMatch.id && r.type === openMatch.type) ?? null)
+      ? (documentRows.find((r) => r.id === openMatch.id && r.type === openMatch.type) ?? null)
       : null;
   const matchTxnInList =
     openMatch?.kind === "transaction"
@@ -764,6 +642,9 @@ function OpenItemPage() {
       : "";
   const missingTxnId = openMatch?.kind === "transaction" && !matchTxnInList ? openMatch.id : "";
   const documentFallbackQ = useDocument(missingDocumentId);
+  const supplierNameQ = useSupplierNamesByIds(
+    documentFallbackQ.data?.supplier_id ? [documentFallbackQ.data.supplier_id] : [],
+  );
   const outgoingInvoiceFallbackQ = useOutgoingInvoice(missingOutgoingInvoiceId);
   const txnFallbackQ = useBankTransaction(missingTxnId);
 
@@ -788,8 +669,7 @@ function OpenItemPage() {
     if (openMatch.type === "incoming") {
       const b = documentFallbackQ.data;
       if (!b) return null;
-      const issuerName =
-        (b.supplier_id ? supplierById.get(b.supplier_id)?.name : null) ?? b.issuer ?? "";
+      const issuerName = supplierNameQ.data?.get(b.supplier_id ?? "") ?? b.issuer ?? "";
       return {
         kind: "invoice",
         id: b.id,
@@ -841,7 +721,7 @@ function OpenItemPage() {
               className="flex w-full shrink-0 rounded-md border border-border p-0.5 sm:inline-flex sm:w-auto"
               data-tour="reconcile-tabs"
             >
-              <TabButton active count={openItemRows.length} onClick={() => setTab("invoices")}>
+              <TabButton active count={documentTotal} onClick={() => setTab("invoices")}>
                 {t(
                   paymentsHandledExternally
                     ? "openItems.tab.unpaidBills"
@@ -976,7 +856,7 @@ function OpenItemPage() {
                         as a filter toggle, not dropped: an exclusion nobody can see is
                         indistinguishable from a bug, the same rule the whitelisted transactions on
                         tab B already follow. */}
-                      {blockedDocuments.length > 0 && (
+                      {blockedCount > 0 && (
                         <label className="flex cursor-pointer items-center gap-2 rounded-md bg-muted/50 p-2">
                           <Checkbox
                             checked={showBlocked}
@@ -986,7 +866,7 @@ function OpenItemPage() {
                             }}
                           />
                           <span className="text-sm text-foreground">
-                            {t("openItems.blocker.show", { count: blockedDocuments.length })}
+                            {t("openItems.blocker.show", { count: blockedCount })}
                           </span>
                         </label>
                       )}
@@ -1025,7 +905,7 @@ function OpenItemPage() {
               )}
               {showBlocked && (
                 <FilterChip
-                  label={t("openItems.blocker.show", { count: blockedDocuments.length })}
+                  label={t("openItems.blocker.show", { count: blockedCount })}
                   onClear={() => {
                     setShowBlocked(false);
                     setPageDocuments(1);
@@ -1046,11 +926,7 @@ function OpenItemPage() {
               className="flex w-full shrink-0 rounded-md border border-border p-0.5 sm:inline-flex sm:w-auto"
               data-tour="reconcile-tabs"
             >
-              <TabButton
-                active={false}
-                count={openItemRows.length}
-                onClick={() => setTab("invoices")}
-              >
+              <TabButton active={false} count={documentTotal} onClick={() => setTab("invoices")}>
                 {t(
                   paymentsHandledExternally
                     ? "openItems.tab.unpaidBills"
@@ -1237,34 +1113,15 @@ function OpenItemPage() {
 
       <div data-tour="reconcile-list">
         {tab === "invoices" ? (
-          openQ.isError ||
-          blockedQ.isError ||
-          outgoingInvoicesQ.isError ||
-          outgoingAllocationsQ.isError ? (
+          invoicesQ.isError ? (
             <div className="mt-4">
-              <ErrorState
-                error={
-                  openQ.error ??
-                  blockedQ.error ??
-                  outgoingInvoicesQ.error ??
-                  outgoingAllocationsQ.error
-                }
-                onRetry={() => {
-                  openQ.refetch();
-                  blockedQ.refetch();
-                  outgoingInvoicesQ.refetch();
-                  outgoingAllocationsQ.refetch();
-                }}
-              />
+              <ErrorState error={invoicesQ.error} onRetry={() => invoicesQ.refetch()} />
             </div>
-          ) : openQ.isLoading ||
-            blockedQ.isLoading ||
-            outgoingInvoicesQ.isLoading ||
-            outgoingAllocationsQ.isLoading ? (
+          ) : invoicesQ.isLoading ? (
             <div className="mt-4">
               <TableSkeleton rows={6} cols={8} />
             </div>
-          ) : openItemRows.length === 0 ? (
+          ) : documentTotal === 0 ? (
             <div className="mt-4">
               <EmptyState
                 title={t(
@@ -1581,16 +1438,11 @@ function OpenItemPage() {
                         receipt, so show how much of it is still unaccounted for. */}
                       <TableCell className="text-right font-medium tabular-nums">
                         {formatSignedEUR(txn.amount)}
-                        {((txn.amount < 0 ? allocatedByTxn : outgoingAllocatedByTxn).get(txn.id) ??
-                          0) > 0.01 && (
+                        {allocatedFor(txn) > 0.01 && (
                           <span className="block text-[0.7rem] font-normal leading-tight text-amber-700">
                             {t("openItems.missing.remainingOpen", {
                               rest: formatEUR(openRest(txn)),
-                              matched: formatEUR(
-                                (txn.amount < 0 ? allocatedByTxn : outgoingAllocatedByTxn).get(
-                                  txn.id,
-                                ) ?? 0,
-                              ),
+                              matched: formatEUR(allocatedFor(txn)),
                             })}
                           </span>
                         )}
@@ -1622,8 +1474,7 @@ function OpenItemPage() {
             {/* Mobile: one card per transaction, same fields and actions as the table row. */}
             <div className="mt-4 space-y-3 lg:hidden motion-safe:animate-in motion-safe:fade-in motion-safe:duration-300">
               {missingPage.map((txn) => {
-                const allocated =
-                  (txn.amount < 0 ? allocatedByTxn : outgoingAllocatedByTxn).get(txn.id) ?? 0;
+                const allocated = allocatedFor(txn);
                 return (
                   <div
                     key={txn.id}
@@ -1725,81 +1576,6 @@ function OpenItemPage() {
 }
 
 // ---- Filtering & sorting helpers ----
-
-/**
- * Everything one row can be found by, in one lower-cased string.
- *
- * The counterparty box used to match the issuer name and the invoice number and nothing else, so
- * typing a company code, an amount or a cost category found nothing on tab A while the identical
- * box one tab over searched the bank's full text. Amounts go in twice, German and plain, so both
- * "1.234,56" and "1234.56" hit the same row.
- */
-function searchTextFor(parts: (string | number | null | undefined)[]): string {
-  const pieces: string[] = [];
-  for (const part of parts) {
-    if (part == null || part === "") continue;
-    if (typeof part === "number") {
-      const raw = Math.abs(part).toFixed(2);
-      pieces.push(raw, raw.replace(".", ","));
-      continue;
-    }
-    pieces.push(part);
-  }
-  return pieces.join(" ").toLowerCase();
-}
-
-/** Search terms, lower-cased, with the thousands separators a typed amount usually carries. */
-function normaliseSearch(input: string): string[] {
-  return input
-    .toLowerCase()
-    .split(/\s+/)
-    .map((part) => part.replace(/\.(?=\d{3}\b)/g, "").trim())
-    .filter(Boolean);
-}
-
-function comparisonsText(a: string, b: string): number {
-  return a.localeCompare(b, "de", { sensitivity: "base" });
-}
-
-/** Nulls sort last in BOTH directions. An empty cell is never the most urgent thing on the list. */
-function comparisonsDatum(a: string | null, b: string | null, dir: SortDir): number {
-  if (a === b) return 0;
-  if (!a) return 1;
-  if (!b) return -1;
-  return dir === "asc" ? a.localeCompare(b) : b.localeCompare(a);
-}
-
-function sortDocumentRows(
-  rows: OpenInvoiceRow[],
-  column: DocumentsSort,
-  dir: SortDir,
-): OpenInvoiceRow[] {
-  const copy = [...rows];
-  copy.sort((a, b) => {
-    switch (column) {
-      case "counterparty": {
-        const v = comparisonsText(a.counterparty, b.counterparty);
-        return dir === "asc" ? v : -v;
-      }
-      case "amount": {
-        // By what is STILL OPEN, not the original total. That is the figure the column shows for a
-        // part-paid row and the one somebody sorting by size is after.
-        const ra = Math.max(Math.abs(a.amount ?? 0) - a.matched, 0);
-        const rb = Math.max(Math.abs(b.amount ?? 0) - b.matched, 0);
-        return dir === "asc" ? ra - rb : rb - ra;
-      }
-      case "received":
-        return comparisonsDatum(a.datum, b.datum, dir);
-      case "invoiceDate":
-        return comparisonsDatum(a.invoiceDate, b.invoiceDate, dir);
-      case "due":
-      default:
-        // The same fallback the cell renders, so the order can never contradict what is on screen.
-        return comparisonsDatum(urgencyDatum(a), urgencyDatum(b), dir);
-    }
-  });
-  return copy;
-}
 
 // ---- Row-level pieces ----
 

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TABLE } from "@/config/tables";
 import { STALE, actorEmail, insertChangeHistory, sb } from "@/data/client";
 import { compactIBAN, isPayableIBAN } from "@/lib/data/format";
+import { hasValidIbanChecksum } from "@/lib/data/iban-checksum";
 import type {
   InvoiceBankAccount,
   SupplierBankAccount,
@@ -180,13 +181,14 @@ export function useAddSupplierBankAccount(supplierId: string) {
       const iban = compactIBAN(input.iban);
       // Checked here as well as by the CHECK constraint, so a half-read IBAN comes back as
       // something the form can say rather than a Postgres constraint error.
-      if (!isPayableIBAN(iban)) throw new Error("IBAN_INVALID");
+      if (!hasValidIbanChecksum(iban)) throw new Error("IBAN_INVALID");
       const actor = await actorEmail();
       const row: Record<string, unknown> = {
         supplier_id: supplierId,
         iban,
         source: "human",
         is_active: true,
+        is_payable: true,
         // Adding an account that was removed brings it back, which is what "add" has always meant
         // on this table. Without clearing these three the upsert updated the hidden row and left it
         // hidden, so re-adding an account you had just removed appeared to do nothing at all.
@@ -200,7 +202,6 @@ export function useAddSupplierBankAccount(supplierId: string) {
         confirmed_at: new Date().toISOString(),
         confirmed_by: actor,
       };
-      if (input.bic) row.bic = input.bic;
       if (input.bic) row.bic = input.bic;
 
       if (input.bank_name) row.bank_name = input.bank_name;
@@ -356,21 +357,45 @@ export function useSetDefaultSupplierIban(supplierId: string) {
     mutationFn: async (input: { iban: string; bic?: string | null; bank_name?: string | null }) => {
       const iban = compactIBAN(input.iban);
       if (!isPayableIBAN(iban)) throw new Error("IBAN_INVALID");
-      const actor = await actorEmail();
-      const row: Record<string, unknown> = {
-        supplier_id: supplierId,
-        iban,
-        source: "human",
+      const details: Record<string, unknown> = {
         is_active: true,
+        is_payable: true,
+        deleted_at: null,
+        deleted_by: null,
+        delete_reason: null,
         last_seen_at: new Date().toISOString(),
-        created_by: actor,
       };
-      if (input.bic) row.bic = input.bic;
-      if (input.bank_name) row.bank_name = input.bank_name;
-      const { error: accountError } = await sb
+      if (input.bic) details.bic = input.bic;
+      if (input.bank_name) details.bank_name = input.bank_name;
+
+      const { data: existingAccount, error: lookupError } = await sb
         .from(TABLE.supplierBankAccounts)
-        .upsert(row, { onConflict: "supplier_id,iban" });
-      if (accountError) throw accountError;
+        .select("id")
+        .eq("supplier_id", supplierId)
+        .eq("iban", iban)
+        .maybeSingle();
+      if (lookupError) throw lookupError;
+
+      if (existingAccount) {
+        const { error: updateError } = await sb
+          .from(TABLE.supplierBankAccounts)
+          .update(details)
+          .eq("id", existingAccount.id);
+        if (updateError) throw updateError;
+      } else {
+        if (!hasValidIbanChecksum(iban)) throw new Error("IBAN_INVALID");
+        const { error: insertError } = await sb.from(TABLE.supplierBankAccounts).upsert(
+          {
+            supplier_id: supplierId,
+            iban,
+            source: "human",
+            created_by: await actorEmail(),
+            ...details,
+          },
+          { onConflict: "supplier_id,iban" },
+        );
+        if (insertError) throw insertError;
+      }
 
       const changes: Record<string, unknown> = { iban, updated_at: new Date().toISOString() };
       if (input.bic) changes.bic = input.bic;

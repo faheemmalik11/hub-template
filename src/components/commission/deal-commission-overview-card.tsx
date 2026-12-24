@@ -43,6 +43,53 @@ function figuresOf(invoices: CommissionInvoiceDraft[], hasProblems: boolean) {
   };
 }
 
+const ROW_COLUMNS =
+  "grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 @md:grid-cols-[minmax(0,1fr)_7rem_6rem_8rem]";
+
+function FigureRow({
+  label,
+  figures,
+  isTotal = false,
+}: {
+  label: string;
+  figures: { net: string; vat: string; gross: string };
+  isTotal?: boolean;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div
+      className={`${ROW_COLUMNS} items-baseline py-1 text-sm tabular-nums ${
+        isTotal ? "mt-1 border-t border-border pt-2" : ""
+      }`}
+    >
+      <span
+        className={`order-1 min-w-0 break-words ${
+          isTotal ? "font-semibold text-brand-dark" : "text-muted-foreground"
+        }`}
+      >
+        {label}
+      </span>
+      <span
+        className={`order-2 whitespace-nowrap text-right @md:order-4 ${
+          isTotal ? "text-lg font-semibold text-brand-dark" : "font-medium text-foreground"
+        }`}
+      >
+        {figures.gross}
+      </span>
+      <div className="order-3 col-span-2 flex flex-wrap justify-between gap-x-3 text-xs text-muted-foreground @md:contents">
+        <span className="whitespace-nowrap @md:text-right">
+          <span className="@md:hidden">{t("commissionDeals.overview.net")} </span>
+          {figures.net}
+        </span>
+        <span className="whitespace-nowrap @md:text-right">
+          <span className="@md:hidden">{t("commissionDeals.overview.vat")} </span>
+          {figures.vat}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function DealCommissionOverviewCard({
   result,
   customerName,
@@ -74,8 +121,11 @@ export function DealCommissionOverviewCard({
   const payerRows = (invoices: CommissionInvoiceDraft[]) =>
     invoices.length > 1 &&
     invoices.map((invoice) => (
-      <tr key={`${invoice.side}-${invoice.payerKey}`}>
-        <td className="py-1.5 pl-4 align-top text-xs leading-snug text-muted-foreground">
+      <div
+        key={`${invoice.side}-${invoice.payerKey}`}
+        className={`${ROW_COLUMNS} items-start py-1.5 pl-4 text-xs leading-snug text-muted-foreground`}
+      >
+        <div className="order-1 min-w-0 break-words">
           <span>
             {customerName(invoice.payerKey) ?? t("commissionDeals.drafts.unknownCustomer")}
           </span>{" "}
@@ -89,13 +139,11 @@ export function DealCommissionOverviewCard({
               })}
             </div>
           )}
-        </td>
-        <td />
-        <td />
-        <td className="py-1.5 text-right align-top text-xs leading-snug text-muted-foreground tabular-nums">
+        </div>
+        <span className="order-2 whitespace-nowrap text-right tabular-nums @md:col-start-4">
           {euros(invoice.totalGrossCents)}
-        </td>
-      </tr>
+        </span>
+      </div>
     ));
 
   return (
@@ -104,7 +152,7 @@ export function DealCommissionOverviewCard({
       className="rounded-xl border border-border bg-card p-5"
     >
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           <div className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand">
             <Calculator aria-hidden className="size-4" />
           </div>
@@ -112,58 +160,23 @@ export function DealCommissionOverviewCard({
             {t("commissionDeals.overview.title")}
           </h2>
         </div>
-        <Badge variant="secondary">
+        <Badge variant="secondary" className="shrink-0">
           {t("commissionDeals.overview.countBadge", { count: result.invoices.length })}
         </Badge>
       </div>
 
-      <div className="mt-3 overflow-x-auto">
-        <table className="w-full text-sm tabular-nums">
-          <thead>
-            <tr>
-              <th />
-              <th className="pb-1 text-right text-xs font-normal text-muted-foreground">
-                {t("commissionDeals.overview.net")}
-              </th>
-              <th className="pb-1 text-right text-xs font-normal text-muted-foreground">
-                {t("commissionDeals.overview.vat")}
-              </th>
-              <th className="pb-1 text-right text-xs font-normal text-muted-foreground">
-                {t("commissionDeals.overview.gross")}
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td className="py-1 text-muted-foreground">
-                {t("commissionDeals.overview.buyerCommission")}
-              </td>
-              <td className="py-1 text-right text-xs text-muted-foreground">{buyer.net}</td>
-              <td className="py-1 text-right text-xs text-muted-foreground">{buyer.vat}</td>
-              <td className="py-1 text-right font-medium text-foreground">{buyer.gross}</td>
-            </tr>
-            {payerRows(buyerInvoices)}
-            <tr>
-              <td className="py-1 text-muted-foreground">
-                {t("commissionDeals.overview.sellerCommission")}
-              </td>
-              <td className="py-1 text-right text-xs text-muted-foreground">{seller.net}</td>
-              <td className="py-1 text-right text-xs text-muted-foreground">{seller.vat}</td>
-              <td className="py-1 text-right font-medium text-foreground">{seller.gross}</td>
-            </tr>
-            {payerRows(sellerInvoices)}
-            <tr className="border-t border-border">
-              <td className="pt-2 font-semibold text-brand-dark">
-                {t("commissionDeals.overview.total")}
-              </td>
-              <td className="pt-2 text-right text-xs text-muted-foreground">{total.net}</td>
-              <td className="pt-2 text-right text-xs text-muted-foreground">{total.vat}</td>
-              <td className="pt-2 text-right text-lg font-semibold text-brand-dark">
-                {total.gross}
-              </td>
-            </tr>
-          </tbody>
-        </table>
+      <div className="@container mt-3">
+        <div className={`${ROW_COLUMNS} hidden pb-1 text-xs text-muted-foreground @md:grid`}>
+          <span />
+          <span className="text-right">{t("commissionDeals.overview.net")}</span>
+          <span className="text-right">{t("commissionDeals.overview.vat")}</span>
+          <span className="text-right">{t("commissionDeals.overview.gross")}</span>
+        </div>
+        <FigureRow label={t("commissionDeals.overview.buyerCommission")} figures={buyer} />
+        {payerRows(buyerInvoices)}
+        <FigureRow label={t("commissionDeals.overview.sellerCommission")} figures={seller} />
+        {payerRows(sellerInvoices)}
+        <FigureRow label={t("commissionDeals.overview.total")} figures={total} isTotal />
       </div>
 
       {invoiced ? null : hasProblems ? (

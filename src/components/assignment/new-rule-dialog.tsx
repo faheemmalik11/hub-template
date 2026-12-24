@@ -1,8 +1,14 @@
+import {
+  formatDecimalInput,
+  hasAtMostTwoDecimals,
+  parsePercentText,
+} from "@/lib/data/decimal-input";
 import { useId, useMemo, useState, type ReactNode } from "react";
 import { Plus, Wand2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Field } from "@/components/ui/feld";
@@ -98,10 +104,10 @@ export function NewRuleDialog({
   };
   const [target, setTarget] = useState<RuleTarget>(fixedTarget ?? "cost_category");
   const [categoryId, setCategoryId] = useState(defaultCategoryId ?? NONE);
-  const [vatRate, setVatRate] = useState(defaultVatRate != null ? String(defaultVatRate) : "");
+  const [vatRate, setVatRate] = useState(formatDecimalInput(defaultVatRate, 2));
   const [vatHandling, setVatHandling] = useState<string>(defaultVatTreatment ?? NONE);
   const [deductionPercent, setDeductionPercent] = useState(
-    defaultVatDeductiblePct != null ? String(defaultVatDeductiblePct) : "",
+    formatDecimalInput(defaultVatDeductiblePct, 2),
   );
   const [specialCase, setSpecialCase] = useState<string>(defaultVatSpecialCase ?? NONE);
   const [supplier, setSupplier] = useState(defaultSupplierId ?? NONE);
@@ -117,19 +123,24 @@ export function NewRuleDialog({
   const categoryOptions = useCategoryOptions(categoriesQ.data ?? []);
   const create = useCreateAssignmentRule();
 
-  const rateParsed = vatRate.trim() === "" ? null : Number(vatRate.replace(",", "."));
+  const rateParsed = vatRate.trim() === "" ? null : (parsePercentText(vatRate) ?? Number.NaN);
   // Without this bound a one-digit slip like `199` could be bulk-applied across real invoices.
   const rateNoNumber = rateParsed != null && !Number.isFinite(rateParsed);
   const rateOutside =
     rateParsed != null && Number.isFinite(rateParsed) && (rateParsed < 0 || rateParsed > 100);
-  const rateInvalid = rateNoNumber || rateOutside;
+  const rateTooPrecise =
+    rateParsed != null && Number.isFinite(rateParsed) && !hasAtMostTwoDecimals(rateParsed);
+  const rateInvalid = rateNoNumber || rateOutside || rateTooPrecise;
   // Not an error: unusual rates like 5.5% or 16% are real EU rates too, just worth a second look.
   const rateUnusual = rateParsed != null && !rateInvalid && ![0, 7, 19].includes(rateParsed);
   const deductionParsed =
-    deductionPercent.trim() === "" ? null : Number(deductionPercent.replace(",", "."));
+    deductionPercent.trim() === "" ? null : (parsePercentText(deductionPercent) ?? Number.NaN);
   const deductionInvalid =
     deductionParsed != null &&
-    (!Number.isFinite(deductionParsed) || deductionParsed < 0 || deductionParsed > 100);
+    (!Number.isFinite(deductionParsed) ||
+      deductionParsed < 0 ||
+      deductionParsed > 100 ||
+      !hasAtMostTwoDecimals(deductionParsed));
 
   const draft: AssignmentRuleInput | null = useMemo(() => {
     const scope = {
@@ -178,9 +189,9 @@ export function NewRuleDialog({
   function reset() {
     setTarget(fixedTarget ?? "cost_category");
     setCategoryId(defaultCategoryId ?? NONE);
-    setVatRate(defaultVatRate != null ? String(defaultVatRate) : "");
+    setVatRate(formatDecimalInput(defaultVatRate, 2));
     setVatHandling(defaultVatTreatment ?? NONE);
-    setDeductionPercent(defaultVatDeductiblePct != null ? String(defaultVatDeductiblePct) : "");
+    setDeductionPercent(formatDecimalInput(defaultVatDeductiblePct, 2));
     setSpecialCase(defaultVatSpecialCase ?? NONE);
     setSupplier(defaultSupplierId ?? NONE);
     setProperty(NONE);
@@ -269,14 +280,19 @@ export function NewRuleDialog({
             <div className="space-y-4">
               <Field className="space-y-1.5">
                 <Label>{t("assignmentRules.new.vatRate")}</Label>
-                <Input
+                <AmountInput
+                  kind="percent"
+                  hideProblem
                   value={vatRate}
-                  onChange={(e) => setVatRate(e.target.value)}
+                  onValueChange={setVatRate}
                   placeholder="19"
-                  inputMode="decimal"
                 />
                 {rateNoNumber ? (
                   <p className="text-xs text-destructive">{t("assignmentRules.new.vatInvalid")}</p>
+                ) : rateTooPrecise ? (
+                  <p className="text-xs text-destructive">
+                    {t("amountField.problem.tooManyDecimals")}
+                  </p>
                 ) : rateOutside ? (
                   <p className="text-xs text-destructive">
                     {t("assignmentRules.new.vatOutOfRange")}
@@ -308,11 +324,12 @@ export function NewRuleDialog({
               </Field>
               <Field className="space-y-1.5">
                 <Label>{t("assignmentRules.new.deductibility")}</Label>
-                <Input
+                <AmountInput
+                  kind="percent"
+                  hideProblem
                   value={deductionPercent}
-                  onChange={(e) => setDeductionPercent(e.target.value)}
+                  onValueChange={setDeductionPercent}
                   placeholder="100"
-                  inputMode="decimal"
                 />
                 {deductionInvalid ? (
                   <p className="text-xs text-destructive">

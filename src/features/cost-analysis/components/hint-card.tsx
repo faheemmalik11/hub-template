@@ -10,7 +10,11 @@ import {
   formatEUR,
   useTranslation,
 } from "../adapter";
-import type { CostAnalysisScopeItem } from "../adapter";
+import type {
+  CostAnalysisItemSelection,
+  CostAnalysisScopeFilter,
+  CostAnalysisScopeItem,
+} from "../adapter";
 import { cn } from "../adapter";
 
 /**
@@ -30,7 +34,9 @@ export function HintCard({
   title,
   hint,
   amount,
-  items,
+  count,
+  scope,
+  selection,
   categoryFor,
   onOpenDocument,
   onOpenManualBooking,
@@ -43,7 +49,9 @@ export function HintCard({
   /** What to do about it, above the list. */
   hint: string;
   amount: number;
-  items: CostAnalysisScopeItem[];
+  count: number;
+  scope: CostAnalysisScopeFilter;
+  selection: CostAnalysisItemSelection;
   /**
    * Omit where the receipts have no category to show. The column then does not render at all,
    * rather than printing a dash on every row for a fact the card's own text already gave.
@@ -54,7 +62,7 @@ export function HintCard({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  if (items.length === 0 && amount === 0) return null;
+  if (count === 0 && amount === 0) return null;
 
   return (
     <>
@@ -63,20 +71,20 @@ export function HintCard({
         onClick={() => setOpen(true)}
         className={cn(
           "inline-flex max-w-full cursor-pointer items-center gap-2.5 rounded-lg",
-          "border border-amber-300 bg-amber-50 px-4 py-2.5 text-left transition-colors",
-          "hover:bg-amber-100/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "border border-warning/40 bg-warning-soft px-4 py-2.5 text-left transition-colors",
+          "hover:bg-warning/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
         )}
       >
-        <Icon className="size-4 shrink-0 text-amber-600" />
-        <span className="text-sm text-amber-900">{cardText}</span>
+        <Icon className="size-4 shrink-0 text-warning" />
+        <span className="text-sm text-foreground">{cardText}</span>
       </button>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader className="pb-4">
             <DialogTitle className="flex flex-wrap items-center gap-x-3 gap-y-2 pr-8 text-left">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-amber-100">
-                <Icon className="size-4 text-amber-700" />
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-warning/15">
+                <Icon className="size-4 text-warning" />
               </span>
               <span className="text-base font-semibold text-foreground">{title}</span>
               <span className="text-xl font-semibold tabular-nums text-foreground">
@@ -87,9 +95,10 @@ export function HintCard({
 
           <p className="pb-3 text-sm text-muted-foreground">{hint}</p>
 
-          {items.length > 0 ? (
+          {count > 0 ? (
             <EntriesTable
-              items={items}
+              scope={scope}
+              selection={selection}
               categoryFor={categoryFor}
               onOpenDocument={onOpenDocument}
               onOpenManualBooking={onOpenManualBooking}

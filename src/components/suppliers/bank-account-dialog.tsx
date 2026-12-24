@@ -10,7 +10,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { compactIBAN, isPayableIBAN } from "@/lib/data/format";
+import { compactIBAN } from "@/lib/data/format";
+import { hasValidIbanChecksum } from "@/lib/data/iban-checksum";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
@@ -68,7 +69,7 @@ export function BankAccountDialog({
   }, [open]);
 
   const compact = compactIBAN(iban);
-  const malformed = iban.trim() !== "" && !isPayableIBAN(iban);
+  const malformed = iban.trim() !== "" && !hasValidIbanChecksum(iban);
   const duplicate = !malformed && compact !== "" && existingIbans.includes(compact);
   const problem = malformed ? labels.invalidIban : duplicate ? labels.duplicateIban : null;
   const compactBic = bic.replace(/\s/g, "").toUpperCase();

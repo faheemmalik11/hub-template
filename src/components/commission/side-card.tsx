@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/feld";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -30,19 +31,9 @@ import { useOnboardingPractice } from "@/kit/onboarding/practice-context";
 import { errorText } from "@/lib/data/format";
 import { useTranslation } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
-import { parseDecimal, type PartyForm, type SideForm } from "./deal-form";
+import { parsePercent, type PartyForm, type SideForm } from "./deal-form";
 
 const EMPTY_PARTY: PartyForm = { customerId: "", share: "", discount: "", discountReason: "" };
-
-function sanitizeAmountInput(raw: string): string {
-  const digitsAndSeparators = raw.replace(/[^0-9.,]/g, "");
-  const separatorIndex = digitsAndSeparators.search(/[.,]/);
-  if (separatorIndex === -1) return digitsAndSeparators;
-  return (
-    digitsAndSeparators.slice(0, separatorIndex + 1) +
-    digitsAndSeparators.slice(separatorIndex + 1).replace(/[.,]/g, "")
-  );
-}
 
 export function PayerToggleCard({
   side,
@@ -89,6 +80,7 @@ export function SideCard({
   shareInvalid,
   errors = {},
   stepLabelSuffix,
+  onDiscountReasonLeft,
 }: {
   side: CommissionSide;
   value: SideForm;
@@ -103,6 +95,7 @@ export function SideCard({
   errors?: Record<string, string>;
   /** Appended to the step headings, only needed when buyer and seller are both shown at once. */
   stepLabelSuffix?: string;
+  onDiscountReasonLeft?: () => void;
 }) {
   const { t } = useTranslation();
   const { expectedChoice } = useOnboardingPractice();
@@ -180,7 +173,7 @@ export function SideCard({
   const totalSharePercent =
     value.parties.length <= 1
       ? 100
-      : value.parties.reduce((sum, party) => sum + (parseDecimal(party.share) ?? 0), 0);
+      : value.parties.reduce((sum, party) => sum + (parsePercent(party.share) ?? 0), 0);
   const anyShareFilled = value.parties.some((party) => party.share.trim() !== "");
   const showAllocationSummary = value.parties.length > 1 && anyShareFilled;
   const allocationOk = !shareInvalid;
@@ -201,6 +194,7 @@ export function SideCard({
           <Input
             value={party.discountReason}
             onChange={(event) => setParty(index, { discountReason: event.target.value })}
+            onBlur={index === 0 ? onDiscountReasonLeft : undefined}
             placeholder={t("commissionDeals.side.discountReasonEmpty")}
             aria-label={t("commissionDeals.side.discountReason")}
             disabled={disabled}
@@ -240,10 +234,12 @@ export function SideCard({
             <Field className="space-y-1.5">
               <Label>{t("commissionDeals.side.rate")}</Label>
               <div className="relative">
-                <Input
-                  inputMode="decimal"
+                <AmountInput
+                  kind="percent"
+                  limits={{ maxDecimals: 3 }}
+                  hideProblem
                   value={value.rate}
-                  onChange={(event) => set({ rate: sanitizeAmountInput(event.target.value) })}
+                  onValueChange={(next) => set({ rate: next })}
                   placeholder={t("commissionDeals.side.ratePlaceholder")}
                   disabled={disabled}
                   aria-invalid={Boolean(errors.rate)}
@@ -262,10 +258,11 @@ export function SideCard({
           ) : (
             <Field className="space-y-1.5">
               <Label>{t("commissionDeals.side.amount")}</Label>
-              <Input
-                inputMode="decimal"
+              <AmountInput
+                kind="money"
+                hideProblem
                 value={value.amount}
-                onChange={(event) => set({ amount: sanitizeAmountInput(event.target.value) })}
+                onValueChange={(next) => set({ amount: next })}
                 disabled={disabled}
                 aria-invalid={Boolean(errors.amount)}
               />
@@ -340,12 +337,12 @@ export function SideCard({
                         side === "buyer" && index <= 1 ? "commission-buyer-shares" : undefined
                       }
                     >
-                      <Input
-                        inputMode="decimal"
+                      <AmountInput
+                        kind="percent"
+                        limits={{ maxDecimals: 3 }}
+                        hideProblem
                         value={party.share}
-                        onChange={(event) =>
-                          setParty(index, { share: sanitizeAmountInput(event.target.value) })
-                        }
+                        onValueChange={(next) => setParty(index, { share: next })}
                         placeholder={t("commissionDeals.side.sharePlaceholder")}
                         aria-label={t("commissionDeals.side.share")}
                         aria-invalid={shareInvalid || Boolean(errors[`parties.${index}.share`])}
@@ -367,12 +364,11 @@ export function SideCard({
                         side === "buyer" && index === 0 ? "commission-buyer-discount" : undefined
                       }
                     >
-                      <Input
-                        inputMode="decimal"
+                      <AmountInput
+                        kind="money"
+                        hideProblem
                         value={party.discount}
-                        onChange={(event) =>
-                          setParty(index, { discount: sanitizeAmountInput(event.target.value) })
-                        }
+                        onValueChange={(next) => setParty(index, { discount: next })}
                         placeholder={t("commissionDeals.side.discountPlaceholder")}
                         aria-label={t("commissionDeals.side.discount")}
                         aria-invalid={Boolean(errors[`parties.${index}.discount`])}
@@ -462,12 +458,12 @@ export function SideCard({
                   <Label className="text-xs text-muted-foreground">
                     {t("commissionDeals.side.share")}
                   </Label>
-                  <Input
-                    inputMode="decimal"
+                  <AmountInput
+                    kind="percent"
+                    limits={{ maxDecimals: 3 }}
+                    hideProblem
                     value={party.share}
-                    onChange={(event) =>
-                      setParty(index, { share: sanitizeAmountInput(event.target.value) })
-                    }
+                    onValueChange={(next) => setParty(index, { share: next })}
                     placeholder={t("commissionDeals.side.sharePlaceholder")}
                     aria-label={t("commissionDeals.side.share")}
                     aria-invalid={shareInvalid || Boolean(errors[`parties.${index}.share`])}
@@ -486,12 +482,11 @@ export function SideCard({
                   <Label className="text-xs text-muted-foreground">
                     {t("commissionDeals.side.discount")}
                   </Label>
-                  <Input
-                    inputMode="decimal"
+                  <AmountInput
+                    kind="money"
+                    hideProblem
                     value={party.discount}
-                    onChange={(event) =>
-                      setParty(index, { discount: sanitizeAmountInput(event.target.value) })
-                    }
+                    onValueChange={(next) => setParty(index, { discount: next })}
                     placeholder={t("commissionDeals.side.discountPlaceholder")}
                     aria-label={t("commissionDeals.side.discount")}
                     aria-invalid={Boolean(errors[`parties.${index}.discount`])}
@@ -512,6 +507,7 @@ export function SideCard({
                   <Input
                     value={party.discountReason}
                     onChange={(event) => setParty(index, { discountReason: event.target.value })}
+                    onBlur={index === 0 ? onDiscountReasonLeft : undefined}
                     placeholder={t("commissionDeals.side.discountReasonEmpty")}
                     aria-label={t("commissionDeals.side.discountReason")}
                     aria-invalid={Boolean(errors[`parties.${index}.discountReason`])}

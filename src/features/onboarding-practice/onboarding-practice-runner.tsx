@@ -5,6 +5,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 
+import { sb } from "@/data/client";
+import { TABLE } from "@/config/tables";
+
 import {
   OnboardingCompletionModal,
   OnboardingHighlight,
@@ -26,6 +29,7 @@ import {
   clearPracticeProgress,
   markPracticeCompleted,
   readPracticeProgress,
+  stepIndexAfterReload,
   validatePracticeProgress,
   writePracticeProgress,
 } from "@/kit/onboarding/practice-progress";
@@ -63,16 +67,7 @@ import { seedCommissionDealPracticeData } from "./seed-commission-deal-practice-
 import { seedPaymentFilePracticeData } from "./seed-payment-file-practice-data";
 import { seedStopCasesPracticeData } from "./seed-stop-cases-practice-data";
 import { advancePracticeDocumentAsStandIn } from "./practice-approval.functions";
-
-const STAND_IN_STEPS: Record<
-  string,
-  { role: string; step: "send-for-review" | "approve" | "final-approve" | "pay" }
-> = {
-  "send-for-review": { role: "approver", step: "send-for-review" },
-  approve: { role: "approver", step: "approve" },
-  "final-approve": { role: "finalApprover", step: "final-approve" },
-  "match-bank-payment": { role: "payer", step: "pay" },
-};
+import { STAND_IN_STEPS } from "./practice-stand-in-steps";
 
 const STEP_IDS_WITH_COLLAPSED_PANEL = new Set(["match-bank-payment"]);
 
@@ -133,11 +128,23 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     void navigate({ to: path } as never);
   };
 
-  const storedProgress = useMemo(
+  const validatedProgress = useMemo(
     () =>
       validatePracticeProgress(readPracticeProgress(task.id, appUserId), task.steps.length, null),
     [task.id, task.steps.length, appUserId],
   );
+  const storedProgress = useMemo(
+    () =>
+      validatedProgress && {
+        ...validatedProgress,
+        stepIndex: stepIndexAfterReload(task.steps, validatedProgress.stepIndex),
+      },
+    [validatedProgress, task.steps],
+  );
+  const resumedAtEarlierStep =
+    validatedProgress !== null &&
+    storedProgress !== null &&
+    storedProgress.stepIndex < validatedProgress.stepIndex;
 
   const [seededRecordIds, setSeededRecordIds] = useState(() =>
     seededRecordValues(task.id, storedProgress?.uploadedIds ?? []),
@@ -148,7 +155,11 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
   const [lastUploadedId, setLastUploadedId] = useState<string | null>(
     storedProgress?.uploadedIds.at(-1) ?? null,
   );
-  const [lastCreatedDealId, setLastCreatedDealId] = useState<string | null>(null);
+  const [lastCreatedDealId, setLastCreatedDealId] = useState<string | null>(
+    task.id === COMMISSION_DEAL_PRACTICE_TASK_ID
+      ? (storedProgress?.uploadedIds.at(-1) ?? null)
+      : null,
+  );
   useEffect(() => {
     if (!events) return;
     return events.subscribe((event) => {
@@ -157,6 +168,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
         setLastUploadedId(event.recordId);
       }
       if (event.type === "commission_deal_created") {
+        uploadedDocumentIds.current = [event.recordId];
         setLastCreatedDealId(event.recordId);
       }
     });
@@ -219,11 +231,11 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
             // so there is nothing left to click even for a learner who holds the payer role.
             "match-bank-payment": paymentsHandledExternally
               ? t("onboarding.practice.standInPaySynced")
-              : t("onboarding.practice.standInPay"),
+              : userRoles.includes("payer")
+                ? t("onboarding.practice.standInPayNoBankData")
+                : t("onboarding.practice.standInPay"),
           },
-          forcedStandInStepIds: paymentsHandledExternally
-            ? new Set(["match-bank-payment"])
-            : undefined,
+          forcedStandInStepIds: new Set(["match-bank-payment"]),
           // A learner who can give final approval too has the Hub itself skip "approved_first"
           // and land the real click straight on "approved_final" (src/lib/data/format.ts's
           // nextLegalActions) — the step's click target has to follow that same circle.
@@ -265,6 +277,13 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
   useEffect(() => {
     if (runner.isFinished) setCompletionModalOpen(true);
   }, [runner.isFinished]);
+
+  useEffect(() => {
+    if (!resumedAtEarlierStep || task.id !== PAYMENT_FILE_PRACTICE_TASK_ID) return;
+    void seedPaymentFilePracticeData()
+      .then(() => queryClient.invalidateQueries())
+      .catch((error) => console.error("seedPaymentFilePracticeData failed:", error));
+  }, [resumedAtEarlierStep, task.id, queryClient]);
 
   const replayApproveForRecord = useRef<{ recordId: string; nextStatus?: string } | null>(null);
   const currentStepId = runner.currentStep.id;
@@ -310,8 +329,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     const standIn = STAND_IN_STEPS[runner.currentStep.id];
     if (!standIn) return;
     // Sync being on stands this step in regardless of role, same as lacking the role outright.
-    const standInForced =
-      runner.currentStep.id === "match-bank-payment" && paymentsHandledExternally;
+    const standInForced = runner.currentStep.id === "match-bank-payment";
     if (userRoles.includes(standIn.role) && !standInForced) return;
     const doneKey = `${lastUploadedId}:${standIn.step}`;
     if (standInDoneFor.current.has(doneKey)) return;
@@ -320,12 +338,14 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     void (async () => {
       try {
         // Narrates the real (invisible) Lexoffice round trip instead of jumping straight to "confirmed".
-        if (standInForced) {
+        if (standInForced && paymentsHandledExternally) {
           toast(t("onboarding.practice.lexofficePushToast"));
           await new Promise((resolve) => setTimeout(resolve, 1500));
         }
         await advancePracticeDocumentAsStandIn({ data: { documentId, step: standIn.step } });
-        if (standInForced) toast(t("onboarding.practice.lexofficeConfirmedToast"));
+        if (standInForced && paymentsHandledExternally) {
+          toast(t("onboarding.practice.lexofficeConfirmedToast"));
+        }
         queryClient.invalidateQueries();
       } catch (error) {
         // Un-marks it so the next render retries, instead of the card claiming this is done forever.
@@ -349,7 +369,7 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
       stepIndex: runner.currentStepIndex,
       uploadedIds: uploadedDocumentIds.current,
     });
-  }, [task.id, appUserId, runner.currentStepIndex, lastUploadedId]);
+  }, [task.id, appUserId, runner.currentStepIndex, lastUploadedId, lastCreatedDealId]);
 
   const discardUploadedDocuments = async () => {
     clearPracticeProgress(task.id, appUserId);
@@ -366,6 +386,8 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
     try {
       if (task.id === COMMISSION_DEAL_PRACTICE_TASK_ID) {
         await seedCommissionDealPracticeData();
+        clearPracticeProgress(task.id, appUserId);
+        uploadedDocumentIds.current = [];
         setLastCreatedDealId(null);
         await queryClient.invalidateQueries();
         return;
@@ -399,6 +421,26 @@ function ActivePracticeTask({ task }: { task: OnboardingTask }) {
       setResumingSession(false);
     }
   };
+
+  useEffect(() => {
+    if (task.id !== COMMISSION_DEAL_PRACTICE_TASK_ID || !lastCreatedDealId) return;
+    let cancelled = false;
+    void (async () => {
+      const { data, error } = await sb
+        .from(TABLE.deals)
+        .select("id")
+        .eq("id", lastCreatedDealId)
+        .is("deleted_at", null)
+        .maybeSingle();
+      if (cancelled || error || data) return;
+      await restartTask();
+      runner.restart();
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task.id, lastCreatedDealId]);
 
   const restartAfterExpiry = async () => {
     await setPracticeMode(true);

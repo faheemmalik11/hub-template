@@ -199,169 +199,163 @@ export function ConfirmationCard({
   return (
     <section
       data-confirmed={showConfirmedLook}
-      className="group rounded-xl border border-amber-300 bg-amber-50/60 p-5 transition-colors data-[confirmed=true]:border-emerald-300 data-[confirmed=true]:bg-emerald-50/40"
+      className="group overflow-hidden rounded-xl border border-brand-soft/35"
     >
-      <h2 className="mb-4 flex items-center gap-1.5 text-base font-semibold text-amber-800 group-data-[confirmed=true]:text-emerald-900">
+      <div className="flex items-center gap-2 border-b border-brand-soft/35 bg-warning-soft px-5 py-3 group-data-[confirmed=true]:bg-success-soft">
         {showConfirmedLook ? (
-          <Check className="size-4 shrink-0" />
+          <Check className="size-4 shrink-0 text-success" />
         ) : (
-          <TriangleAlert className="size-4 shrink-0" />
+          <TriangleAlert className="size-4 shrink-0 text-warning" />
         )}
-        {showConfirmedLook
-          ? labels.titleConfirmed
-          : everyFieldConfirmed
-            ? labels.titleChanged
-            : labels.title}
-      </h2>
-      {/* A real grid, not two independent stacks: each row is shared across both columns, so
+        <h2 className="text-base font-semibold uppercase tracking-wide text-brand-dark group-data-[confirmed=true]:text-success">
+          {showConfirmedLook
+            ? labels.titleConfirmed
+            : everyFieldConfirmed
+              ? labels.titleChanged
+              : labels.title}
+        </h2>
+      </div>
+      <div className="bg-card p-5">
+        {/* A real grid, not two independent stacks: each row is shared across both columns, so
           Document type and Is this an invoice? stay level with each other no matter whether
           Company or Property has an extra suggestion line between them and the input above. */}
-      <div className="grid items-start gap-4 sm:grid-cols-2">
-        <div
-          className="space-y-1"
-          data-tour={
-            requiredCompanyCode != null && companyCode !== requiredCompanyCode
-              ? "invoice-detail-company"
-              : undefined
-          }
-        >
-          <span className="text-sm text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
-            {labels.companyLabel}
-          </span>
-          <Combobox
-            disabled={readOnly}
-            ariaLabel={labels.companyLabel}
-            value={companyCode}
-            onValueChange={setCompanyCode}
-            placeholder={labels.companyPlaceholder}
-            options={companyOptions}
-          />
-        </div>
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <div
+            className="space-y-1"
+            data-tour={
+              requiredCompanyCode != null && companyCode !== requiredCompanyCode
+                ? "invoice-detail-company"
+                : undefined
+            }
+          >
+            <span className="text-sm text-muted-foreground">{labels.companyLabel}</span>
+            <Combobox
+              disabled={readOnly}
+              ariaLabel={labels.companyLabel}
+              value={companyCode}
+              onValueChange={setCompanyCode}
+              placeholder={labels.companyPlaceholder}
+              options={companyOptions}
+            />
+          </div>
 
-        <div
-          className="space-y-1"
-          data-tour={
-            requiredPropertyCode != null && propertyCode !== requiredPropertyCode
-              ? "invoice-detail-property"
-              : undefined
-          }
-        >
-          <span className="text-sm text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
-            {labels.propertyLabel}
-          </span>
-          <Combobox
-            disabled={readOnly}
-            ariaLabel={labels.propertyLabel}
-            value={propertyCode || ""}
-            onValueChange={(value) => setPropertyCode(value === NO_SELECTION ? "" : value)}
-            placeholder={labels.propertyPlaceholder}
-            options={propertyOptions}
-          />
-        </div>
+          <div
+            className="space-y-1"
+            data-tour={
+              requiredPropertyCode != null && propertyCode !== requiredPropertyCode
+                ? "invoice-detail-property"
+                : undefined
+            }
+          >
+            <span className="text-sm text-muted-foreground">{labels.propertyLabel}</span>
+            <Combobox
+              disabled={readOnly}
+              ariaLabel={labels.propertyLabel}
+              value={propertyCode || ""}
+              onValueChange={(value) => setPropertyCode(value === NO_SELECTION ? "" : value)}
+              placeholder={labels.propertyPlaceholder}
+              options={propertyOptions}
+            />
+          </div>
 
-        <div>
-          {companySuggestion && (
-            <div className="flex flex-wrap items-center gap-2 text-sm text-sky-800">
-              <span>{labels.companySuggestion(companySuggestion.code)}</span>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                className="h-6 gap-1 rounded-full border-transparent bg-sky-100 px-2 text-xs text-sky-900 shadow-none hover:bg-sky-200"
-                onClick={() => setCompanyCode(companySuggestion.code)}
-              >
-                <Check className="size-3" />
-                {labels.companySuggestionAccept}
-              </Button>
-            </div>
-          )}
-        </div>
+          <div>
+            {companySuggestion && (
+              <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span>{labels.companySuggestion(companySuggestion.code)}</span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  className="h-6 gap-1 rounded-full border-transparent bg-brand-tint px-2 text-xs text-brand-dark shadow-none hover:bg-brand-tint/70"
+                  onClick={() => setCompanyCode(companySuggestion.code)}
+                >
+                  <Check className="size-3" />
+                  {labels.companySuggestionAccept}
+                </Button>
+              </div>
+            )}
+          </div>
 
-        <div>
-          {extractedAddress && (
-            <div className="space-y-2 rounded-lg border border-amber-300 bg-white/60 p-3 text-sm">
-              <p className="text-amber-800 group-data-[confirmed=true]:text-emerald-900">
-                {labels.addressRead(extractedAddress)}
-              </p>
-              {propertySuggestions.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                  {propertySuggestions.slice(0, 3).map(({ property: suggestion }) => (
-                    <Button
-                      key={suggestion.id}
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      className="h-6 rounded-full border-transparent bg-sky-100 px-2 text-xs text-sky-900 shadow-none hover:bg-sky-200"
-                      onClick={() => setPropertyCode(suggestion.code)}
-                    >
-                      {labels.propertySuggestion(
-                        suggestion.code,
-                        suggestion.name ?? suggestion.code,
-                      )}
-                    </Button>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
-                  {labels.propertyUnknown}
+          <div>
+            {extractedAddress && (
+              <div className="space-y-2 rounded-lg border border-border bg-background p-3 text-sm">
+                <p className="line-clamp-3 break-words text-foreground">
+                  {labels.addressRead(extractedAddress)}
                 </p>
-              )}
+                {propertySuggestions.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {propertySuggestions.slice(0, 3).map(({ property: suggestion }) => (
+                      <Button
+                        key={suggestion.id}
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 rounded-full border-transparent bg-brand-tint px-2 text-xs text-brand-dark shadow-none hover:bg-brand-tint/70"
+                        onClick={() => setPropertyCode(suggestion.code)}
+                      >
+                        {labels.propertySuggestion(
+                          suggestion.code,
+                          suggestion.name ?? suggestion.code,
+                        )}
+                      </Button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-muted-foreground">{labels.propertyUnknown}</p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-sm text-muted-foreground">{labels.documentTypeLabel}</span>
+            <Combobox
+              disabled={readOnly}
+              ariaLabel={labels.documentTypeLabel}
+              value={documentType || ""}
+              onValueChange={(value) => setDocumentType(value === NO_SELECTION ? "" : value)}
+              placeholder={labels.documentTypePlaceholder}
+              options={documentTypeComboOptions}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <span className="text-sm text-muted-foreground">{labels.isInvoiceLabel}</span>
+            <div className="flex items-center gap-2">
+              <Switch checked={isInvoice} onCheckedChange={setIsInvoice} disabled={readOnly} />
+              <span className="text-sm text-foreground">
+                {isInvoice ? labels.isInvoiceYes : labels.isInvoiceNo}
+              </span>
             </div>
-          )}
-        </div>
-
-        <div className="space-y-1">
-          <span className="text-sm text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
-            {labels.documentTypeLabel}
-          </span>
-          <Combobox
-            disabled={readOnly}
-            ariaLabel={labels.documentTypeLabel}
-            value={documentType || ""}
-            onValueChange={(value) => setDocumentType(value === NO_SELECTION ? "" : value)}
-            placeholder={labels.documentTypePlaceholder}
-            options={documentTypeComboOptions}
-          />
-        </div>
-
-        <div className="space-y-1">
-          <span className="text-sm text-amber-800/80 group-data-[confirmed=true]:text-muted-foreground">
-            {labels.isInvoiceLabel}
-          </span>
-          <div className="flex items-center gap-2">
-            <Switch checked={isInvoice} onCheckedChange={setIsInvoice} disabled={readOnly} />
-            <span className="text-sm text-amber-800 group-data-[confirmed=true]:text-emerald-900">
-              {isInvoice ? labels.isInvoiceYes : labels.isInvoiceNo}
-            </span>
           </div>
         </div>
-      </div>
 
-      {showButtons && (
-        <div className="mt-4 flex justify-end gap-2">
-          {everyFieldConfirmed && (
+        {showButtons && (
+          <div className="mt-4 flex justify-end gap-2">
+            {everyFieldConfirmed && (
+              <Button
+                type="button"
+                variant="outline"
+                className="shadow-none"
+                onClick={discard}
+                disabled={saving}
+              >
+                {labels.discard}
+              </Button>
+            )}
             <Button
               type="button"
-              variant="outline"
-              className="shadow-none"
-              onClick={discard}
-              disabled={saving}
+              data-tour="confirmation-card-confirm"
+              onClick={confirm}
+              disabled={saving || readOnly}
+              className="gap-2 shadow-none"
             >
-              {labels.discard}
+              {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+              {labels.confirm}
             </Button>
-          )}
-          <Button
-            type="button"
-            data-tour="confirmation-card-confirm"
-            onClick={confirm}
-            disabled={saving || readOnly}
-            className="gap-2 shadow-none"
-          >
-            {saving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-            {labels.confirm}
-          </Button>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

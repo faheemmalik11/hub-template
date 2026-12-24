@@ -18,7 +18,7 @@ import { getOutgoingInvoiceFileUrl } from "@/lib/api/outgoing-invoice-files.func
 import { extractOutgoingInvoiceFields } from "@/lib/api/outgoing-invoice-extraction.functions";
 import { createUploadedOutgoingInvoice } from "@/lib/api/outgoing-invoice-upload.functions";
 import type { Customer, OutgoingInvoice, OutgoingVoucherStatus } from "@/lib/data/types";
-import { edgeFunctionErrorText } from "@/lib/data/format";
+import { edgeFunctionErrorText, todayLocal } from "@/lib/data/format";
 import type { OutgoingInvoiceUploadMime } from "@/lib/api/outgoing-invoice-shared";
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 
@@ -59,6 +59,108 @@ export function useCustomers(filter?: CustomersFilter) {
         if (companyId) query = query.eq("company_id", companyId);
         return query.order("name", { ascending: true }).range(from, to);
       });
+    },
+  });
+}
+
+export type CustomerListSort = "name" | "gesellschaft" | "anzahl" | "summe" | "ueberfaellig";
+
+export interface CustomerPageFilter {
+  companyId?: string;
+  search?: string;
+  onlyOverdue?: boolean;
+  withoutEmail?: boolean;
+  sort: CustomerListSort;
+  dir: "asc" | "desc";
+  page: number;
+  pageSize: number;
+}
+
+export interface CustomerPageRow {
+  customer: Customer;
+  invoiceCount: number;
+  invoiceTotal: number;
+  overdueCount: number;
+}
+
+export function useCustomerPage(filter: CustomerPageFilter) {
+  const search = (filter.search ?? "").trim();
+  return useQuery({
+    queryKey: ["customers", "page", { ...filter, search }],
+    staleTime: STALE,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<{ rows: CustomerPageRow[]; total: number }> => {
+      const { data: page, error: pageError } = await sb.rpc("customer_page", {
+        p_company: filter.companyId ?? null,
+        p_search: search,
+        p_only_overdue: filter.onlyOverdue ?? false,
+        p_without_email: filter.withoutEmail ?? false,
+        p_sort: filter.sort,
+        p_dir: filter.dir,
+        p_limit: filter.pageSize,
+        p_offset: (filter.page - 1) * filter.pageSize,
+      });
+      if (pageError) throw pageError;
+      const records = (page ?? []) as {
+        id: string;
+        invoice_count: number | string;
+        invoice_total: number | string;
+        overdue_count: number | string;
+        total_count: number | string;
+      }[];
+      const total = Number(records[0]?.total_count ?? 0);
+      if (records.length === 0) return { rows: [], total };
+      const { data, error } = await sb
+        .from(TABLE.customers)
+        .select("*")
+        .in(
+          "id",
+          records.map((r) => r.id),
+        );
+      if (error) throw error;
+      const byId = new Map(((data ?? []) as Customer[]).map((row) => [row.id, row]));
+      const rows = records.flatMap((r) => {
+        const customer = byId.get(r.id);
+        return customer
+          ? [
+              {
+                customer,
+                invoiceCount: Number(r.invoice_count),
+                invoiceTotal: Number(r.invoice_total),
+                overdueCount: Number(r.overdue_count),
+              },
+            ]
+          : [];
+      });
+      return { rows, total };
+    },
+  });
+}
+
+export function useCustomerListFacets() {
+  return useQuery({
+    queryKey: ["customers", "facets"],
+    staleTime: STALE,
+    queryFn: async (): Promise<{
+      companyCodes: string[];
+      overdueCustomers: number;
+      customersWithoutEmail: number;
+    }> => {
+      const { data, error } = await sb.rpc("customer_list_facets");
+      if (error) throw error;
+      const records = (data ?? []) as {
+        company_code: string | null;
+        overdue_customers: number | string | null;
+        customers_without_email: number | string | null;
+      }[];
+      const summary = records.find((r) => r.company_code == null);
+      return {
+        companyCodes: records
+          .flatMap((r) => (r.company_code ? [r.company_code] : []))
+          .sort((a, b) => a.localeCompare(b)),
+        overdueCustomers: Number(summary?.overdue_customers ?? 0),
+        customersWithoutEmail: Number(summary?.customers_without_email ?? 0),
+      };
     },
   });
 }
@@ -197,6 +299,101 @@ async function matchingCustomerIds(search: string): Promise<string[]> {
   return (data ?? []).map((c: { id: string }) => c.id);
 }
 
+const OUTGOING_INVOICE_LIST_SELECT =
+  `*, ${TABLE.customers}(*), ` +
+  `deal:${TABLE.deals}(id, property_label, property:${TABLE.properties}(external_id)), ` +
+  `filing:${TABLE.outgoingInvoiceFiles}(external_id, web_url, filing_requested_at, filing_error), ` +
+  `company:${TABLE.companies}(outgoing_invoice_filing_binding)`;
+
+export type OutgoingInvoiceListStatus = "draft" | "open" | "overdue" | "paid" | "voided";
+export type OutgoingInvoiceListSort = "date" | "customer" | "amount" | "due";
+
+export interface OutgoingInvoicePageFilter {
+  companyId?: string;
+  search?: string;
+  status?: OutgoingInvoiceListStatus;
+  sort: OutgoingInvoiceListSort;
+  dir: "asc" | "desc";
+  page: number;
+  pageSize: number;
+}
+
+export function useOutgoingInvoicePage(filter: OutgoingInvoicePageFilter) {
+  const enabled = useFeatureGate(PERMISSIONS.pageOutgoingInvoices);
+  const search = (filter.search ?? "").trim();
+  const today = todayLocal();
+  return useQuery({
+    queryKey: ["outgoing_invoices", "page", { ...filter, search, today }],
+    staleTime: STALE,
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<{ rows: OutgoingInvoice[]; total: number }> => {
+      const { data: page, error: pageError } = await sb.rpc("outgoing_invoice_page", {
+        p_company: filter.companyId ?? null,
+        p_search: search,
+        p_status: filter.status ?? null,
+        p_sort: filter.sort,
+        p_dir: filter.dir,
+        p_limit: filter.pageSize,
+        p_offset: (filter.page - 1) * filter.pageSize,
+        p_today: today,
+      });
+      if (pageError) throw pageError;
+      const ids = ((page ?? []) as { id: string; total_count: number }[]).map((r) => r.id);
+      const total = Number(((page ?? []) as { total_count: number }[])[0]?.total_count ?? 0);
+      if (ids.length === 0) return { rows: [], total };
+      const { data, error } = await sb
+        .from(TABLE.outgoingInvoices)
+        .select(OUTGOING_INVOICE_LIST_SELECT)
+        .in("id", ids);
+      if (error) throw error;
+      const byId = new Map(((data ?? []) as OutgoingInvoice[]).map((row) => [row.id, row]));
+      const rows = ids.flatMap((id) => {
+        const row = byId.get(id);
+        return row ? [row] : [];
+      });
+      return { rows, total };
+    },
+  });
+}
+
+export interface OutgoingInvoiceQueueFigures {
+  count: number;
+  amountGross: number;
+}
+
+export function useOutgoingInvoiceQueue(filter: { companyId?: string; search?: string }) {
+  const enabled = useFeatureGate(PERMISSIONS.pageOutgoingInvoices);
+  const search = (filter.search ?? "").trim();
+  const today = todayLocal();
+  return useQuery({
+    queryKey: ["outgoing_invoices", "queue", { companyId: filter.companyId ?? "", search, today }],
+    staleTime: STALE,
+    enabled,
+    placeholderData: keepPreviousData,
+    queryFn: async (): Promise<Record<string, OutgoingInvoiceQueueFigures>> => {
+      const { data, error } = await sb.rpc("outgoing_invoice_queue", {
+        p_company: filter.companyId ?? null,
+        p_search: search,
+        p_today: today,
+      });
+      if (error) throw error;
+      return Object.fromEntries(
+        (
+          (data ?? []) as {
+            effective_status: string;
+            invoice_count: number;
+            amount_gross: number;
+          }[]
+        ).map((r) => [
+          r.effective_status,
+          { count: Number(r.invoice_count), amountGross: Number(r.amount_gross) },
+        ]),
+      );
+    },
+  });
+}
+
 export function useOutgoingInvoices(filter?: OutgoingInvoiceFilter) {
   // The overview reads this, so it runs for a client who bills nobody and has the page switched off.
   const enabled = useFeatureGate(PERMISSIONS.pageOutgoingInvoices);
@@ -212,13 +409,7 @@ export function useOutgoingInvoices(filter?: OutgoingInvoiceFilter) {
       return fetchAllRows<OutgoingInvoice>((from, to, withCount) => {
         let query = sb
           .from(TABLE.outgoingInvoices)
-          .select(
-            `*, ${TABLE.customers}(*), ` +
-              `deal:${TABLE.deals}(id, property_label, property:${TABLE.properties}(external_id)), ` +
-              `filing:${TABLE.outgoingInvoiceFiles}(external_id, web_url, filing_requested_at, filing_error), ` +
-              `company:${TABLE.companies}(outgoing_invoice_filing_binding)`,
-            withCount ? { count: "exact" } : undefined,
-          )
+          .select(OUTGOING_INVOICE_LIST_SELECT, withCount ? { count: "exact" } : undefined)
           .is("deleted_at", null);
         if (filter?.companyId) query = query.eq("company_id", filter.companyId);
         if (filter?.customerId) query = query.eq("customer_id", filter.customerId);
@@ -240,6 +431,41 @@ export function useOutgoingInvoices(filter?: OutgoingInvoiceFilter) {
         }>;
       });
     },
+  });
+}
+
+export interface OutgoingInvoiceAmount {
+  invoice_date: string | null;
+  amount_gross: number | null;
+  status: OutgoingInvoice["status"];
+  due_date: string | null;
+  expected_payment_on?: string | null;
+}
+
+export function useOutgoingInvoiceAmounts() {
+  const enabled = useFeatureGate(PERMISSIONS.pageOutgoingInvoices);
+  return useQuery({
+    queryKey: ["outgoing_invoices", "amounts"],
+    staleTime: STALE,
+    enabled,
+    queryFn: async (): Promise<OutgoingInvoiceAmount[]> =>
+      fetchAllRows<OutgoingInvoiceAmount>(
+        (from, to, withCount) =>
+          sb
+            .from(TABLE.outgoingInvoices)
+            .select(
+              "invoice_date, amount_gross, status, due_date, expected_payment_on",
+              withCount ? { count: "exact" } : undefined,
+            )
+            .is("deleted_at", null)
+            .order("invoice_date", { ascending: false })
+            .order("id")
+            .range(from, to) as unknown as Promise<{
+            data: OutgoingInvoiceAmount[] | null;
+            error: unknown;
+            count?: number | null;
+          }>,
+      ),
   });
 }
 
@@ -478,6 +704,7 @@ export function useExtractOutgoingInvoiceFields() {
       filename: string;
       mime: OutgoingInvoiceUploadMime;
       fileBase64: string;
+      language?: "de" | "en";
     }) => {
       return extractOutgoingInvoiceFields({ data: args });
     },

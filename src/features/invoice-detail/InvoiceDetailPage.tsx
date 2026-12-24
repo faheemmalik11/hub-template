@@ -1,3 +1,11 @@
+import { AmountInput } from "@/components/ui/amount-input";
+import {
+  amountProblem,
+  amountProblemMessageKey,
+  type AmountKind,
+  type AmountLimits,
+} from "@/lib/data/amount-problem";
+import { formatDecimalInput, parseDecimalText, parsePercentText } from "@/lib/data/decimal-input";
 import { getRouteApi, Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -63,6 +71,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { Combobox } from "@/components/ui/combobox";
+import { BusinessLineField } from "./BusinessLineField";
 import {
   LexofficeDocumentSyncCard,
   lexwareVoucherUrl,
@@ -189,7 +198,15 @@ import {
   paymentReasons,
   FIELD_LABEL_DE,
 } from "@/lib/data/format";
-import { checkReasonsDetail, checkCard, validationFlat, VALIDATION_GATES } from "./checks";
+import {
+  checkReasonsDetail,
+  checkCard,
+  detailFailed,
+  GATE_DETAIL_FIELD,
+  validationDetail,
+  validationFlat,
+  VALIDATION_GATES,
+} from "./checks";
 import { ibanChecksumOk } from "./recheck";
 import { NewCategoryDialog } from "@/components/categories/new-category-dialog";
 import {
@@ -279,6 +296,9 @@ import {
 } from "./config";
 import { historyBasis, historyTypeLabel, historyRows, historyExtra } from "./history";
 import { OutgoingBanner } from "./OutgoingFlag";
+import { numberProblem } from "./number-problem";
+import { dateProblems } from "./date-problem";
+import { FieldErrorText } from "@/components/ui/form-field";
 import { documentRechecked } from "./recheck";
 import { withoutChecks, checkReasonsDisplay, checkLabelDe } from "./checks";
 import { ReviewBadge } from "./ReviewChip";
@@ -395,6 +415,7 @@ type FormState = {
   // reads/writes (RuleTarget stays "cost_category"), but it is never edited directly anymore:
   // speichern() derives it automatically from whichever category is chosen here.
   category_id: string;
+  business_line_id: string;
   service_description: string;
   recipient_name: string;
   recipient_address: string;
@@ -409,7 +430,7 @@ type FormState = {
 
 function formFromDocument(b: Document): FormState {
   const s = (v: string | null) => v ?? "";
-  const n = (v: number | null) => (v == null ? "" : String(v));
+  const n = (v: number | null) => (v == null ? "" : formatDecimalInput(v, 2));
   return {
     issuer: s(b.issuer),
     issuer_address: s(b.issuer_address),
@@ -428,6 +449,7 @@ function formFromDocument(b: Document): FormState {
     company_code: s(b.company_code),
     property_code: b.is_overhead ? OVERHEAD : s(b.property_code),
     category_id: s(b.category_id),
+    business_line_id: s(b.business_line_id),
     service_description: s(b.service_description),
     recipient_name: s(b.recipient_name),
     recipient_address: s(b.recipient_address),
@@ -455,6 +477,7 @@ const TEXT_KEYS = [
   "company_code",
   "property_code",
   "category_id",
+  "business_line_id",
   "service_description",
   "recipient_name",
   "recipient_address",
@@ -465,6 +488,16 @@ const TEXT_KEYS = [
   "vat_special_case",
   "income_tax_treatment",
 ] as const;
+const SMALL_RECEIPT_LIMIT_EUR = 250;
+const PAYMENT_AMOUNT_LIMITS: AmountLimits = { min: 0.01 };
+const PAYMENT_AMOUNT_MAX = 10_000_000;
+
+function parseFormNumber(field: string, text: string): number | null {
+  return field === "vat_rate" || field === "vat_deductible_pct"
+    ? parsePercentText(text)
+    : parseDecimalInput(text);
+}
+
 const NUM_KEYS = [
   "amount_net",
   "vat_rate",
@@ -545,7 +578,7 @@ function diffChanges(
     }
   }
   for (const k of NUM_KEYS) {
-    const next = parseDecimalInput(form[k]); // null = cleared, NaN = invalid input
+    const next = parseFormNumber(k, form[k]); // null = cleared, NaN = invalid input
     if (next !== null && Number.isNaN(next)) {
       invalid.push(k);
       continue; // never overwrite a value with NaN — no silent data loss
@@ -685,7 +718,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
   // GENERATED column and can never be written directly — only vat_deductible_pct (in `form`) is
   // ever sent to the DB, this is purely a convenience input kept in sync with it.
   const [deductionAmountInput, setDeductionAmountInput] = useState(() =>
-    doc.vat_deductible_amount != null ? String(doc.vat_deductible_amount) : "",
+    doc.vat_deductible_amount != null ? formatDecimalInput(doc.vat_deductible_amount, 2) : "",
   );
   // Pending reassignment awaiting confirmation (overwriting an already-set company/property).
   const [reassign, setReassign] = useState<{
@@ -745,6 +778,45 @@ function DocumentDetail({ doc }: { doc: Document }) {
       .concat(supplierChanged ? [FIELD_LABEL_DE.supplier_id] : []);
   }, [editSection, form, basis, supplierChanged]);
   const hatUnsaved = changedFields.length > 0;
+
+  const numberErrors = useMemo(() => {
+    const found: Record<string, string> = {};
+    if (!editSection) return found;
+    const original = formFromDocument(basis);
+    for (const field of NUM_KEYS) {
+      if (form[field] === original[field]) continue;
+      const problem = numberProblem(field, parseFormNumber(field, form[field]));
+      if (problem) found[field] = t(`documents.detail.numberProblem.${problem}`);
+    }
+    return found;
+  }, [editSection, form, basis, t]);
+
+  const requiredErrors = useMemo(() => {
+    const found: Record<string, string> = {};
+    if (!editSection) return found;
+    const original = formFromDocument(basis);
+    const gross = parseDecimalInput(form.amount_gross);
+    const isSmallReceipt =
+      gross !== null && !Number.isNaN(gross) && Math.abs(gross) <= SMALL_RECEIPT_LIMIT_EUR;
+    for (const field of ["issuer", "invoice_number"] as const) {
+      if (field === "invoice_number" && isSmallReceipt) continue;
+      if (form[field] !== original[field] && form[field].trim() === "") {
+        found[field] = t("documents.detail.requiredProblem");
+      }
+    }
+    return found;
+  }, [editSection, form, basis, t]);
+
+  const dateErrors = useMemo(() => {
+    if (!editSection) return {};
+    const problems = dateProblems(form, formFromDocument(basis));
+    return Object.fromEntries(
+      Object.entries(problems).map(([field, problem]) => [
+        field,
+        t(`documents.detail.dateProblem.${problem}`),
+      ]),
+    ) as Record<string, string>;
+  }, [editSection, form, basis, t]);
 
   // Switching tabs closes the open section (that is deliberate), so with typed-but-unsaved input
   // it has to ask first. Without this, one click on another tab silently discarded up to 13 fields
@@ -898,7 +970,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
     setForm(formFromDocument(doc));
     setBasis(doc);
     setDeductionAmountInput(
-      doc.vat_deductible_amount != null ? String(doc.vat_deductible_amount) : "",
+      doc.vat_deductible_amount != null ? formatDecimalInput(doc.vat_deductible_amount, 2) : "",
     );
     setEditSection(section);
   }
@@ -919,9 +991,11 @@ function DocumentDetail({ doc }: { doc: Document }) {
       setDeductionAmountInput("");
       return;
     }
-    const pct = Number(v.replace(",", "."));
+    const pct = parsePercentText(v) ?? Number.NaN;
     if (Number.isFinite(pct) && liveVatAmount != null) {
-      setDeductionAmountInput(String(Math.round(((liveVatAmount * pct) / 100) * 100) / 100));
+      setDeductionAmountInput(
+        formatDecimalInput(Math.round(((liveVatAmount * pct) / 100) * 100) / 100, 2),
+      );
     }
   }
   function onDeductionAmountChange(v: string) {
@@ -930,11 +1004,19 @@ function DocumentDetail({ doc }: { doc: Document }) {
       set("vat_deductible_pct", "");
       return;
     }
-    const amount = Number(v.replace(",", "."));
+    const amount = parseDecimalText(v) ?? Number.NaN;
     if (Number.isFinite(amount) && liveVatAmount) {
-      set("vat_deductible_pct", String(Math.round((amount / liveVatAmount) * 100 * 100) / 100));
+      set(
+        "vat_deductible_pct",
+        formatDecimalInput(Math.round((amount / liveVatAmount) * 100 * 100) / 100, 2),
+      );
     }
   }
+
+  const deductionAmountProblem = amountProblem("money", deductionAmountInput);
+  const deductionAmountError = deductionAmountProblem
+    ? t(amountProblemMessageKey("money", deductionAmountProblem))
+    : undefined;
 
   const supplier = supplierQ.data ?? null;
   // The accounts THIS document named. Only the ids matter here: the panel shows one account, and
@@ -1219,11 +1301,21 @@ function DocumentDetail({ doc }: { doc: Document }) {
   }
 
   const validationFlatValue = useMemo(() => validationFlat(doc), [doc]);
+  const checkDetail = useMemo(() => validationDetail(doc), [doc]);
+  function gateValue(key: (typeof VALIDATION_GATES)[number]): boolean | null {
+    const entry = checkDetail?.[GATE_DETAIL_FIELD[key]];
+    if (entry) {
+      if (entry.status === "not_applicable" || entry.status === "skipped") return null;
+      return !detailFailed(entry);
+    }
+    const flat = validationFlatValue[key] ?? validationFlatValue[GATE_DETAIL_FIELD[key]];
+    return typeof flat === "boolean" ? flat : null;
+  }
   const frontChecklistGates: FrontChecklistGate[] = VALIDATION_GATES.map((key) => ({
     key,
     label: t(`documents.validierung.gate.${key}.label`),
     hint: t(`documents.validierung.gate.${key}.hint`),
-    value: validationFlatValue[key] as boolean | null | undefined,
+    value: gateValue(key),
   }));
 
   const frontChecklistAccounts = (invoiceAccountsQ.data?.accounts ?? []).map((account) => ({
@@ -1247,6 +1339,8 @@ function DocumentDetail({ doc }: { doc: Document }) {
     smallAmountBadge: t("documents.validierung.kleinbetrag"),
     smallAmountHint: t("documents.validierung.kleinbetragTitle"),
     automaticSectionTitle: t("documents.detail.checklist.automatic"),
+    automaticSummary: (passed, total) =>
+      t("documents.detail.checklist.automaticSummary", { passed, total }),
     manualSectionTitle: t("documents.detail.checklist.manual"),
     progress: (done, total) => t("documents.detail.checklist.progress", { done, total }),
     allCheckedBy: (actor, occurredAtFormatted) =>
@@ -1275,8 +1369,16 @@ function DocumentDetail({ doc }: { doc: Document }) {
       }
     : null;
 
+  const [checklistWriting, setChecklistWriting] = useState(false);
+  const cardSaving = updateDocument.isPending && !checklistWriting;
+
   async function writeFrontChecklistHistoryEntry(entry: FrontChecklistHistoryEntry) {
-    await updateDocument.mutateAsync({ changes: {}, activityLog: entry });
+    setChecklistWriting(true);
+    try {
+      await updateDocument.mutateAsync({ changes: {}, activityLog: entry });
+    } finally {
+      setChecklistWriting(false);
+    }
   }
 
   // assignment_decided_by is ONE shared provenance column for both company and property (there is
@@ -1901,6 +2003,13 @@ function DocumentDetail({ doc }: { doc: Document }) {
   const paymentReasonIds = paymentReasons(doc, matching, !paymentsHandledExternally);
 
   function save() {
+    if (
+      Object.keys(numberErrors).length > 0 ||
+      Object.keys(dateErrors).length > 0 ||
+      Object.keys(requiredErrors).length > 0
+    ) {
+      return;
+    }
     // Against `basis` (the receipt when this edit opened), so the write covers exactly the fields
     // the reviewer touched. Diffing against the live `beleg` meant that anything the server had
     // changed underneath the open form -- a rule run, another reviewer -- came out as a change of
@@ -1981,6 +2090,9 @@ function DocumentDetail({ doc }: { doc: Document }) {
     }
     if ("property_code" in changes) {
       (changes as Record<string, unknown>).property_assignment_source = "human";
+    }
+    if ("business_line_id" in changes) {
+      (changes as Record<string, unknown>).business_line_assignment_source = "human";
     }
     if ("cost_category" in changes || "category_id" in changes) {
       // Shared provenance: category_id and cost_category describe the same categorization
@@ -2896,12 +3008,16 @@ function DocumentDetail({ doc }: { doc: Document }) {
           }))}
         />
       )}
-      {wf === "approved_final" && !doc.paid_at && (
-        <Button size="sm" className="gap-2" onClick={() => jumpZu("zahlung", TRANSFER_ANCHOR)}>
-          <Send className="size-4" />
-          {t("documents.detail.lieferant.zahlung.jetztBezahlen")}
-        </Button>
-      )}
+      {wf === "approved_final" &&
+        !doc.paid_at &&
+        !paymentsHandledExternally &&
+        doc.supplier_id &&
+        supplier && (
+          <Button size="sm" className="gap-2" onClick={() => jumpZu("zahlung", TRANSFER_ANCHOR)}>
+            <Send className="size-4" />
+            {t("documents.detail.lieferant.zahlung.jetztBezahlen")}
+          </Button>
+        )}
     </>
   );
 
@@ -3848,7 +3964,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                   editable
                   editDisabled={!canEdit("betraege")}
                   isEditing={isEdit("betraege")}
-                  saving={updateDocument.isPending}
+                  saving={cardSaving}
                   onEdit={() => startEdit("betraege")}
                   onCancel={cancel}
                   onSave={save}
@@ -3865,13 +3981,17 @@ function DocumentDetail({ doc }: { doc: Document }) {
                       </dt>
                       <dd className="tabular-nums text-foreground">
                         {isEdit("betraege") ? (
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={form.amount_net}
-                            onChange={(e) => set("amount_net", e.target.value)}
-                            className="h-8 w-36 text-right"
-                          />
+                          <div className="flex max-w-[14rem] flex-col items-end gap-1 text-right">
+                            <AmountInput
+                              kind="money"
+                              hideProblem
+                              value={form.amount_net}
+                              onValueChange={(next) => set("amount_net", next)}
+                              aria-invalid={!!numberErrors.amount_net}
+                              className="h-8 w-36 text-right"
+                            />
+                            <FieldErrorText text={numberErrors.amount_net} />
+                          </div>
                         ) : (
                           formatMoney(doc.amount_net, doc.currency)
                         )}
@@ -3880,19 +4000,25 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     <div className="flex items-baseline justify-between gap-4">
                       <dt className="flex items-center gap-1.5 text-muted-foreground">
                         {doc.vat_rate != null
-                          ? t("documents.detail.ustSatzKurz", { rate: doc.vat_rate })
+                          ? t("documents.detail.ustSatzKurz", {
+                              rate: formatDecimalInput(doc.vat_rate, 2),
+                            })
                           : t("documents.detail.field.ustBetrag")}
                         <SourceBadge source={doc.vat_source} hasValue={doc.vat_rate != null} />
                       </dt>
                       <dd className="tabular-nums text-foreground">
                         {isEdit("betraege") ? (
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={form.vat_amount}
-                            onChange={(e) => set("vat_amount", e.target.value)}
-                            className="h-8 w-36 text-right"
-                          />
+                          <div className="flex max-w-[14rem] flex-col items-end gap-1 text-right">
+                            <AmountInput
+                              kind="money"
+                              hideProblem
+                              value={form.vat_amount}
+                              onValueChange={(next) => set("vat_amount", next)}
+                              aria-invalid={!!numberErrors.vat_amount}
+                              className="h-8 w-36 text-right"
+                            />
+                            <FieldErrorText text={numberErrors.vat_amount} />
+                          </div>
                         ) : (
                           formatMoney(doc.vat_amount, doc.currency)
                         )}
@@ -3911,13 +4037,17 @@ function DocumentDetail({ doc }: { doc: Document }) {
                       </dt>
                       <dd className="text-lg font-semibold tabular-nums text-foreground">
                         {isEdit("betraege") ? (
-                          <Input
-                            type="number"
-                            step="0.01"
-                            value={form.amount_gross}
-                            onChange={(e) => set("amount_gross", e.target.value)}
-                            className="h-8 w-36 text-right"
-                          />
+                          <div className="flex max-w-[14rem] flex-col items-end gap-1 text-right">
+                            <AmountInput
+                              kind="money"
+                              hideProblem
+                              value={form.amount_gross}
+                              onValueChange={(next) => set("amount_gross", next)}
+                              aria-invalid={!!numberErrors.amount_gross}
+                              className="h-8 w-36 text-right"
+                            />
+                            <FieldErrorText text={numberErrors.amount_gross} />
+                          </div>
                         ) : (
                           formatMoney(doc.amount_gross, doc.currency)
                         )}
@@ -3928,14 +4058,16 @@ function DocumentDetail({ doc }: { doc: Document }) {
                         <dt className="text-muted-foreground">
                           {t("documents.detail.field.ustSatz")}
                         </dt>
-                        <dd>
-                          <Input
-                            type="number"
-                            step="0.01"
+                        <dd className="flex max-w-[14rem] flex-col items-end gap-1 text-right">
+                          <AmountInput
+                            kind="percent"
+                            hideProblem
                             value={form.vat_rate}
-                            onChange={(e) => set("vat_rate", e.target.value)}
+                            onValueChange={(next) => set("vat_rate", next)}
+                            aria-invalid={!!numberErrors.vat_rate}
                             className="h-8 w-36 text-right"
                           />
+                          <FieldErrorText text={numberErrors.vat_rate} />
                         </dd>
                       </div>
                     )}
@@ -3966,7 +4098,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     {doc.vat_deductible_pct != null ? (
                       <span className="text-sm text-muted-foreground">
                         {t("documents.detail.betraege.abzugsfaehig", {
-                          percent: doc.vat_deductible_pct,
+                          percent: formatDecimalInput(doc.vat_deductible_pct, 2),
                         })}
                       </span>
                     ) : (
@@ -3993,7 +4125,9 @@ function DocumentDetail({ doc }: { doc: Document }) {
                             className="h-7 gap-1.5 rounded-full border-transparent bg-amber-100 text-sm text-amber-800 shadow-none hover:bg-amber-200 hover:text-amber-900"
                           >
                             <Wand2 className="size-3" />
-                            {t("documents.detail.regel.alsRegelUst", { rate: doc.vat_rate })}
+                            {t("documents.detail.regel.alsRegelUst", {
+                              rate: formatDecimalInput(doc.vat_rate, 2),
+                            })}
                           </Button>
                         }
                       />
@@ -4039,7 +4173,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                   editable
                   editDisabled={!canEdit("rechnungsdaten")}
                   isEditing={isEdit("rechnungsdaten")}
-                  saving={updateDocument.isPending}
+                  saving={cardSaving}
                   onEdit={() => startEdit("rechnungsdaten")}
                   onCancel={cancel}
                   onSave={save}
@@ -4053,6 +4187,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                       value={doc.invoice_number}
                       formValue={form.invoice_number}
                       onChange={(v) => set("invoice_number", v)}
+                      error={requiredErrors.invoice_number}
                     />
                     <Field
                       edit={isEdit("rechnungsdaten")}
@@ -4070,6 +4205,8 @@ function DocumentDetail({ doc }: { doc: Document }) {
                       value={formatDate(doc.due_date)}
                       formValue={form.due_date}
                       onChange={(v) => set("due_date", v)}
+                      min={form.document_date}
+                      error={dateErrors.due_date}
                     />
                     {/* WHEN the service was delivered, shown only when the invoice says. It used to
                         hang under the invoice date in the list, where a full date range set the
@@ -4094,7 +4231,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                 editable
                 editDisabled={!canEdit("booking")}
                 isEditing={isEdit("booking")}
-                saving={updateDocument.isPending}
+                saving={cardSaving}
                 onEdit={() => startEdit("booking")}
                 onCancel={cancel}
                 onSave={save}
@@ -4107,6 +4244,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     value={doc.issuer}
                     formValue={form.issuer}
                     onChange={(v) => set("issuer", v)}
+                    error={requiredErrors.issuer}
                   />
                   {!needsConfirmation && (
                     <>
@@ -4210,6 +4348,11 @@ function DocumentDetail({ doc }: { doc: Document }) {
                       0030) — not free text. cost_category still exists in the schema as a legacy
                       mirror the rule engine also writes, but it is derived automatically
                       (speichern() above) and never shown or edited here directly anymore. */}
+                  <BusinessLineField
+                    isEditing={isEdit("booking")}
+                    value={form.business_line_id}
+                    onChange={(id) => set("business_line_id", id)}
+                  />
                   <div className="space-y-1">
                     {isEdit("booking") ? (
                       <>
@@ -4553,7 +4696,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                   editable
                   editDisabled={!canEdit("zahlungsstatus")}
                   isEditing={isEdit("zahlungsstatus")}
-                  saving={updateDocument.isPending}
+                  saving={cardSaving}
                   onEdit={() => startEdit("zahlungsstatus")}
                   onCancel={cancel}
                   onSave={save}
@@ -4805,7 +4948,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                 title={t("documents.detail.section.steuerlicheBehandlung")}
                 editable
                 isEditing={isEdit("steuern")}
-                saving={updateDocument.isPending}
+                saving={cardSaving}
                 onEdit={() => startEdit("steuern")}
                 onCancel={cancel}
                 onSave={save}
@@ -4820,9 +4963,15 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     edit={isEdit("steuern")}
                     label={t("documents.detail.field.abzugsfaehigkeit")}
                     type="number"
-                    value={doc.vat_deductible_pct != null ? `${doc.vat_deductible_pct} %` : "—"}
+                    kind="percent"
+                    value={
+                      doc.vat_deductible_pct != null
+                        ? `${formatDecimalInput(doc.vat_deductible_pct, 2)} %`
+                        : "—"
+                    }
                     formValue={form.vat_deductible_pct}
                     onChange={onDeductionPercentChange}
+                    error={numberErrors.vat_deductible_pct}
                     badge={
                       <SourceBadge
                         source={doc.vat_deductibility_source}
@@ -4841,6 +4990,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     }
                     formValue={deductionAmountInput}
                     onChange={onDeductionAmountChange}
+                    error={deductionAmountError}
                   />
                   <ReadField
                     label={t("documents.detail.field.nichtAbzugsfaehigerBetrag")}
@@ -4848,12 +4998,12 @@ function DocumentDetail({ doc }: { doc: Document }) {
                       isEdit("steuern") &&
                       form.vat_deductible_pct.trim() !== "" &&
                       liveVatAmount != null &&
-                      Number.isFinite(Number(form.vat_deductible_pct.replace(",", ".")))
+                      Number.isFinite(parsePercentText(form.vat_deductible_pct) ?? Number.NaN)
                         ? formatEUR(
                             Math.round(
                               (liveVatAmount -
                                 (liveVatAmount *
-                                  Number(form.vat_deductible_pct.replace(",", "."))) /
+                                  (parsePercentText(form.vat_deductible_pct) ?? Number.NaN)) /
                                   100) *
                                 100,
                             ) / 100,
@@ -4936,7 +5086,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                 editable
                 editDisabled={!canEdit("leistungsdaten")}
                 isEditing={isEdit("leistungsdaten")}
-                saving={updateDocument.isPending}
+                saving={cardSaving}
                 onEdit={() => startEdit("leistungsdaten")}
                 onCancel={cancel}
                 onSave={save}
@@ -4973,6 +5123,8 @@ function DocumentDetail({ doc }: { doc: Document }) {
                     value={formatDate(doc.service_period_to)}
                     formValue={form.service_period_to}
                     onChange={(v) => set("service_period_to", v)}
+                    min={form.service_period_from}
+                    error={dateErrors.service_period_to}
                   />
                 </div>
               </Section>
@@ -4983,7 +5135,7 @@ function DocumentDetail({ doc }: { doc: Document }) {
                 editable
                 editDisabled={!canEdit("weitere")}
                 isEditing={isEdit("weitere")}
-                saving={updateDocument.isPending}
+                saving={cardSaving}
                 onEdit={() => startEdit("weitere")}
                 onCancel={cancel}
                 onSave={save}
@@ -5161,21 +5313,23 @@ function DocumentDetail({ doc }: { doc: Document }) {
                   <PaymentAccounts {...paymentAccountsPanel} />
                   {/* Somebody looking at the IBANs is often about to pay, and the button they
                       expect beside them is one tab over. Say so, and take them to it. */}
-                  <p className="mt-4 text-base text-muted-foreground">
-                    <Trans
-                      i18nKey="documents.detail.lieferant.konten.zahlungHinweis"
-                      values={{ tab: t("documents.detail.tab.payment") }}
-                      components={{
-                        tabLink: (
-                          <button
-                            type="button"
-                            onClick={() => jumpZu("zahlung", TRANSFER_ANCHOR)}
-                            className="cursor-pointer font-medium text-brand-dark underline decoration-brand/40 underline-offset-4 transition-colors hover:decoration-brand"
-                          />
-                        ),
-                      }}
-                    />
-                  </p>
+                  {!paymentsHandledExternally && (
+                    <p className="mt-4 text-base text-muted-foreground">
+                      <Trans
+                        i18nKey="documents.detail.lieferant.konten.zahlungHinweis"
+                        values={{ tab: t("documents.detail.tab.payment") }}
+                        components={{
+                          tabLink: (
+                            <button
+                              type="button"
+                              onClick={() => jumpZu("zahlung", TRANSFER_ANCHOR)}
+                              className="cursor-pointer font-medium text-brand-dark underline decoration-brand/40 underline-offset-4 transition-colors hover:decoration-brand"
+                            />
+                          ),
+                        }}
+                      />
+                    </p>
+                  )}
                 </Section>
               )}
             </TabsContent>
@@ -5590,8 +5744,12 @@ function NowPaySection({
     (k) => k.is_active && k.is_payable !== false && !!k.iban && ibanChecksumOk(k.iban),
   );
   const recipientAccount = recipientAccounts.find((k) => k.id === recipientAccountId) ?? null;
-  const amount = Number(amountInput.replace(",", "."));
-  const amountValid = Number.isFinite(amount) && amount > 0;
+  const amount = parseDecimalText(amountInput) ?? Number.NaN;
+  const amountAboveLimit = Number.isFinite(amount) && amount > PAYMENT_AMOUNT_MAX;
+  const amountValid =
+    Number.isFinite(amount) &&
+    !amountAboveLimit &&
+    amountProblem("money", amountInput, PAYMENT_AMOUNT_LIMITS) === null;
 
   // 'approved_final' IS the "awaiting payment" state (migration 0037/0048). UX gate
   // only — payment-initiate enforces this server-side too, since that's the real authorization
@@ -5657,7 +5815,7 @@ function NowPaySection({
     setRecipientAccountId(
       (suggested ?? recipientAccounts.find((k) => k.is_default) ?? recipientAccounts[0])?.id ?? "",
     );
-    setAmountInput(doc.amount_gross != null ? String(doc.amount_gross) : "");
+    setAmountInput(doc.amount_gross != null ? formatDecimalInput(doc.amount_gross, 2) : "");
     setNewIbanOpen(false);
     setPendingWebformUrl(null);
     setOpen(true);
@@ -5954,14 +6112,23 @@ function NowPaySection({
               <Label className="text-sm text-muted-foreground">
                 {t("documents.detail.lieferant.betrag")}
               </Label>
-              <Input
+              <AmountInput
                 className="mt-1 tabular-nums"
-                type="number"
-                step="0.01"
-                min="0"
+                kind="money"
+                limits={PAYMENT_AMOUNT_LIMITS}
                 value={amountInput}
-                onChange={(e) => setAmountInput(e.target.value)}
+                onValueChange={setAmountInput}
               />
+              {amountInput.trim() === "" && (
+                <FieldErrorText text={t("amountField.problem.required")} />
+              )}
+              {amountAboveLimit && (
+                <FieldErrorText
+                  text={t("amountField.problem.aboveLimit", {
+                    limit: formatEUR(PAYMENT_AMOUNT_MAX),
+                  })}
+                />
+              )}
               {/* Paying something other than the invoice total is allowed, but never silently:
                   a part payment and a typo look identical until one of them is pointed out. */}
               {/* The line always occupies its row, so typing a different amount does not push the
@@ -6402,7 +6569,7 @@ function Section({
       id={anchorId}
       data-tour={tourId}
       className={cn(
-        "overflow-hidden rounded-xl border transition-shadow",
+        "flex flex-col overflow-hidden rounded-xl border transition-shadow",
         anchorId && "scroll-mt-24",
         // Warm border and a tinted header band instead of grey-on-white. Every card on this screen
         // was the same white rectangle with a grey hairline and a grey heading, so a page carrying
@@ -6466,7 +6633,7 @@ function Section({
             ))}
         </div>
       </div>
-      <div className="bg-card p-5">{children}</div>
+      <div className="flex-1 bg-card p-5">{children}</div>
     </section>
   );
 }
@@ -6485,6 +6652,9 @@ function Field({
   strong,
   type = "text",
   badge,
+  error,
+  kind = "money",
+  min,
 }: {
   edit: boolean;
   label: string;
@@ -6501,6 +6671,9 @@ function Field({
   strong?: boolean;
   type?: "text" | "number" | "date";
   badge?: ReactNode;
+  error?: string;
+  kind?: AmountKind;
+  min?: string;
 }) {
   if (edit) {
     return (
@@ -6513,16 +6686,24 @@ function Field({
             control for the whole app, rather than the browser's grey native one here and a
             styled one two screens over. */}
         {type === "date" ? (
-          <DatePicker value={formValue} onChange={onChange} />
+          <DatePicker value={formValue} onChange={onChange} min={min || undefined} />
+        ) : type === "number" ? (
+          <AmountInput
+            kind={kind}
+            hideProblem
+            value={formValue}
+            onValueChange={onChange}
+            className={cn(align === "right" && "text-right")}
+          />
         ) : (
           <Input
             type={type}
-            step={type === "number" ? "0.01" : undefined}
             value={formValue}
             onChange={(e) => onChange(e.target.value)}
             className={cn(align === "right" && "text-right")}
           />
         )}
+        <FieldErrorText text={error} />
       </div>
     );
   }

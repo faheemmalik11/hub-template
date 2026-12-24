@@ -8,12 +8,15 @@
 // Here it is a page: everyone may read the value, and only an admin may change it. That difference
 // matters because the number explains behaviour people see every day -- why a payment 30 cents
 // short was suggested, and why one 3 euros short was not.
+import { amountProblem, type AmountLimits } from "@/lib/data/amount-problem";
+import { formatDecimalInput, parseDecimalText } from "@/lib/data/decimal-input";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { AmountInput } from "@/components/ui/amount-input";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -30,6 +33,8 @@ export const Route = createFileRoute("/bank-settings/")({
   component: BankSettingsPage,
 });
 
+const TOLERANCE_LIMITS: AmountLimits = { min: 0, max: 10 };
+
 function BankSettingsPage() {
   const { t } = useTranslation();
   const { role } = useAuth();
@@ -44,11 +49,13 @@ function BankSettingsPage() {
   // Seeded from the server once it arrives, and again whenever it changes underneath -- two admins
   // on the same screen should not silently overwrite each other with a stale field value.
   useEffect(() => {
-    if (settingsQ.data) setTolerance(String(settingsQ.data.amount_tolerance ?? 0.01));
+    if (settingsQ.data)
+      setTolerance(formatDecimalInput(settingsQ.data.amount_tolerance ?? 0.01, 2));
   }, [settingsQ.data]);
 
-  const entered = parseFloat(tolerance);
-  const invalid = Number.isNaN(entered) || entered < 0 || entered > 10;
+  const entered = parseDecimalText(tolerance) ?? Number.NaN;
+  const invalid =
+    amountProblem("money", tolerance, TOLERANCE_LIMITS) !== null || tolerance.trim() === "";
   const changed =
     settingsQ.data != null && !invalid && entered !== Number(settingsQ.data.amount_tolerance);
 
@@ -91,19 +98,17 @@ function BankSettingsPage() {
             <Label htmlFor="tolerance" className="text-sm font-medium">
               {t("bank.matchingSettings.amountTolerance")}
             </Label>
-            <Input
+            <AmountInput
               id="tolerance"
-              type="number"
-              step="0.01"
-              min="0"
-              max="10"
+              kind="money"
+              limits={TOLERANCE_LIMITS}
               className="w-full"
               value={tolerance}
               // Read-only rather than absent for a non-admin: the number explains what they see
               // on the reconciliation screens all day, and hiding it makes the behaviour
               // arbitrary rather than governed.
               disabled={!canChange}
-              onChange={(e) => setTolerance(e.target.value)}
+              onValueChange={setTolerance}
             />
             <p className="text-xs text-muted-foreground">
               {t("bank.matchingSettings.amountToleranceHint")}

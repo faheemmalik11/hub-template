@@ -5,8 +5,12 @@
 // the ordered keys, and the derivation logic. Components translate keys via useTranslation.
 // Bank maps below stay German (out of scope for now).
 
+import { parseDecimalText } from "./decimal-input";
+import { uploadErrorKey } from "./upload-error-key";
 import type { ChainPerson, ApprovalRule, Document, FieldSource, WorkflowStatus } from "./types";
 import i18n, { tDe } from "@/lib/i18n";
+import { BRAND } from "@/config/brand";
+import { resolveMoneyLocale } from "./money-locale";
 
 // Dates follow the language the user picked. formatDate was pinned to "en-US" and formatMonthYear
 // to "de-DE", so with English selected the period filter still listed German month names while the
@@ -19,10 +23,12 @@ export function dateLocale(): string {
   return i18n.language?.startsWith("en") ? "en-US" : "de-DE";
 }
 
-// Same fix as dateLocale(): this used to always format "de-DE" (1.234,56 €) regardless of the
-// selected language, so switching to English still printed every amount the German way.
+function moneyLocale(): string {
+  return resolveMoneyLocale(BRAND.moneyLocale, dateLocale());
+}
+
 export function formatEUR(value: number | null | undefined): string {
-  return new Intl.NumberFormat(dateLocale(), {
+  return new Intl.NumberFormat(moneyLocale(), {
     style: "currency",
     currency: "EUR",
   }).format(value ?? 0);
@@ -32,7 +38,7 @@ export function formatMoney(
   value: number | null | undefined,
   currency: string | null | undefined,
 ): string {
-  return new Intl.NumberFormat(dateLocale(), {
+  return new Intl.NumberFormat(moneyLocale(), {
     style: "currency",
     currency: currency || "EUR",
   }).format(value ?? 0);
@@ -50,20 +56,7 @@ export function formatNumber(value: number | null | undefined, digits = 2): stri
 // Returns null for empty input, NaN for non-empty-but-invalid (caller must reject,
 // never store) — the whole point is to stop "1.234,56" silently becoming null.
 export function parseDecimalInput(input: string): number | null {
-  const s = input.trim();
-  if (s === "") return null;
-  const lastComma = s.lastIndexOf(",");
-  const lastDot = s.lastIndexOf(".");
-  let normalized: string;
-  if (lastComma > lastDot) {
-    normalized = s.replace(/\./g, "").replace(",", "."); // comma is the decimal (German)
-  } else if (lastDot > lastComma) {
-    normalized = s.replace(/,/g, ""); // dot is the decimal, commas are thousands
-  } else {
-    normalized = s; // a single or no separator
-  }
-  normalized = normalized.replace(/[^0-9.-]/g, "");
-  return Number(normalized); // NaN when the input isn't a valid number
+  return parseDecimalText(input);
 }
 
 // Period selection → inclusive beleg_datum range for the server query.
@@ -107,7 +100,14 @@ export function last30DaysRange(today: Date = new Date()): {
  * nobody reads at that size, and forces the axis wide enough to squeeze the plot.
  */
 export function formatEURCompact(value: number | null | undefined): string {
-  return new Intl.NumberFormat(dateLocale(), {
+  if (Math.abs(value ?? 0) < 1_000_000) {
+    return new Intl.NumberFormat(moneyLocale(), {
+      style: "currency",
+      currency: "EUR",
+      maximumFractionDigits: 0,
+    }).format(value ?? 0);
+  }
+  return new Intl.NumberFormat(moneyLocale(), {
     style: "currency",
     currency: "EUR",
     notation: "compact",
@@ -1240,6 +1240,7 @@ export const FIELD_LABEL_DE: Record<string, string> = {
   property_code: "Objekt",
   cost_category: "Kostenkategorie",
   category_id: "Kategorie (BWA)",
+  business_line_id: "Geschäftsbereich",
   service_description: "Leistungsbeschreibung",
   recipient_name: "Empfänger",
   recipient_address: "Empfänger-Anschrift",
@@ -1753,7 +1754,8 @@ const TECHNICAL_ERROR_PATTERN =
   /\bBANKSapi\b|\bPleo\b|\bPropstack\b|\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b|is not stored in the admin panel|is not set as a secret|no team channel configured|Edge Function returned a non-2xx status code|violates foreign key constraint|violates check constraint|violates unique constraint/;
 const PERMISSION_DENIED_PATTERN =
   /does not have the '.*?' permission|no caller identity on the request|account is not active/i;
-const VALUE_REFUSED_PATTERN = /violates check constraint/;
+const VALUE_REFUSED_PATTERN =
+  /violates check constraint|numeric field overflow|value too long for type|out of range for type/;
 const DEAL_LOCKED_PATTERN = /save_deal: deal .* can no longer be edited this way/;
 
 function rawErrorText(e: unknown): string {
@@ -1789,6 +1791,11 @@ export function errorText(e: unknown): string {
     console.error("errorText: hid a permission key from the user —", raw);
     return i18n.t("errors.noPermission");
   }
+  const uploadKey = uploadErrorKey(raw);
+  if (uploadKey) {
+    console.error("errorText: hid upload detail from the user —", raw);
+    return i18n.t(uploadKey);
+  }
   if (VALUE_REFUSED_PATTERN.test(raw)) {
     console.error("errorText: hid a refused value from the user —", raw);
     return i18n.t("errors.valueRefused");
@@ -1801,6 +1808,12 @@ export function errorText(e: unknown): string {
     return i18n.t("errors.serviceNotConfigured");
   }
   return raw;
+}
+
+const LEXWARE_NOT_SET_UP_PATTERN = /Lexware handover is not set up on this deployment yet/;
+
+export function lexofficeSyncErrorText(raw: string): string {
+  return LEXWARE_NOT_SET_UP_PATTERN.test(raw) ? i18n.t("errors.lexwareNotSetUp") : raw;
 }
 
 export async function edgeFunctionErrorText(error: unknown): Promise<string> {

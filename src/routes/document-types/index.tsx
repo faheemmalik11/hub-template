@@ -9,6 +9,8 @@ import { type FilterField } from "@/components/data-table/filter-fields";
 import { FilterPills } from "@/components/data-table/filter-pills";
 import { FilterPopover } from "@/components/data-table/filter-popover";
 import { ListToolbar } from "@/components/records/list-toolbar";
+import { AmountInput } from "@/components/ui/amount-input";
+import { amountProblem, type AmountLimits } from "@/lib/data/amount-problem";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -47,6 +49,8 @@ function matchesQuery(query: string, fields: (string | null | undefined)[]): boo
   if (!q) return true;
   return fields.some((f) => (f ?? "").toLowerCase().includes(q));
 }
+
+const ORDER_LIMITS: AmountLimits = { max: 9999 };
 
 export const Route = createFileRoute("/document-types/")({
   head: () => ({ meta: [{ title: pageTitle("Document types") }] }),
@@ -219,7 +223,10 @@ function TypeDialog({ row, all }: { row?: DocumentType; all: DocumentType[] }) {
     return null;
   }
 
+  const orderHasProblem = amountProblem("integer", order, ORDER_LIMITS) !== null;
+
   function handleSave() {
+    if (orderHasProblem) return;
     save.mutate(
       {
         id: row?.id,
@@ -293,10 +300,12 @@ function TypeDialog({ row, all }: { row?: DocumentType; all: DocumentType[] }) {
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs text-muted-foreground">{t("documentTypes.col.order")}</Label>
-            <Input
-              type="number"
+            <AmountInput
+              kind="integer"
+              limits={ORDER_LIMITS}
+              maxLength={4}
               value={order}
-              onChange={(e) => setOrder(e.target.value)}
+              onValueChange={setOrder}
               className="w-28"
             />
           </div>
@@ -337,7 +346,10 @@ function TypeDialog({ row, all }: { row?: DocumentType; all: DocumentType[] }) {
           <Button variant="outline" onClick={() => setOpen(false)}>
             {t("documentTypes.cancel")}
           </Button>
-          <Button onClick={handleSave} disabled={save.isPending || !code.trim() || !label.trim()}>
+          <Button
+            onClick={handleSave}
+            disabled={save.isPending || !code.trim() || !label.trim() || orderHasProblem}
+          >
             {save.isPending ? t("documentTypes.saving") : t("documentTypes.save")}
           </Button>
         </DialogFooter>
